@@ -53,6 +53,20 @@ class FeiNiuTrackService {
     return pageData.list.map((t) => _feiNiuTrackToEntity(t)).toList();
   }
 
+  /// 从音乐库移除曲目，可选择同时永久删除 NAS 上的音频文件。
+  Future<void> deleteTracks(
+    List<String> trackGuids, {
+    required bool deleteFiles,
+  }) async {
+    final ids = trackGuids
+        .map((id) => id.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
+    if (ids.isEmpty) return;
+    await _api.deleteFolderViewTracks(ids, isPermanent: deleteFiles);
+  }
+
   /// 快速从 FeiNiuTrack（或 Map）转为 SongEntity 的便捷方法
   SongEntity trackToSongEntity(dynamic track) {
     if (track is FeiNiuTrack) return _feiNiuTrackToEntity(track);

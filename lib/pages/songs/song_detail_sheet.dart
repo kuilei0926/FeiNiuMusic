@@ -2,16 +2,19 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/router/app_page_route.dart';
 import '../../app/services/feiniu/api_client.dart';
+import '../../app/services/feiniu/track_service.dart';
 import '../../app/services/feiniu/transcode_service.dart';
 import '../../app/services/player/player_engine.dart';
 import '../../app/services/player_service.dart';
 import '../../app/state/settings_state.dart';
 import '../../app/state/song_state.dart';
 import '../../components/common/app_list_tile.dart';
+import '../../components/dialog/app_dialog.dart';
 import '../../components/feedback/app_toast.dart';
 import '../library/library_detail_pages.dart';
 import '../library/playlists_page.dart';
@@ -22,6 +25,7 @@ import 'song_edit_page.dart';
 class SongDetailSheet extends StatefulWidget {
   final SongEntity song;
   final ValueChanged<SongEntity>? onUpdated;
+  final VoidCallback? onDeleted;
   final ValueChanged<String>? onOpenArtist;
   final ValueChanged<String>? onOpenAlbum;
   final VoidCallback? onOpenPlayerAppearanceSettings;
@@ -41,6 +45,7 @@ class SongDetailSheet extends StatefulWidget {
     super.key,
     required this.song,
     this.onUpdated,
+    this.onDeleted,
     this.onOpenArtist,
     this.onOpenAlbum,
     this.onOpenPlayerAppearanceSettings,
@@ -53,6 +58,8 @@ class SongDetailSheet extends StatefulWidget {
 }
 
 class _SongDetailSheetState extends State<SongDetailSheet> {
+  bool _deleting = false;
+
   @override
   void initState() {
     super.initState();
@@ -115,6 +122,67 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
     } else {
       await PlayerService.instance.setTranscodeOverride(
         selected as TranscodeFormat,
+      );
+    }
+  }
+
+  Future<void> _showDeleteOptions() async {
+    if (_deleting) return;
+    final operation = await showModalBottomSheet<_SongDeleteOperation>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (_) => _SongDeleteSheet(song: widget.song),
+    );
+    if (operation == null || !mounted) return;
+
+    if (operation == _SongDeleteOperation.removeAndDeleteFile) {
+      final confirmed = await AppDialog.showConfirm(
+        context,
+        title: '永久删除音乐文件？',
+        content:
+            '「${widget.song.title}」将从音乐库及关联歌单中移除，之后将不再被扫描添加到音乐库中。\n\n确认同时永久删除 NAS 上的音频文件吗？此操作无法撤销。',
+        confirmText: '删除文件',
+        isDestructive: true,
+      );
+      if (confirmed != true || !mounted) return;
+    }
+
+    setState(() => _deleting = true);
+    try {
+      final deleteFiles =
+          operation == _SongDeleteOperation.removeAndDeleteFile;
+      await FeiNiuTrackService.instance.deleteTracks(
+        [widget.song.id],
+        deleteFiles: deleteFiles,
+      );
+      try {
+        await PlayerService.instance.removeSongsById([widget.song.id]);
+      } catch (error) {
+        if (kDebugMode) {
+          debugPrint('[SongDetailSheet] remove deleted song from queue: $error');
+        }
+      }
+      if (!mounted) return;
+      final callback = widget.onDeleted;
+      if (callback != null) {
+        callback();
+      } else {
+        widget.onUpdated?.call(widget.song);
+      }
+      if (!mounted) return;
+      AppToast.show(
+        context,
+        deleteFiles ? '已删除音乐和文件' : '已从音乐库移除',
+      );
+      Navigator.of(context).pop();
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _deleting = false);
+      AppToast.show(
+        context,
+        error.toString().replaceFirst('Exception: ', ''),
+        type: ToastType.error,
       );
     }
   }
@@ -244,6 +312,25 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
                 },
               ),
               if (widget.extraActions != null) ...widget.extraActions!,
+              AppListTile(
+                leading: Icon(
+                  Icons.delete_outline_rounded,
+                  color: theme.colorScheme.error,
+                ),
+                title: '删除音乐',
+                titleColor: theme.colorScheme.error,
+                trailing: _deleting
+                    ? SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: theme.colorScheme.error,
+                        ),
+                      )
+                    : null,
+                onTap: _deleting ? null : _showDeleteOptions,
+              ),
               if (widget.onOpenPlayerAppearanceSettings != null)
                 AppListTile(
                   leading: const Icon(Icons.tune_rounded),
@@ -832,3 +919,94 @@ class _TranscodeFormatPickerSheet extends StatelessWidget {
 
 /// 转码选择面板的「直连」哨兵（与关闭面板返回 null 区分）。
 enum _TranscodeChoice { direct }
+
+/// 删除音乐时保留文件，或连同 NAS 文件一起永久删除。
+enum _SongDeleteOperation { removeOnly, removeAndDeleteFile }
+
+class _SongDeleteSheet extends StatelessWidget {
+  final SongEntity song;
+
+  const _SongDeleteSheet({required this.song});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardColor = theme.scaffoldBackgroundColor;
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Center(
+              child: Container(
+                margin: const EdgeInsets.symmetric(vertical: 12),
+                width: 32,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.grey[800] : Colors.grey[300],
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '删除「${song.title}」',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                '所选歌曲或文件夹将从音乐库及关联歌单中移除，之后将不再被扫描添加到音乐库中。请确认是否同时删除文件。',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  height: 1.4,
+                ),
+              ),
+            ),
+            AppListTile(
+              leading: const Icon(Icons.library_music_outlined),
+              title: '仅从音乐库移除',
+              subtitle: '保留 NAS 上的音频文件',
+              onTap: () => Navigator.of(
+                context,
+              ).pop(_SongDeleteOperation.removeOnly),
+            ),
+            AppListTile(
+              leading: Icon(
+                Icons.delete_forever_rounded,
+                color: theme.colorScheme.error,
+              ),
+              title: '移除并删除文件',
+              subtitle: '同时永久删除 NAS 上的音频文件',
+              titleColor: theme.colorScheme.error,
+              onTap: () => Navigator.of(
+                context,
+              ).pop(_SongDeleteOperation.removeAndDeleteFile),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+}
