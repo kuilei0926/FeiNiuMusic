@@ -164,7 +164,9 @@ jobs:
   # macOS：随 release 发布（绿色版 zip，内含 飞牛音乐.app）。
   # 未做签名公证，用户首次打开需 右键 → 打开 绕过 Gatekeeper。
   build-macos:
-    runs-on: macos-latest
+    # macos-latest 已迁移到 arm64 队列，容量紧张时长期无法分配 Runner。
+    # 固定 Intel 镜像；Flutter 构建 macOS 应用不依赖宿主为 Apple Silicon。
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -213,7 +215,8 @@ jobs:
   # Xcode 免费账号等，7 天过期需重签）。未配置 Apple 开发者签名，
   # 故不参与发布门槛：构建失败不影响其他平台发布。
   build-ios:
-    runs-on: macos-latest
+    # iOS 从 Intel 宿主交叉编译 arm64 应用即可，避开 arm64 Runner 的容量队列。
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
         with:
