@@ -41,6 +41,7 @@ class PlayerTypography {
       fontSize: 10.5,
       fontWeight: FontWeight.w600,
       height: 1.35,
+      fontFeatures: const [FontFeature.tabularFigures()],
       letterSpacing: 0.3,
     );
   }

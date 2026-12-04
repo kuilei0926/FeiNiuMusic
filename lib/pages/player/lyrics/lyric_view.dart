@@ -750,6 +750,9 @@ class _PlayerLyricsViewState extends State<PlayerLyricsView> with SignalsMixin {
                                             color: activeColor,
                                             fontSize: 15,
                                             fontWeight: FontWeight.w500,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
                                           ),
                                         ),
                                       if (showDetails) const SizedBox(width: 8),

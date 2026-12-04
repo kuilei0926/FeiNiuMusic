@@ -435,6 +435,9 @@ class _LargeScrollableSongList extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 12 * scale,
                                   color: scheme.onSurfaceVariant,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
                                 ),
                               ),
                           ],
@@ -446,6 +449,7 @@ class _LargeScrollableSongList extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12 * scale,
                             color: scheme.onSurfaceVariant,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                     ],
