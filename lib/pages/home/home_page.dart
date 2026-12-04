@@ -112,7 +112,6 @@ class _HomePageState extends State<HomePage>
   late final _recentAlbums = createSignal<List<FeiNiuAlbum>>([]);
   late final _playlists = createSignal<List<FeiNiuPlaylist>>([]);
   late final _recentTracks = createSignal<List<SongEntity>>([]);
-  late final _isRefreshing = createSignal(false);
   late final _pendingSections = createSignal<Set<HomeSection>>({});
   late final _failedSections = createSignal<Set<HomeSection>>({});
   Future<void>? _loadFuture;
@@ -283,11 +282,9 @@ class _HomePageState extends State<HomePage>
     // 后台异步刷新最新数据（缓存渲染后继续执行），完成后写回缓存
     if (!mounted) return;
     _loading.value = false;
-    _isRefreshing.value = true;
     await Future.wait(HomeSection.values.map(_loadSection));
     if (mounted) {
       _loading.value = false;
-      _isRefreshing.value = false;
       _preloadHomeCovers();
       debugPrint(
         '[HomePage] loadAll done: '
@@ -785,7 +782,6 @@ class _HomePageState extends State<HomePage>
           title: '首页',
           showBackButton: false,
           centerTitle: false,
-          isRefreshing: _isRefreshing.value,
           leading: useBottomNavigation || AppLayoutSettings.tvMode.value
               ? null
               : IconButton(

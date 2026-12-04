@@ -52,7 +52,6 @@ class _PlaylistsPageState extends State<PlaylistsPage>
   late final _playlists = createSignal<List<FeiNiuPlaylist>>([]);
   late final _sortMode = createSignal('name');
   late final _ascending = createSignal(true);
-  late final _isRefreshing = createSignal(false);
   late final _loadingMore = createSignal(false);
   late final _filteredPlaylists = createSignal<List<FeiNiuPlaylist>>([]);
   late final _gridColumns = createSignal(2);
@@ -241,26 +240,20 @@ class _PlaylistsPageState extends State<PlaylistsPage>
     }
 
     if (forceRefresh) {
-      _isRefreshing.value = true;
-      try {
-        final playlists = await fetch();
-        if (!mounted) return;
-        _allPlaylists = playlists;
-        _applySortFromBase();
-        _preloadCovers(playlists);
-        _loading.value = false;
-        await ApiCacheManager.instance.set(
-          scope: 'playlist_list',
-          key: cacheKey,
-          jsonData: jsonEncode(playlists.map((p) => p.toJson()).toList()),
-        );
-      } finally {
-        if (mounted) _isRefreshing.value = false;
-      }
+      final playlists = await fetch();
+      if (!mounted) return;
+      _allPlaylists = playlists;
+      _applySortFromBase();
+      _preloadCovers(playlists);
+      _loading.value = false;
+      await ApiCacheManager.instance.set(
+        scope: 'playlist_list',
+        key: cacheKey,
+        jsonData: jsonEncode(playlists.map((p) => p.toJson()).toList()),
+      );
       return;
     }
 
-    _isRefreshing.value = true;
     try {
       void onData(List<FeiNiuPlaylist>? data) {
         if (mounted) {
@@ -271,7 +264,6 @@ class _PlaylistsPageState extends State<PlaylistsPage>
             _preloadCovers(data);
             _loading.value = false;
           }
-          _isRefreshing.value = false; // 后台刷新完成
         }
       }
 
@@ -299,7 +291,6 @@ class _PlaylistsPageState extends State<PlaylistsPage>
     } catch (e) {
       debugPrint('[PlaylistsPage] load error: $e');
       if (mounted) {
-        _isRefreshing.value = false;
         _loading.value = false;
       }
     }
@@ -631,7 +622,6 @@ class _PlaylistsPageState extends State<PlaylistsPage>
           // 会自动加返回键（automaticallyImplyLeading），被压栈为独立路由时
           // 就会出现；显式关闭，与首页/歌曲/收藏等 tab 页一致。
           showBackButton: false,
-          isRefreshing: _isRefreshing.value,
           leading: useBottomNavigation || AppLayoutSettings.tvMode.value
               ? null
               : IconButton(
