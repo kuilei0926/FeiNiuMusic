@@ -31,11 +31,17 @@ class FeiNiuMusicApp extends StatelessWidget {
     ThemeData base,
     ColorScheme? scheme,
     AppVisualStyle visualStyle,
-    bool isTv,
-  ) {
+    bool isTv, {
+    required bool hasCustomSeed,
+  }) {
     final appliedScheme = scheme ?? base.colorScheme;
     if (visualStyle == AppVisualStyle.miuix) {
-      return buildMiuixMaterialTheme(base, appliedScheme, isTv: isTv);
+      return buildMiuixMaterialTheme(
+        base,
+        appliedScheme,
+        isTv: isTv,
+        brandAccent: scheme == null && !hasCustomSeed,
+      );
     }
     final isDark = base.brightness == Brightness.dark;
 
@@ -171,12 +177,14 @@ class FeiNiuMusicApp extends StatelessWidget {
                           dynamicEnabled ? lightDynamic : null,
                           visualStyle,
                           isTv,
+                          hasCustomSeed: seedColor != null,
                         );
                         final darkTheme = _applyDynamic(
                           darkBase,
                           dynamicEnabled ? darkDynamic : null,
                           visualStyle,
                           isTv,
+                          hasCustomSeed: seedColor != null,
                         );
                         final routes = AppRouter.routes;
                         Route<dynamic> onGenerateRoute(RouteSettings settings) {
