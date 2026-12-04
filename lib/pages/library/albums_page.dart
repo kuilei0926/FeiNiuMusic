@@ -750,6 +750,13 @@ class _AlbumCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return CoverStroke(
+      borderRadius: borderRadius,
+      child: _buildCover(context),
+    );
+  }
+
+  Widget _buildCover(BuildContext context) {
     final theme = Theme.of(context);
     final memoryCacheSize = coverMemoryCacheDimensionOf(context, size);
     if (coverId == null || coverId!.isEmpty) {

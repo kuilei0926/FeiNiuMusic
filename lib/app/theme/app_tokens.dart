@@ -209,6 +209,9 @@ extension AppTokensContext on BuildContext {
     final theme = Theme.of(this);
     return theme.extension<AppTokens>() ?? AppTokens.of(theme.brightness);
   }
+
+  /// 1 个物理像素的线宽，用于分隔线与描边，任何屏幕上都不会发虚。
+  double get hairline => 1 / MediaQuery.devicePixelRatioOf(this);
 }
 
 /// 圆角：全站只用这 6 档。

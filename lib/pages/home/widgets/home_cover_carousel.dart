@@ -5,6 +5,7 @@ import '../../../app/services/feiniu/api_client.dart';
 import '../../../app/state/settings_layout_state.dart';
 import '../../../app/tv/tv_layout.dart';
 import '../../../components/common/cover_image_cache.dart';
+import '../../../components/common/cover_stroke.dart';
 import '../../../components/focus/tv_focusable.dart';
 
 /// 横向封面轮播单项数据
@@ -116,33 +117,36 @@ class _CarouselCard extends StatelessWidget {
               ? CrossAxisAlignment.center
               : CrossAxisAlignment.start,
           children: [
-            Container(
-              width: coverSize,
-              height: coverSize,
-              decoration: BoxDecoration(
-                color: theme.cardColor,
-                borderRadius: BorderRadius.circular(borderRadius),
-              ),
-              child: coverId != null && coverId.isNotEmpty
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(borderRadius),
-                      child: CachedNetworkImage(
-                        imageUrl: FeiNiuApiClient.instance.coverUrl(
-                          coverId,
-                          size: FeiNiuApiClient.coverRequestSize,
-                          updatedAt: item.updatedAt,
+            CoverStroke(
+              borderRadius: borderRadius,
+              child: Container(
+                width: coverSize,
+                height: coverSize,
+                decoration: BoxDecoration(
+                  color: theme.cardColor,
+                  borderRadius: BorderRadius.circular(borderRadius),
+                ),
+                child: coverId != null && coverId.isNotEmpty
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(borderRadius),
+                        child: CachedNetworkImage(
+                          imageUrl: FeiNiuApiClient.instance.coverUrl(
+                            coverId,
+                            size: FeiNiuApiClient.coverRequestSize,
+                            updatedAt: item.updatedAt,
+                          ),
+                          httpHeaders: authHeaders,
+                          width: coverSize,
+                          height: coverSize,
+                          memCacheWidth: memoryCacheSize,
+                          memCacheHeight: memoryCacheSize,
+                          fit: BoxFit.cover,
+                          placeholder: (_, _) => _coverPlaceholder(),
+                          errorWidget: (_, _, _) => _coverPlaceholder(),
                         ),
-                        httpHeaders: authHeaders,
-                        width: coverSize,
-                        height: coverSize,
-                        memCacheWidth: memoryCacheSize,
-                        memCacheHeight: memoryCacheSize,
-                        fit: BoxFit.cover,
-                        placeholder: (_, _) => _coverPlaceholder(),
-                        errorWidget: (_, _, _) => _coverPlaceholder(),
-                      ),
-                    )
-                  : _coverPlaceholder(),
+                      )
+                    : _coverPlaceholder(),
+              ),
             ),
             SizedBox(height: 6 * scale),
             Text(
