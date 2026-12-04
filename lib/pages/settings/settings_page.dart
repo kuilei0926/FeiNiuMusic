@@ -54,10 +54,12 @@ class _SettingsPageState extends State<SettingsPage> {
             children: [
               AppSettingSection(
                 title: '账号',
+                showDividers: true,
+                hasLeadingIcons: true,
                 children: [
                   AppSettingTile(
+                    leading: const Icon(Icons.manage_accounts_outlined),
                     title: '账号管理',
-                    subtitle: '切换、重命名或添加已保存的账号',
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () =>
                         Navigator.pushNamed(context, AppRoutes.accounts),
@@ -67,10 +69,12 @@ class _SettingsPageState extends State<SettingsPage> {
               const SizedBox(height: 16),
               AppSettingSection(
                 title: '外观',
+                showDividers: true,
+                hasLeadingIcons: true,
                 children: [
                   AppSettingTile(
+                    leading: const Icon(Icons.palette_outlined),
                     title: '应用外观',
-                    subtitle: '主题与背景设置',
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => Navigator.pushNamed(
                       context,
@@ -78,8 +82,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ),
                   AppSettingTile(
+                    leading: const Icon(Icons.album_outlined),
                     title: '播放器外观',
-                    subtitle: '流光与播放主题',
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => Navigator.pushNamed(
                       context,
@@ -91,13 +95,15 @@ class _SettingsPageState extends State<SettingsPage> {
               const SizedBox(height: 16),
               AppSettingSection(
                 title: '功能',
+                showDividers: true,
+                hasLeadingIcons: true,
                 children: [
                   // 仅通过 FNID 连接时才显示：候选链路管理只对 FNID 探测有意义，
                   // 通过链接直连时该入口无意义。lastFnId 为空即链接连接。
                   if ((AppFnConnectionSettings.lastFnId ?? '').isNotEmpty)
                     AppSettingTile(
+                      leading: const Icon(Icons.hub_outlined),
                       title: 'FN Connect',
-                      subtitle: '连接偏好、当前连接与候选链路管理',
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () {
                         Navigator.pushNamed(
@@ -107,8 +113,8 @@ class _SettingsPageState extends State<SettingsPage> {
                       },
                     ),
                   AppSettingTile(
+                    leading: const Icon(Icons.tune_rounded),
                     title: '播放器控制',
-                    subtitle: '管理底部操作栏与按钮顺序',
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => Navigator.pushNamed(
                       context,
@@ -116,8 +122,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ),
                   AppSettingTile(
+                    leading: const Icon(Icons.volume_up_outlined),
                     title: '音量设置',
-                    subtitle: '应用音量与定时音量',
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => Navigator.pushNamed(
                       context,
@@ -129,8 +135,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   // 默认开启，无需进设置页调整）。
                   if (Platform.isAndroid)
                     AppSettingTile(
+                      leading: const Icon(Icons.notifications_none_rounded),
                       title: '通知设置',
-                      subtitle: '媒体通知显示与按钮偏好',
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => Navigator.pushNamed(
                         context,
@@ -141,8 +147,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   // 通知与媒体会话，桌面端无对应能力，隐藏入口。
                   if (Platform.isAndroid)
                     AppSettingTile(
+                      leading: const Icon(Icons.lyrics_outlined),
                       title: '歌词设置',
-                      subtitle: '控制歌词的呈现方式',
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => Navigator.pushNamed(
                         context,
@@ -152,8 +158,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   // 元数据管理（数据源搜索匹配）依赖服务端增强（FnMusicEnhance），
                   // 后端可达即可用（含 Windows 桌面端）。
                   AppSettingTile(
+                    leading: const Icon(Icons.library_music_outlined),
                     title: '元数据管理',
-                    subtitle: '音乐元数据维护',
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => Navigator.pushNamed(
                       context,
@@ -161,15 +167,15 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ),
                   AppSettingTile(
+                    leading: const Icon(Icons.rocket_launch_outlined),
                     title: '启动设置',
-                    subtitle: '控制APP启动后的行为',
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () =>
                         Navigator.pushNamed(context, AppRoutes.launchSettings),
                   ),
                   AppSettingTile(
+                    leading: const Icon(Icons.transform_rounded),
                     title: '转码设置',
-                    subtitle: '大文件/无损文件服务器转码播放',
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => Navigator.pushNamed(
                       context,
@@ -177,8 +183,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     ),
                   ),
                   AppSettingTile(
+                    leading: const Icon(Icons.cast_rounded),
                     title: 'DLNA',
-                    subtitle: '将音乐推送到局域网 DLNA 设备',
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () =>
                         Navigator.pushNamed(context, AppRoutes.dlnaSettings),
@@ -189,11 +195,14 @@ class _SettingsPageState extends State<SettingsPage> {
               if (Platform.isMacOS || Platform.isWindows || Platform.isLinux)
                 AppSettingSection(
                   title: '桌面端',
+                  showDividers: true,
+                  hasLeadingIcons: true,
                   children: [
                     ValueListenableBuilder<bool>(
                       valueListenable: DesktopLyricsSettings.enabled,
                       builder: (context, enabled, _) {
                         return AppSettingSwitchTile(
+                          leading: const Icon(Icons.subtitles_outlined),
                           title: '桌面歌词',
                           subtitle: enabled
                               ? '在其它窗口上方显示当前歌词，可拖动调整位置'
@@ -204,8 +213,8 @@ class _SettingsPageState extends State<SettingsPage> {
                       },
                     ),
                     AppSettingTile(
+                      leading: const Icon(Icons.text_fields_rounded),
                       title: '桌面歌词样式',
-                      subtitle: '字体、字号、颜色、透明度与位置',
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => showModalBottomSheet<void>(
                         context: context,
@@ -219,6 +228,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         valueListenable: CloseToTraySettings.enabled,
                         builder: (context, enabled, _) {
                           return AppSettingSwitchTile(
+                            leading: const Icon(Icons.minimize_rounded),
                             title: '关闭按钮隐藏到托盘',
                             subtitle: Platform.isMacOS
                                 ? '状态栏播放状态开启时，点击关闭按钮隐藏到菜单栏'
@@ -235,6 +245,7 @@ class _SettingsPageState extends State<SettingsPage> {
                         valueListenable: StatusBarSettings.enabled,
                         builder: (context, enabled, _) {
                           return AppSettingSwitchTile(
+                            leading: const Icon(Icons.short_text_rounded),
                             title: '状态栏播放状态',
                             subtitle: '播放时显示当前歌词，无歌词或暂停时显示歌曲名',
                             value: enabled,
@@ -250,17 +261,19 @@ class _SettingsPageState extends State<SettingsPage> {
                 const SizedBox(height: 16),
               AppSettingSection(
                 title: '应用',
+                showDividers: true,
+                hasLeadingIcons: true,
                 children: [
                   AppSettingTile(
+                    leading: const Icon(Icons.backup_outlined),
                     title: '数据备份',
-                    subtitle: '备份账号、听歌统计与设置到本地或 WebDAV',
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () =>
                         Navigator.pushNamed(context, AppRoutes.backupRestore),
                   ),
                   AppSettingTile(
+                    leading: const Icon(Icons.info_outline_rounded),
                     title: '版本信息',
-                    subtitle: '版本号、检查更新与调试日志',
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () =>
                         Navigator.pushNamed(context, AppRoutes.versionInfo),
@@ -268,8 +281,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   // 权限管理仅 Android 有对应系统权限，桌面端隐藏入口。
                   if (Platform.isAndroid)
                     AppSettingTile(
+                      leading: const Icon(Icons.shield_outlined),
                       title: '权限管理',
-                      subtitle: '查看通知、音频与后台播放权限',
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => Navigator.pushNamed(
                         context,
@@ -277,8 +290,8 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                     ),
                   AppSettingTile(
+                    leading: const Icon(Icons.storage_rounded),
                     title: '缓存管理',
-                    subtitle: '管理音频缓存与存储空间',
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () =>
                         Navigator.pushNamed(context, AppRoutes.cacheSettings),
