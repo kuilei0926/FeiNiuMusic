@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// `Theme.of(context).colorScheme` 取色。确实减少了写死颜色时，把下面的
 /// 上限同步调低，锁住进度。
 const _limits = <String, int>{
-  'lib/pages': 131,
+  'lib/pages': 122,
   'lib/components': 69,
 };
 

@@ -850,25 +850,21 @@ class _HomePageState extends State<HomePage>
                 HomeShortcutItem(
                   icon: Icons.music_note_rounded,
                   label: '歌曲',
-                  accent: const Color(0xFF3B82F6),
                   onTap: _openSongsPage,
                 ),
                 HomeShortcutItem(
                   icon: Icons.people_rounded,
                   label: '歌手',
-                  accent: const Color(0xFF14B8A6),
                   onTap: _openArtistsPage,
                 ),
                 HomeShortcutItem(
                   icon: Icons.album_rounded,
                   label: '专辑',
-                  accent: const Color(0xFFA855F7),
                   onTap: _openAlbumsPage,
                 ),
                 HomeShortcutItem(
                   icon: Icons.music_video_rounded,
                   label: '风格',
-                  accent: const Color(0xFFF97316),
                   onTap: _openGenresPage,
                 ),
               ],
@@ -940,31 +936,22 @@ class _HomePageState extends State<HomePage>
 
               if (heroSong != null) const SizedBox(height: 16),
 
-              // 1.5 快捷菜单 — 歌曲 / 歌手 / 专辑 / 风格（4×1）
+              // 1.5 快捷入口 — 歌手 / 专辑 / 风格（歌曲已有底栏 Tab）
               HomeShortcutMenu(
                 items: [
                   HomeShortcutItem(
-                    icon: Icons.music_note_rounded,
-                    label: '歌曲',
-                    accent: const Color(0xFF3B82F6),
-                    onTap: _openSongsPage,
-                  ),
-                  HomeShortcutItem(
                     icon: Icons.people_rounded,
                     label: '歌手',
-                    accent: const Color(0xFF14B8A6),
                     onTap: _openArtistsPage,
                   ),
                   HomeShortcutItem(
                     icon: Icons.album_rounded,
                     label: '专辑',
-                    accent: const Color(0xFFA855F7),
                     onTap: _openAlbumsPage,
                   ),
                   HomeShortcutItem(
                     icon: Icons.music_video_rounded,
                     label: '风格',
-                    accent: const Color(0xFFF97316),
                     onTap: _openGenresPage,
                   ),
                 ],
