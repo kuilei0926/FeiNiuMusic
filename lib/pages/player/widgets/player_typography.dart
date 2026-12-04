@@ -12,7 +12,7 @@ class PlayerTypography {
       fontSize: 22,
       fontWeight: FontWeight.w700,
       height: 1.2,
-      letterSpacing: -0.2,
+      letterSpacing: 0,
     );
   }
 

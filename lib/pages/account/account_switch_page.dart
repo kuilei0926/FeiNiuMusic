@@ -169,7 +169,7 @@ class _AccountSwitchPageState extends State<AccountSwitchPage> {
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: -0.2,
+                    letterSpacing: 0,
                     color: scheme.onSurface,
                   ),
                 ),

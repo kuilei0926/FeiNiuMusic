@@ -101,7 +101,7 @@ class _ProfileAccountCardInner extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: -0.3,
+                        letterSpacing: 0,
                         color: scheme.onSurface,
                       ),
                     ),

@@ -195,7 +195,7 @@ class _PageHeader extends StatelessWidget {
           style: TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.w700,
-            letterSpacing: -0.4,
+            letterSpacing: 0,
             color: scheme.onSurface,
           ),
         ),
@@ -244,7 +244,7 @@ class _WelcomePage extends StatelessWidget {
           style: TextStyle(
             fontSize: 26,
             fontWeight: FontWeight.w700,
-            letterSpacing: -0.4,
+            letterSpacing: 0,
             color: scheme.onSurface,
           ),
         ),

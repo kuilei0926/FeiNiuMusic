@@ -40,12 +40,12 @@ ThemeData buildMiuixMaterialTheme(
     headlineMedium: base.textTheme.headlineMedium?.copyWith(
       fontSize: 24,
       fontWeight: FontWeight.w700,
-      letterSpacing: -0.3,
+      letterSpacing: 0,
     ),
     titleLarge: base.textTheme.titleLarge?.copyWith(
       fontSize: 20,
       fontWeight: FontWeight.w700,
-      letterSpacing: -0.2,
+      letterSpacing: 0,
     ),
     titleMedium: base.textTheme.titleMedium?.copyWith(
       fontSize: 17,

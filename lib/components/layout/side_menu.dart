@@ -240,7 +240,7 @@ class SideMenu extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 17 * scale,
                                   fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.2,
+                                  letterSpacing: 0,
                                   color: scheme.onSurface,
                                 ),
                               ),
@@ -268,7 +268,7 @@ class SideMenu extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 17 * scale,
                                   fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.2,
+                                  letterSpacing: 0,
                                   color: scheme.onSurface,
                                 ),
                               ),

@@ -157,7 +157,7 @@ class HomeHeroBanner extends StatelessWidget {
                         fontSize: 18 * scale,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
-                        letterSpacing: -0.2,
+                        letterSpacing: 0,
                       ),
                     ),
                     SizedBox(height: 2 * scale),
