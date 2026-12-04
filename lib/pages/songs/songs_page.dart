@@ -14,6 +14,7 @@ import '../../app/services/feiniu/track_service.dart';
 import '../../app/services/player_service.dart';
 import '../../app/state/settings_layout_state.dart';
 import '../../app/state/song_state.dart';
+import '../../app/theme/app_tokens.dart';
 import '../../app/utils/api_cache_manager.dart';
 import '../../app/utils/deferred_page_init_mixin.dart';
 import '../../app/utils/primary_tab_refresh_mixin.dart';
@@ -39,7 +40,6 @@ class _SongsPageState extends State<SongsPage>
         PrimaryTabRefreshMixin {
   static const String _prefsSortKey = 'songs_sort_key';
   static const String _prefsSortAsc = 'songs_sort_asc';
-  static const double _itemExtent = 64;
   static const int _pageSize = 100;
 
   @override
@@ -629,7 +629,9 @@ class _SongsPageState extends State<SongsPage>
                         ),
                         itemCount:
                             songs.length + (_isLoadingMore.value ? 1 : 0),
-                        itemExtent: _itemExtent,
+                        itemExtent: AppLayoutSettings.tvMode.value
+                            ? MediaListTile.tvHeight
+                            : MediaListTile.height,
                         addAutomaticKeepAlives: true,
                         scrollCacheExtent: ScrollCacheExtent.pixels(300),
                         itemBuilder: (context, index) {
@@ -650,14 +652,11 @@ class _SongsPageState extends State<SongsPage>
 
                           final song = songs[index];
                           final isCurrent = _currentId.value == song.id;
-                          final isPlaying =
-                              isCurrent && _player.isPlaying.value;
                           final selected = isSongSelected(song.id);
 
                           return _SongListTile(
                             song: song,
                             isCurrent: isCurrent,
-                            isPlaying: isPlaying,
                             multiSelect: isMultiSelecting,
                             selected: selected,
                             onTap: () => isMultiSelecting
@@ -719,7 +718,6 @@ class _SongsPageState extends State<SongsPage>
 class _SongListTile extends StatelessWidget {
   final SongEntity song;
   final bool isCurrent;
-  final bool isPlaying;
   final bool multiSelect;
   final bool selected;
   final VoidCallback onTap;
@@ -728,7 +726,6 @@ class _SongListTile extends StatelessWidget {
   const _SongListTile({
     required this.song,
     required this.isCurrent,
-    required this.isPlaying,
     this.multiSelect = false,
     this.selected = false,
     required this.onTap,
@@ -737,68 +734,33 @@ class _SongListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final leading = ArtworkWidget(song: song, size: 48, borderRadius: 8);
-    return InkWell(
+    Widget artwork = ArtworkWidget(
+      song: song,
+      size: 48,
+      borderRadius: AppRadius.sm,
+    );
+    if (isCurrent) {
+      artwork = ValueListenableBuilder<bool>(
+        valueListenable: PlayerService.instance.isPlaying,
+        child: artwork,
+        builder: (context, playing, child) => NowPlayingCover(
+          borderRadius: AppRadius.sm,
+          playing: playing,
+          child: child!,
+        ),
+      );
+    }
+    return MediaListTile(
+      leading: artwork,
+      title: song.title,
+      subtitle: song.artistDisplayName,
+      selected: selected,
+      multiSelect: multiSelect,
+      isHighlighted: isCurrent,
       onTap: onTap,
       onLongPress: onLongPress,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(
-          children: [
-            if (multiSelect) ...[
-              Icon(
-                selected ? Icons.check_circle : Icons.circle_outlined,
-                size: 20,
-                color: selected
-                    ? theme.colorScheme.primary
-                    : theme.disabledColor,
-              ),
-              const SizedBox(width: 12),
-            ],
-            leading,
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    song.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: isCurrent
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    song.artistDisplayName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (isPlaying)
-              Container(
-                margin: const EdgeInsets.only(left: 4),
-                child: PlayingBars(
-                  color: theme.colorScheme.primary,
-                  animating: true,
-                ),
-              ),
-          ],
-        ),
-      ),
+      onMore: onLongPress,
+      padding: EdgeInsets.zero,
     );
   }
 }
