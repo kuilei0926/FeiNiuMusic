@@ -47,7 +47,10 @@ bool shouldTryForcedTranscodeBeforeOriginalCache({
 class PlayerService with WidgetsBindingObserver {
   static final PlayerService instance = PlayerService._internal();
   static const Duration _resolvedSourceTtl = Duration(minutes: 10);
-  static const Duration _playingPersistInterval = Duration(seconds: 1);
+  /// 播放中定期保存进度的间隔。每次保存都会把整个队列写进 SharedPreferences
+  /// （Android 上会重写整个配置文件），过于频繁会持续耗电；暂停、切歌、
+  /// 切到后台等时刻另有立即保存。
+  static const Duration _playingPersistInterval = Duration(seconds: 15);
   static const Duration _idlePersistDelay = Duration(milliseconds: 200);
 
   final _state = AppPlayerState.instance;
@@ -245,6 +248,7 @@ class PlayerService with WidgetsBindingObserver {
   bool _wasPlayingBeforeInterruption = false;
   int _seekSeq = 0;
   DateTime _lastPersistTime = DateTime.fromMillisecondsSinceEpoch(0);
+  String? _lastPersistedSongId;
   DateTime? _lastSnapshotEmit;
   Timer? _snapshotTimer;
   int _prefetchTriggeredIndex = -1;
@@ -3662,7 +3666,8 @@ class PlayerService with WidgetsBindingObserver {
     if (isPlaying.value) {
       final now = DateTime.now();
       final elapsed = now.difference(_lastPersistTime);
-      if (elapsed >= _playingPersistInterval) {
+      final songChanged = currentSong.value?.id != _lastPersistedSongId;
+      if (songChanged || elapsed >= _playingPersistInterval) {
         _persistTimer?.cancel();
         _persistTimer = null;
         unawaited(_persistPlaybackStateNow());
@@ -3722,6 +3727,7 @@ class PlayerService with WidgetsBindingObserver {
     // 恢复完成前的空队列、零进度不是用户清空，不能覆盖上次播放会话。
     if (_restoringState || _shuttingDown) return;
     _lastPersistTime = DateTime.now();
+    _lastPersistedSongId = currentSong.value?.id;
     final list = queue.value;
     final index = currentIndex.value;
     final session = list.isEmpty || index < 0 || index >= list.length
