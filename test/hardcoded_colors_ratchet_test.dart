@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// 上限同步调低，锁住进度。
 const _limits = <String, int>{
   'lib/pages': 122,
-  'lib/components': 69,
+  'lib/components': 66,
 };
 
 final _patterns = [

@@ -19,7 +19,6 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     DesktopMiniPlayerSettings.resetForTest();
-    BottomIslandSettings.resetForTest();
     AppLayoutSettings.resetForTest();
   });
 
@@ -27,26 +26,19 @@ void main() {
     PlayerService.instance.currentSong.value = null;
     PlayerService.instance.isPlaying.value = false;
     DesktopMiniPlayerSettings.resetForTest();
-    BottomIslandSettings.resetForTest();
     AppLayoutSettings.resetForTest();
   });
 
-  test(
-    'desktop default does not write preferences or change fresh mobile migration',
-    () async {
-      await DesktopMiniPlayerSettings.ensureLoaded();
-      expect(
-        DesktopMiniPlayerSettings.style.value,
-        DesktopMiniPlayerStyle.classic,
-      );
-      expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
-      await BottomIslandSettings.ensureLoaded();
-      expect(BottomIslandSettings.style.value, BottomIslandStyle.c1);
-    },
-  );
+  test('desktop default does not write preferences', () async {
+    await DesktopMiniPlayerSettings.ensureLoaded();
+    expect(
+      DesktopMiniPlayerSettings.style.value,
+      DesktopMiniPlayerStyle.classic,
+    );
+    expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
+  });
 
   test('desktop selection persists independently across reload', () async {
-    await BottomIslandSettings.ensureLoaded();
     await Future.wait([
       DesktopMiniPlayerSettings.setStyle(DesktopMiniPlayerStyle.classic),
       DesktopMiniPlayerSettings.setStyle(DesktopMiniPlayerStyle.vinyl),
@@ -54,7 +46,6 @@ void main() {
     DesktopMiniPlayerSettings.resetForTest();
     await DesktopMiniPlayerSettings.ensureLoaded();
     expect(DesktopMiniPlayerSettings.style.value, DesktopMiniPlayerStyle.vinyl);
-    expect(BottomIslandSettings.style.value, BottomIslandStyle.c1);
   });
 
   for (final value in ['unknown', 42, true]) {

@@ -98,7 +98,6 @@ class AppNavigationModeBuilder extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: Listenable.merge([
-        BottomIslandSettings.style,
         AppBackgroundSettings.panelBlurEnabled,
         AppGlassSettings.liquidGlassEnabled,
       ]),

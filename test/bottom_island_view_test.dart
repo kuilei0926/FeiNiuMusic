@@ -1,13 +1,12 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:feiniu_music/app/state/settings_state.dart';
 import 'package:feiniu_music/app/state/song_state.dart';
+import 'package:feiniu_music/app/theme/app_tokens.dart';
 import 'package:feiniu_music/components/layout/bottom_island/bottom_island_host.dart';
 import 'package:feiniu_music/components/layout/bottom_island/bottom_island_layout.dart';
-import 'package:feiniu_music/components/layout/bottom_island/bottom_island_style_picker.dart';
 import 'package:feiniu_music/components/layout/bottom_island/bottom_chrome_scope.dart';
 import 'package:feiniu_music/app/utils/primary_shell_scope.dart';
 import 'package:feiniu_music/components/layout/base/app_page_scaffold.dart';
@@ -19,246 +18,216 @@ const _song = SongEntity(
   artist: '测试歌手',
 );
 
+ThemeData _theme(Brightness brightness) =>
+    ThemeData(brightness: brightness, extensions: [AppTokens.of(brightness)]);
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    BottomIslandSettings.resetForTest();
     AppGlassSettings.liquidGlassEnabled.value = false;
     AppBackgroundSettings.panelBlurEnabled.value = false;
   });
 
-  for (final style in [
-    BottomIslandStyle.c1,
-    BottomIslandStyle.c2,
-    BottomIslandStyle.c3,
-  ]) {
-    for (final width in [320.0, 360.0, 390.0, 430.0]) {
-      for (final scale in [1.0, 1.3, 2.0]) {
-        testWidgets('${style.name} fits $width at text $scale in both themes', (
-          tester,
-        ) async {
-          tester.view.physicalSize = Size(width, 900);
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.reset);
-          final selected = <int>[];
-          for (final brightness in Brightness.values) {
-            final layout = BottomIslandLayout.resolve(
-              style: style,
-              width: width,
-              textScale: scale,
-              bottomInset: 34,
-            );
-            await tester.pumpWidget(
-              MaterialApp(
-                theme: ThemeData(brightness: brightness),
-                home: MediaQuery(
-                  data: MediaQueryData(
-                    size: Size(width, 900),
-                    textScaler: TextScaler.linear(scale),
-                  ),
-                  child: Scaffold(
-                    body: Stack(
-                      children: [
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          child: BottomIslandView(
-                            layout: layout,
-                            song: _song,
-                            onSelected: selected.add,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+  Widget scene({
+    required BottomIslandLayout layout,
+    Brightness brightness = Brightness.dark,
+    SongEntity? song = _song,
+    int selectedIndex = 0,
+    double width = 390,
+    double scale = 1,
+    VoidCallback? onBackground,
+    ValueChanged<int>? onSelected,
+    VoidCallback? onOpen,
+    VoidCallback? onPlay,
+    VoidCallback? onNext,
+    VoidCallback? onQueue,
+  }) => MaterialApp(
+    theme: _theme(brightness),
+    home: MediaQuery(
+      data: MediaQueryData(
+        size: Size(width, 900),
+        textScaler: TextScaler.linear(scale),
+      ),
+      child: Scaffold(
+        body: Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onBackground,
+                child: const SizedBox.expand(),
               ),
-            );
-            await tester.pump();
-            expect(tester.takeException(), isNull);
-            final box = tester.getRect(find.byType(BottomIslandView));
-            expect(box.height, closeTo(layout.occupiedHeight, .01));
-            for (final index in layout.navigationIndices) {
-              final tab = find.byKey(ValueKey('island-tab-$index'));
-              final size = tester.getSize(tab);
-              expect(size.width, greaterThanOrEqualTo(48));
-              expect(size.height, greaterThanOrEqualTo(48));
-              await tester.tap(tab);
-              expect(selected.last, index);
-            }
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: BottomIslandView(
+                layout: layout,
+                song: song,
+                selectedIndex: selectedIndex,
+                artwork: const ColoredBox(color: Color(0xFF336699)),
+                onSelected: onSelected,
+                onOpen: onOpen,
+                onPlay: onPlay,
+                onNext: onNext,
+                onQueue: onQueue,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  for (final width in [320.0, 360.0, 390.0, 430.0]) {
+    for (final scale in [1.0, 1.3, 2.0]) {
+      testWidgets('fits $width at text $scale in both themes', (tester) async {
+        tester.view.physicalSize = Size(width, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final selected = <int>[];
+        for (final brightness in Brightness.values) {
+          final layout = BottomIslandLayout.resolve(
+            width: width,
+            textScale: scale,
+            bottomInset: 34,
+          );
+          await tester.pumpWidget(
+            scene(
+              layout: layout,
+              brightness: brightness,
+              width: width,
+              scale: scale,
+              onSelected: selected.add,
+            ),
+          );
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+          final box = tester.getRect(find.byType(BottomIslandView));
+          expect(box.height, closeTo(layout.occupiedHeight, .01));
+          for (final index in layout.navigationIndices) {
+            final tab = find.byKey(ValueKey('island-tab-$index'));
+            final size = tester.getSize(tab);
+            expect(size.width, greaterThanOrEqualTo(48));
+            expect(size.height, greaterThanOrEqualTo(48));
+            await tester.tap(tab);
+            expect(selected.last, index);
           }
-        });
-      }
+          for (final key in ['island-play-pause', 'island-next']) {
+            final size = tester.getSize(find.byKey(ValueKey(key)));
+            expect(size.width, greaterThanOrEqualTo(48));
+            expect(size.height, greaterThanOrEqualTo(48));
+          }
+        }
+      });
     }
   }
 
-  testWidgets(
-    'C2 transparent shoulders pass hits; disc and tabs consume theirs',
-    (tester) async {
-      tester.view.physicalSize = const Size(390, 800);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      var background = 0;
-      var opened = 0;
-      var played = 0;
-      var previous = 0;
-      var next = 0;
-      var tab = -1;
-      final layout = BottomIslandLayout.resolve(
-        style: BottomIslandStyle.c2,
-        width: 390,
-      );
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Stack(
-              children: [
-                Positioned.fill(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => background++,
-                    child: const SizedBox.expand(),
-                  ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: BottomIslandView(
-                    layout: layout,
-                    song: _song,
-                    onOpen: () => opened++,
-                    onPlay: () => played++,
-                    onPrevious: () => previous++,
-                    onNext: () => next++,
-                    onSelected: (value) => tab = value,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-      final rect = tester.getRect(find.byType(BottomIslandView));
-      await tester.tapAt(Offset(28, rect.top + 10));
-      await tester.tapAt(Offset(362, rect.top + 10));
-      expect(background, 2);
-      expect(find.text(_song.title), findsNothing);
-      await tester.pump(const Duration(seconds: 5));
-      expect(find.text(_song.title), findsNothing);
-      expect(find.byKey(const ValueKey('island-play-pause')), findsNothing);
-      final record = find.byKey(const ValueKey('island-c2-player'));
-      await tester.tap(record);
-      expect(played, 1);
-      expect(opened, 0);
-      expect(background, 2);
-      await tester.drag(record, const Offset(-70, 0));
-      await tester.pumpAndSettle();
-      expect(next, 1);
-      await tester.drag(record, const Offset(70, 0));
-      await tester.pumpAndSettle();
-      expect(previous, 1);
-      expect(opened, 0);
-      await tester.drag(record, const Offset(0, -70));
-      await tester.pumpAndSettle();
-      expect(opened, 1);
-      expect(played, 1);
-      expect(background, 2);
-      await tester.tap(find.byKey(const ValueKey('island-tab-3')));
-      expect(tab, 3);
-      expect(background, 2);
-    },
-  );
-
-  testWidgets('settings picker persists selection and restores it on rebuild', (
+  testWidgets('each control does one thing; gaps pass taps through', (
     tester,
   ) async {
-    await BottomIslandSettings.ensureLoaded();
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var background = 0;
+    var opened = 0;
+    var played = 0;
+    var next = 0;
+    var queue = 0;
+    var tab = -1;
+    final layout = BottomIslandLayout.resolve(width: 390);
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(child: const BottomIslandStylePicker()),
-        ),
+      scene(
+        layout: layout,
+        onBackground: () => background++,
+        onOpen: () => opened++,
+        onPlay: () => played++,
+        onNext: () => next++,
+        onQueue: () => queue++,
+        onSelected: (value) => tab = value,
       ),
     );
-    final choice = find.byKey(const ValueKey('island-style-c2'));
-    await tester.ensureVisible(choice);
-    await tester.pumpAndSettle();
-    await tester.tap(choice);
-    await tester.pump();
-    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-    await tester.pumpAndSettle();
-    expect(BottomIslandSettings.style.value, BottomIslandStyle.c2);
-    expect(find.textContaining('C1/C2 极简模式下'), findsNWidgets(2));
-    BottomIslandSettings.resetForTest();
-    await BottomIslandSettings.ensureLoaded();
-    expect(BottomIslandSettings.style.value, BottomIslandStyle.c2);
-    expect(tester.takeException(), isNull);
+    final rect = tester.getRect(find.byType(BottomIslandView));
+    // 左右外边距、两块胶囊之间的缝隙都不拦截点击。
+    await tester.tapAt(Offset(6, rect.top + 20));
+    await tester.tapAt(
+      Offset(
+        195,
+        rect.top + layout.playerHeight + BottomIslandLayout.stackGap / 2,
+      ),
+    );
+    expect(background, 2);
+
+    await tester.tap(find.text(_song.title));
+    expect(opened, 1);
+    await tester.longPress(find.text(_song.title));
+    expect(queue, 1);
+    await tester.tap(find.byKey(const ValueKey('island-play-pause')));
+    expect(played, 1);
+    await tester.tap(find.byKey(const ValueKey('island-next')));
+    expect(next, 1);
+    await tester.tap(find.byKey(const ValueKey('island-tab-3')));
+    expect(tab, 3);
+    expect(opened, 1);
+    expect(background, 2);
   });
 
-  for (final platform in [
-    TargetPlatform.windows,
-    TargetPlatform.macOS,
-    TargetPlatform.linux,
-  ]) {
-    testWidgets('$platform hides unsupported bottom player choices', (
-      tester,
-    ) async {
-      debugDefaultTargetPlatformOverride = platform;
-      addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      await tester.pumpWidget(
-        const MaterialApp(home: Scaffold(body: BottomIslandStylePicker())),
-      );
-      expect(find.text('底部播放器样式'), findsNothing);
-      expect(find.byKey(const ValueKey('island-style-c1')), findsNothing);
-      expect(tester.getSize(find.byType(BottomIslandStylePicker)).height, 0);
-      debugDefaultTargetPlatformOverride = null;
-    });
-  }
-
-  testWidgets(
-    'tablet and TV mode hide picker immediately without changing preference',
-    (tester) async {
-      AppLayoutSettings.resetForTest();
-      BottomIslandSettings.style.value = BottomIslandStyle.c2;
-      addTearDown(AppLayoutSettings.resetForTest);
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(child: BottomIslandStylePicker()),
-          ),
-        ),
-      );
-      expect(find.text('底部播放器样式'), findsOneWidget);
-      AppLayoutSettings.tabletMode.value = true;
-      await tester.pump();
-      expect(find.text('底部播放器样式'), findsNothing);
-      AppLayoutSettings.tabletMode.value = false;
-      await tester.pump();
-      expect(find.text('底部播放器样式'), findsOneWidget);
-      AppLayoutSettings.tvMode.value = true;
-      await tester.pump();
-      expect(find.text('底部播放器样式'), findsNothing);
-      AppLayoutSettings.tvMode.value = false;
-      await tester.pump();
-      expect(find.text('底部播放器样式'), findsOneWidget);
-      expect(BottomIslandSettings.style.value, BottomIslandStyle.c2);
-    },
-  );
-
-  testWidgets('transition reserves the larger envelope then releases it', (
+  testWidgets('nothing playing shows a quiet placeholder with inert controls', (
     tester,
   ) async {
-    final c2 = BottomIslandLayout.resolve(
-      style: BottomIslandStyle.c2,
-      width: 390,
+    var opened = 0;
+    var played = 0;
+    await tester.pumpWidget(
+      scene(
+        layout: BottomIslandLayout.resolve(width: 390),
+        song: null,
+        onOpen: () => opened++,
+        onPlay: () => played++,
+      ),
     );
-    final c1 = BottomIslandLayout.resolve(
-      style: BottomIslandStyle.c1,
-      width: 390,
+    expect(find.text('未在播放'), findsOneWidget);
+    await tester.tap(find.text('未在播放'));
+    await tester.tap(find.byKey(const ValueKey('island-play-pause')));
+    expect(opened, 0);
+    expect(played, 0);
+  });
+
+  testWidgets('selected tab uses the accent and sits on the indicator', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      scene(layout: BottomIslandLayout.resolve(width: 390), selectedIndex: 2),
     );
-    Widget scene(BottomIslandLayout layout) => MaterialApp(
+    final label = tester.widget<Text>(find.text('歌曲'));
+    expect(label.style?.color, AppTokens.dark.accent);
+    expect(
+      tester.widget<Text>(find.text('首页')).style?.color,
+      AppTokens.dark.textSecondary,
+    );
+    final indicator = tester.getRect(
+      find.byKey(const ValueKey('island-tab-indicator')),
+    );
+    final tab = tester.getRect(find.byKey(const ValueKey('island-tab-2')));
+    expect(indicator.center.dx, closeTo(tab.center.dx, .01));
+  });
+
+  testWidgets('idle island schedules no frames (no continuous animation)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      scene(layout: BottomIslandLayout.resolve(width: 390)),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets('shrinking chrome keeps the larger envelope then releases it', (
+    tester,
+  ) async {
+    final full = BottomIslandLayout.resolve(width: 390);
+    final navOnly = BottomIslandLayout.resolve(width: 390, showPlayer: false);
+    Widget frame(BottomIslandLayout layout) => MaterialApp(
       home: BottomChromeFrame(
         layout: layout,
         child: Builder(
@@ -267,23 +236,18 @@ void main() {
         ),
       ),
     );
-    await tester.pumpWidget(scene(c2));
-    await tester.pumpWidget(scene(c1));
-    expect(find.text('${c2.occupiedHeight}'), findsOneWidget);
+    await tester.pumpWidget(frame(full));
+    await tester.pumpWidget(frame(navOnly));
+    expect(find.text('${full.occupiedHeight}'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 301));
-    expect(find.text('${c1.occupiedHeight}'), findsOneWidget);
+    expect(find.text('${navOnly.occupiedHeight}'), findsOneWidget);
   });
 
   testWidgets(
     'safe area consumed by the page is subtracted from shared padding',
     (tester) async {
-      BottomIslandSettings.style.value = BottomIslandStyle.c1;
       AppLayoutSettings.resetForTest();
-      final layout = BottomIslandLayout.resolve(
-        style: BottomIslandStyle.c1,
-        width: 390,
-        bottomInset: 34,
-      );
+      final layout = BottomIslandLayout.resolve(width: 390, bottomInset: 34);
       await tester.pumpWidget(
         MaterialApp(
           home: MediaQuery(
@@ -311,10 +275,10 @@ void main() {
   testWidgets(
     'prewarmed pages never render an extra island or suppress the shared owner',
     (tester) async {
-      BottomIslandSettings.style.value = BottomIslandStyle.c1;
       AppLayoutSettings.resetForTest();
       await tester.pumpWidget(
         MaterialApp(
+          theme: _theme(Brightness.dark),
           home: PrimaryShellMarker(
             child: Stack(
               children: [
@@ -351,7 +315,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(MiniPlayerBar, skipOffstage: false), findsNothing);
-      expect(find.byKey(const ValueKey('bottom-island-c1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('bottom-island')), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     },

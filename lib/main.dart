@@ -64,9 +64,6 @@ Future<void> main(List<String> args) async {
   // 必须在任何 SharedPreferences / path_provider 读取之前替换全局实例，
   // 否则 prefs/数据库/缓存会落回系统 %APPDATA%。
   AppPortableStorage.overridePathProviderForPortable();
-  // Migrate before startup services write preferences, so an older install
-  // with incomplete onboarding keeps the legacy bottom bar.
-  await BottomIslandSettings.ensureLoaded();
   // 初始化 media_kit（加载 libmpv 原生库）。必须在任何 Player() 构造前调用；
   // 放在认证恢复之前，不依赖网络/账号状态。Android 推迟到读取流畅模式之后：
   // 流畅模式下不在启动时加载，由 MediaKitEngine 首次创建 Player 前补上。
