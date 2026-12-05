@@ -17,6 +17,7 @@ import '../state/settings_state.dart';
 import 'android_platform_service.dart';
 import 'cover_local_cache.dart';
 import 'media_notification_metadata.dart';
+import 'media_session_position.dart';
 import 'player_service.dart';
 
 class MediaNotificationService {
@@ -135,11 +136,15 @@ class _FeiNiuAudioHandler extends BaseAudioHandler
   String? _lastSongId;
   bool _isFavorite = false;
   String? _lastQueueKey;
+  List<SongEntity>? _lastQueueSource;
+  Uri? _lastQueueCoverUri;
   List<String> _publishedQueueIds = const <String>[];
   String? _roamQueueAnchorId;
   List<SongEntity>? _stableRoamQueue;
   String? _lastMediaItemKey;
   String? _lastPlaybackStateKey;
+  Duration? _lastSentPosition;
+  DateTime? _lastSentAt;
   bool _supportsCustomActions = true;
   bool _notificationPermissionRequested = false;
 
@@ -1070,6 +1075,14 @@ class _FeiNiuAudioHandler extends BaseAudioHandler
   /// 将应用内播放队列发布给系统媒体会话。
   void _syncQueue(PlaybackSnapshot snap) {
     final sessionQueue = _queueForMediaSession(snap);
+    // 快照每 250ms 一次；队列和封面都没变时不再逐首构建 MediaItem，
+    // 长队列（全部歌曲随机播放）下这是后台播放的持续 CPU 开销。
+    if (identical(sessionQueue, _lastQueueSource) &&
+        _cachedCoverUri == _lastQueueCoverUri) {
+      return;
+    }
+    _lastQueueSource = sessionQueue;
+    _lastQueueCoverUri = _cachedCoverUri;
     final items = sessionQueue.map(_itemFromSong).toList();
     // 去重键包含 artUri：封面解析完成后（远程 URL → content://）必须重新
     // 发布队列，否则外部客户端（Android Auto / 妙播）读到的队列条目仍是
@@ -1131,14 +1144,16 @@ class _FeiNiuAudioHandler extends BaseAudioHandler
 
   void _syncPlaybackState(PlaybackSnapshot snap) {
     final next = _stateFromSnap(snap);
+    // 进度不进去重键：系统按 updatePosition/updateTime/speed 自行外推。
+    // 以前每 250ms 推一次，会唤醒所有 MediaController（SystemUI、HyperOS
+    // 媒体卡片、蓝牙、息屏显示），熄屏后台播放耗电明显。只在进度偏离外推值
+    // （拖动、卡顿）时补发。
     final stateKey = [
       snap.song?.id ?? '',
       snap.index,
       snap.isPlaying,
       next.processingState.name,
       next.queueIndex,
-      snap.position.inMilliseconds,
-      snap.bufferedPosition.inMilliseconds,
       snap.duration?.inMilliseconds ?? -1,
       player.speed.value,
       _isFavorite,
@@ -1149,8 +1164,21 @@ class _FeiNiuAudioHandler extends BaseAudioHandler
       MediaNotificationSettings.carBluetoothLyrics.value,
       _supportsCustomActions,
     ].join('|');
-    if (stateKey == _lastPlaybackStateKey) return;
+    final now = DateTime.now();
+    if (stateKey == _lastPlaybackStateKey &&
+        !mediaSessionPositionDrifted(
+          sentPosition: _lastSentPosition,
+          sentAt: _lastSentAt,
+          playing: snap.isPlaying,
+          speed: player.speed.value,
+          position: snap.position,
+          now: now,
+        )) {
+      return;
+    }
     _lastPlaybackStateKey = stateKey;
+    _lastSentPosition = snap.position;
+    _lastSentAt = now;
     playbackState.add(next);
   }
 
