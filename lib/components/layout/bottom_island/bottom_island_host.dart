@@ -189,14 +189,9 @@ class BottomIslandView extends StatelessWidget {
   Widget _surface(Widget child) =>
       IslandSurface(preview: preview, child: child);
 
-  Widget _disc(double size) {
-    if (player == null) return VinylDisc(song: song, size: size);
-    return ValueListenableBuilder<bool>(
-      valueListenable: player!.isPlaying,
-      builder: (context, playing, _) =>
-          VinylDisc(song: song, playing: playing, size: size),
-    );
-  }
+  // 底栏在每个页面常驻，不放持续动画：唱片转动会让整屏（含玻璃模糊）
+  // 以屏幕刷新率不停重绘，亮屏播放时明显耗电。
+  Widget _disc(double size) => VinylDisc(song: song, size: size);
 
   Widget _info(
     BuildContext context, {
