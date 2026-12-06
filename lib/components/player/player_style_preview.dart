@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/state/settings_state.dart';
 import '../../pages/player/widgets/player_background.dart';
-import 'vinyl_record.dart';
+import 'sleeve_artwork.dart';
 
 /// Mini preview of the player UI for a given [PlayerStylePreset].
 ///
@@ -356,32 +356,34 @@ class PlayerStylePreview extends StatelessWidget {
     return SizedBox(width: size, height: size, child: clip);
   }
 
-  /// 「黑胶唱片」预览：与播放页同款唱片（静态，不旋转）。
+  /// 「黑胶唱片」预览：与播放页同款封套 + 滑出的唱片。
   Widget _vinylCover(Color color, double size) {
-    final labelSize = VinylRecord.labelSize(size);
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        VinylRecordDisc(
-          size: size,
+    final sleeve = size / (1 + SleeveArtwork.peekRatio);
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Center(
+        child: SleeveArtwork(
+          size: sleeve,
+          playing: true,
           tint: color,
-          label: Image.asset(
+          borderRadius: (sleeve * 0.03).clamp(2.0, 8.0),
+          cover: Image.asset(
             _coverAsset,
-            width: labelSize,
-            height: labelSize,
+            width: sleeve,
+            height: sleeve,
             fit: BoxFit.cover,
             errorBuilder: (context, error, stackTrace) => ColoredBox(
               color: color,
               child: Icon(
                 Icons.music_note_rounded,
-                size: labelSize * 0.4,
+                size: sleeve * 0.4,
                 color: Colors.white.withValues(alpha: 0.9),
               ),
             ),
           ),
         ),
-        VinylRecordGloss(size: size),
-      ],
+      ),
     );
   }
 

@@ -619,7 +619,7 @@ class _PlayerAppearancePage extends StatelessWidget {
               valueListenable: PlayerBackgroundSettings.roundCover,
               builder: (context, enabled, _) => AppSettingSwitchTile(
                 title: '黑胶唱片',
-                subtitle: '封面嵌在黑胶唱片中央显示',
+                subtitle: '封面做成唱片封套，播放时唱片从侧面滑出',
                 value: enabled,
                 onChanged: (value) =>
                     PlayerBackgroundSettings.setRoundCover(value),

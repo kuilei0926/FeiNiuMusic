@@ -229,8 +229,8 @@ class _PlayerAppearanceSettingsPageState
                   );
                 },
               ),
-              // 海报模式为大封面全屏布局，与圆形/旋转封面互斥：隐藏这两个
-              // 开关（保留其存储值），切回默认模式时原样恢复。
+              // 海报模式为大封面全屏布局，与唱片样式互斥：隐藏该开关
+              // （保留其存储值），切回默认模式时原样恢复。
               ValueListenableBuilder<PlayerStylePreset>(
                 valueListenable: PlayerStyleSettings.stylePreset,
                 builder: (context, preset, _) {
@@ -244,37 +244,10 @@ class _PlayerAppearanceSettingsPageState
                         builder: (context, enabled, _) {
                           return AppSettingSwitchTile(
                             title: '黑胶唱片',
-                            subtitle: '封面嵌在黑胶唱片中央显示',
+                            subtitle: '封面做成唱片封套，播放时唱片从侧面滑出',
                             value: enabled,
                             onChanged: (value) {
                               PlayerBackgroundSettings.setRoundCover(value);
-                            },
-                          );
-                        },
-                      ),
-                      ValueListenableBuilder<bool>(
-                        valueListenable: PlayerBackgroundSettings.roundCover,
-                        builder: (context, roundEnabled, _) {
-                          if (!roundEnabled) {
-                            return const SizedBox.shrink();
-                          }
-                          return ValueListenableBuilder<bool>(
-                            valueListenable:
-                                PlayerBackgroundSettings.rotateCover,
-                            builder: (context, enabled, _) {
-                              return AppSettingSwitchTile(
-                                title: '旋转唱片',
-                                subtitle:
-                                    AppPerformanceSettings.streamlinedMode.value
-                                    ? '流畅模式下已关闭'
-                                    : '播放时缓慢旋转，暂停时缓缓停下',
-                                value: enabled,
-                                onChanged: (value) {
-                                  PlayerBackgroundSettings.setRotateCover(
-                                    value,
-                                  );
-                                },
-                              );
                             },
                           );
                         },
