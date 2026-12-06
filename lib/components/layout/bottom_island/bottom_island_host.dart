@@ -1,18 +1,17 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../../../app/router/app_router.dart';
 import '../../../app/services/player_service.dart';
 import '../../../app/state/settings_state.dart';
 import '../../../app/state/song_state.dart';
-import '../../feedback/app_toast.dart';
-import '../../player/vinyl_disc.dart';
-import '../../player/vinyl_player_gesture_area.dart';
+import '../../../app/theme/app_tokens.dart';
+import '../../../pages/player/widgets/player_background.dart';
 import '../../../pages/player/widgets/player_bottom_panel.dart';
+import '../../common/artwork_widget.dart';
+import '../../player/sleeve_artwork.dart';
+import '../../feedback/app_toast.dart';
 import '../modern_navigation_bar.dart';
 import 'bottom_island_layout.dart';
-import 'island_surface.dart';
 
 BottomIslandLayout resolveBottomIslandLayout(
   BuildContext context, {
@@ -21,7 +20,6 @@ BottomIslandLayout resolveBottomIslandLayout(
   bool visible = true,
   bool keepVisibleWithKeyboard = false,
 }) => BottomIslandLayout.resolve(
-  style: BottomIslandSettings.style.value,
   width: MediaQuery.sizeOf(context).width,
   textScale: MediaQuery.textScalerOf(context).scale(14) / 14,
   bottomInset: MediaQuery.paddingOf(context).bottom,
@@ -31,7 +29,6 @@ BottomIslandLayout resolveBottomIslandLayout(
   keyboardVisible: MediaQuery.viewInsetsOf(context).bottom > 0,
   keepVisibleWithKeyboard: keepVisibleWithKeyboard,
   isLargeLayout: AppLayoutSettings.effectiveTabletMode,
-  useLiquidGlass: AppGlassSettings.effectiveEnabled,
 );
 
 class BottomIslandHost extends StatefulWidget {
@@ -55,6 +52,30 @@ class BottomIslandHost extends StatefulWidget {
 class _BottomIslandHostState extends State<BottomIslandHost> {
   bool _opening = false;
   bool _commandBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    PlayerService.instance.currentSong.addListener(_trackCoverColor);
+    _trackCoverColor();
+  }
+
+  @override
+  void dispose() {
+    PlayerService.instance.currentSong.removeListener(_trackCoverColor);
+    super.dispose();
+  }
+
+  // 卡片底色取自封面主色；播放页没打开时也要跟着切歌更新。track 会同步
+  // 通知监听者，所以放到帧后执行，避免在 build 期间触发重建。
+  void _trackCoverColor() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      PlayerCoverColor.instance.track(
+        PlayerService.instance.currentSong.value?.coverId,
+      );
+    });
+  }
 
   Future<void> _command(Future<void> Function() command) async {
     if (_commandBusy) return;
@@ -94,53 +115,30 @@ class _BottomIslandHostState extends State<BottomIslandHost> {
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: Listenable.merge([
-      BottomIslandSettings.style,
       AppLayoutSettings.effectiveTabletModeNotifier,
-      AppGlassSettings.liquidGlassEnabled,
       primaryNavigationIndex,
     ]),
     builder: (context, _) {
-      final layout = resolveBottomIslandLayout(
-        context,
-        hasNavigation: widget.hasNavigation,
-        showPlayer: widget.showPlayer,
-        keepVisibleWithKeyboard: widget.keepVisibleWithKeyboard,
-      );
-      if (layout.occupiedHeight == 0) return const SizedBox.shrink();
       final player = PlayerService.instance;
-      return ValueListenableBuilder<SongEntity?>(
-        valueListenable: player.currentSong,
-        builder: (context, song, _) => AnimatedSwitcher(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 260),
-          layoutBuilder: (child, previous) => Stack(
-            alignment: Alignment.bottomCenter,
-            children: [
-              for (final old in previous)
-                ExcludeSemantics(
-                  child: IgnorePointer(
-                    child: TickerMode(enabled: false, child: old),
-                  ),
-                ),
-              ?child,
-            ],
-          ),
-          transitionBuilder: (child, animation) => FadeTransition(
-            opacity: animation,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: const Offset(0, .06),
-                end: Offset.zero,
-              ).animate(animation),
-              child: child,
-            ),
-          ),
-          child: BottomIslandView(
-            key: ValueKey(layout.effectiveStyle),
+      return ListenableBuilder(
+        listenable: Listenable.merge([
+          player.currentSong,
+          PlayerCoverColor.instance.color,
+        ]),
+        builder: (context, _) {
+          // 没有歌曲时不显示播放卡片，底部只剩标签栏。
+          final layout = resolveBottomIslandLayout(
+            context,
+            hasNavigation: widget.hasNavigation,
+            showPlayer: widget.showPlayer && player.currentSong.value != null,
+            keepVisibleWithKeyboard: widget.keepVisibleWithKeyboard,
+          );
+          if (layout.occupiedHeight == 0) return const SizedBox.shrink();
+          return BottomIslandView(
             layout: layout,
             selectedIndex: primaryNavigationIndex.value,
-            song: song,
+            song: player.currentSong.value,
+            coverColor: PlayerCoverColor.instance.color.value,
             player: player,
             onSelected:
                 widget.onSelected ??
@@ -149,488 +147,563 @@ class _BottomIslandHostState extends State<BottomIslandHost> {
             onQueue: () => _open(queue: true),
             onPlay: () => _command(player.togglePlayPause),
             onNext: () => _command(player.next),
-            onPrevious: () => _command(player.previous),
-          ),
-        ),
+          );
+        },
       );
     },
   );
 }
 
-/// Also used by settings previews. A null player never loads audio or artwork.
+/// 手机底部栏：迷你播放器 + 标签栏，没有任何底块。
+///
+/// 页面在底部渐隐到背景色；一条细时间线把内容和底栏分开，并随播放
+/// 慢慢走满；迷你播放器左侧是「封套与唱片」，播放时唱片滑出一截。
+/// 颜色只来自封面本身，界面只有黑白灰。时间线只在跨过一个像素时重绘，
+/// 其余部分只在切歌、播放/暂停、切换标签时更新。
 class BottomIslandView extends StatelessWidget {
   final BottomIslandLayout layout;
   final int selectedIndex;
   final SongEntity? song;
+
+  /// 当前封面主色，只用来给黑胶带一丝暗调。
+  final Color? coverColor;
+
+  /// 为 null 时不监听播放状态（测试用）：显示为暂停、无进度。
   final PlayerService? player;
-  final bool preview;
   final ValueChanged<int>? onSelected;
   final VoidCallback? onOpen;
   final VoidCallback? onPlay;
   final VoidCallback? onNext;
-  final VoidCallback? onPrevious;
   final VoidCallback? onQueue;
+
+  /// 替换封面（测试与截图用，避免网络图片）。
+  @visibleForTesting
+  final Widget? artwork;
+
+  /// 固定进度（测试与截图用）；为 null 时跟随 [player]。
+  @visibleForTesting
+  final double? progress;
+
+  /// 固定播放状态（测试与截图用）；为 null 时跟随 [player]。
+  @visibleForTesting
+  final bool? playing;
 
   const BottomIslandView({
     super.key,
     required this.layout,
     this.selectedIndex = 0,
     this.song,
+    this.coverColor,
     this.player,
-    this.preview = false,
     this.onSelected,
     this.onOpen,
     this.onPlay,
     this.onNext,
-    this.onPrevious,
     this.onQueue,
+    this.artwork,
+    this.progress,
+    this.playing,
   });
 
-  Widget _surface(Widget child) =>
-      IslandSurface(preview: preview, child: child);
+  /// 封套边长。
+  static const double coverSize = 44;
 
-  Widget _disc(double size) {
-    if (player == null) return VinylDisc(song: song, size: size);
-    return ValueListenableBuilder<bool>(
-      valueListenable: player!.isPlaying,
-      builder: (context, playing, _) =>
-          VinylDisc(song: song, playing: playing, size: size),
-    );
-  }
-
-  Widget _info(
-    BuildContext context, {
-    bool title = true,
-    double discSize = 40,
-  }) => InkWell(
-    key: const ValueKey('island-open-player'),
-    borderRadius: BorderRadius.circular(28),
-    onTap: song != null || preview ? onOpen : null,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 48),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 48,
-            height: 48,
-            child: Center(child: _disc(discSize)),
-          ),
-          if (title) ...[
-            const SizedBox(width: 4),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    song?.title ?? (preview ? '黑胶 · 随心听' : '选择歌曲开始播放'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(
-                    song?.artistDisplayName ?? (preview ? '飞牛音乐' : '从音乐库选择歌曲'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    ),
-  );
-
-  Widget _play(BuildContext context) {
-    Widget button(PlaybackSnapshot? snap) {
-      final playing = snap?.isPlaying ?? false;
-      final total = snap?.duration?.inMilliseconds ?? 0;
-      final progress = total > 0
-          ? (snap!.position.inMilliseconds / total).clamp(0.0, 1.0)
-          : 0.0;
-      return SizedBox(
-        width: 48,
-        height: 48,
-        child: IconButton(
-          key: const ValueKey('island-play-pause'),
-          tooltip: playing ? '暂停' : '播放',
-          onPressed: song != null || preview ? onPlay : null,
-          padding: const EdgeInsets.all(6),
-          icon: CustomPaint(
-            foregroundPainter: _ProgressRing(
-              progress: preview ? .42 : progress,
-              color: Theme.of(context).colorScheme.primary,
-            ),
-            child: SizedBox(
-              width: 36,
-              height: 36,
-              child: Center(
-                child: snap?.isLoading == true
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(
-                        playing
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded,
-                        size: 20,
-                      ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return player == null
-        ? button(null)
-        : ValueListenableBuilder<PlaybackSnapshot>(
-            valueListenable: player!.snapshot,
-            builder: (context, snap, _) => button(snap),
-          );
-  }
-
-  Widget _c2Record(BuildContext context) {
-    Widget control(PlaybackSnapshot? snapshot) {
-      final playing = snapshot?.isPlaying ?? false;
-      final loading = snapshot?.isLoading ?? false;
-      return VinylPlayerGestureArea(
-        key: const ValueKey('island-c2-player'),
-        label: song?.title ?? '未选择歌曲',
-        value: loading
-            ? '正在加载'
-            : playing
-            ? '正在播放'
-            : '已暂停',
-        enabled: song != null || preview,
-        onPlay: onPlay,
-        onPrevious: onPrevious,
-        onNext: onNext,
-        onOpen: onOpen,
-        child: SizedBox(
-          width: 64,
-          height: 64,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              _disc(56),
-              if (song != null || preview)
-                if (loading)
-                  const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                else if (!playing)
-                  Container(
-                    width: 30,
-                    height: 30,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Color(0xFF232529),
-                    ),
-                    child: const Icon(
-                      Icons.play_arrow_rounded,
-                      size: 21,
-                      color: Colors.white,
-                    ),
-                  ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return player == null
-        ? control(null)
-        : ValueListenableBuilder<PlaybackSnapshot>(
-            valueListenable: player!.snapshot,
-            builder: (context, snapshot, _) => control(snapshot),
-          );
-  }
-
-  Widget _tab(
-    BuildContext context,
-    int index, {
-    bool label = false,
-    bool inlineLabel = false,
-  }) {
-    final selected = selectedIndex == index;
-    final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      selected: selected,
-      button: true,
-      label: primaryNavigationLabels[index],
-      child: Tooltip(
-        message: primaryNavigationLabels[index],
-        child: InkWell(
-          key: ValueKey('island-tab-$index'),
-          borderRadius: BorderRadius.circular(24),
-          onTap: onSelected == null ? null : () => onSelected!(index),
-          child: Container(
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(24),
-              color: selected ? scheme.primary.withValues(alpha: .12) : null,
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Flex(
-              direction: inlineLabel ? Axis.horizontal : Axis.vertical,
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  primaryNavigationIcons[index],
-                  size: 20,
-                  color: selected ? scheme.primary : scheme.onSurfaceVariant,
-                ),
-                if (label && inlineLabel) const SizedBox(width: 4),
-                if (label)
-                  Text(
-                    primaryNavigationLabels[index],
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: selected
-                          ? scheme.primary
-                          : scheme.onSurfaceVariant,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _navigation(
-    BuildContext context,
-    List<int> indices, {
-    bool labels = true,
-  }) => Row(
-    children: [
-      for (final index in indices)
-        Expanded(child: _tab(context, index, label: labels)),
-    ],
-  );
+  /// 渐隐区伸出到底栏上方的高度，不占布局。
+  static const double fadeExtent = 32;
 
   @override
   Widget build(BuildContext context) {
     final hasNav = layout.navigationIndices.isNotEmpty;
-    Widget content;
-    if (layout.effectiveStyle == BottomIslandStyle.legacy) {
-      content = Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (layout.playerVisible)
-            SizedBox(
-              height: layout.playerHeight,
-              child: _surface(
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Row(
-                    children: [
-                      Expanded(child: _info(context)),
-                      _play(context),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          if (hasNav)
-            SizedBox(
-              height: layout.navigationHeight,
-              child: _navigation(context, layout.navigationIndices),
-            ),
-        ],
-      );
-    } else if (!hasNav || !layout.playerVisible) {
-      content = _surface(
-        SizedBox(
-          height: layout.contentHeight,
-          child: !hasNav
-              ? Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Row(
-                    children: [
-                      Expanded(child: _info(context)),
-                      _play(context),
-                      IconButton(
-                        tooltip: '播放队列',
-                        onPressed: song == null ? null : onQueue,
-                        icon: const Icon(Icons.queue_music_rounded),
-                      ),
-                    ],
-                  ),
-                )
-              : _navigation(context, layout.navigationIndices),
-        ),
-      );
-    } else {
-      content = switch (layout.effectiveStyle) {
-        BottomIslandStyle.c1 => _surface(
-          SizedBox(
-            height: layout.contentHeight,
-            child: LayoutBuilder(
-              builder: (context, constraints) => Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _info(context, title: constraints.maxWidth >= 354),
-                    ),
-                    _play(context),
-                    for (final index in layout.navigationIndices)
-                      _tab(
-                        context,
-                        index,
-                        label:
-                            selectedIndex == index &&
-                            constraints.maxWidth >= 350,
-                        inlineLabel: true,
-                      ),
-                  ],
+    final background = Theme.of(context).scaffoldBackgroundColor;
+    final total = fadeExtent + layout.occupiedHeight;
+    return Stack(
+      key: const ValueKey('bottom-island'),
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: 0,
+          right: 0,
+          top: -fadeExtent,
+          bottom: 0,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [background.withValues(alpha: 0), background],
+                  stops: [0, fadeExtent / total],
                 ),
               ),
             ),
           ),
         ),
-        BottomIslandStyle.c2 => SizedBox(
-          height: layout.contentHeight,
-          child: Stack(
-            children: [
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: _surface(
-                  SizedBox(
-                    height: math.max(64, layout.navigationHeight),
-                    child: Row(
-                      children: [
-                        Expanded(child: _navigation(context, const [0, 1])),
-                        const SizedBox(width: 76),
-                        Expanded(child: _navigation(context, const [3, 4])),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: Center(child: _c2Record(context)),
-              ),
-            ],
+        Padding(
+          padding: EdgeInsets.only(
+            bottom: layout.bottomGap + layout.bottomInset,
           ),
-        ),
-        BottomIslandStyle.c3 => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              height: layout.playerHeight,
-              child: Row(
+          child: Material(
+            type: MaterialType.transparency,
+            child: SizedBox(
+              height: layout.contentHeight,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: _surface(
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Row(
-                          children: [
-                            Expanded(child: _info(context, discSize: 36)),
-                            _play(context),
-                            if (MediaQuery.sizeOf(context).width >= 390)
-                              IconButton(
-                                tooltip: '下一首',
-                                onPressed: song == null ? null : onNext,
-                                icon: const Icon(
-                                  Icons.skip_next_rounded,
-                                  size: 20,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  _surface(
+                  if (layout.playerVisible)
                     SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: IconButton(
-                        key: const ValueKey('island-queue'),
-                        tooltip: '播放队列',
-                        onPressed: song == null ? null : onQueue,
-                        icon: const Icon(Icons.queue_music_rounded, size: 20),
+                      height: layout.playerHeight,
+                      child: _MiniPlayer(
+                        song: song,
+                        coverColor: coverColor,
+                        player: player,
+                        artwork: artwork,
+                        progress: progress,
+                        playing: playing,
+                        onOpen: onOpen,
+                        onPlay: onPlay,
+                        onNext: onNext,
+                        onQueue: onQueue,
                       ),
                     ),
-                  ),
+                  if (layout.playerVisible && hasNav)
+                    const SizedBox(height: BottomIslandLayout.stackGap),
+                  if (hasNav)
+                    SizedBox(
+                      height: layout.navigationHeight,
+                      child: Row(
+                        children: [
+                          for (final index in layout.navigationIndices)
+                            Expanded(
+                              child: _Tab(
+                                index: index,
+                                selected: index == selectedIndex,
+                                onTap: onSelected == null
+                                    ? null
+                                    : () => onSelected!(index),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                 ],
               ),
             ),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: layout.navigationHeight,
-              child: _navigation(context, layout.navigationIndices),
-            ),
-          ],
+          ),
         ),
-        BottomIslandStyle.legacy => const SizedBox.shrink(),
-      };
-    }
-    return Padding(
-      key: ValueKey('bottom-island-${layout.effectiveStyle.name}'),
-      padding: EdgeInsets.fromLTRB(
-        16,
-        0,
-        16,
-        layout.bottomGap + layout.bottomInset,
-      ),
-      child: SizedBox(height: layout.contentHeight, child: content),
+      ],
     );
   }
 }
 
-class _ProgressRing extends CustomPainter {
-  final double progress;
-  final Color color;
-  _ProgressRing({required this.progress, required this.color});
+/// 播放状态：测试给定 [fixed] 时用它，否则跟随 [player]。
+class _PlayingBuilder extends StatelessWidget {
+  final PlayerService? player;
+  final bool? fixed;
+  final Widget Function(BuildContext context, bool playing, bool loading)
+  builder;
+
+  const _PlayingBuilder({
+    required this.player,
+    required this.fixed,
+    required this.builder,
+  });
+
   @override
-  void paint(Canvas canvas, Size size) {
-    final rect = (Offset.zero & size).deflate(2);
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round;
-    canvas.drawOval(rect, paint..color = color.withValues(alpha: .12));
-    canvas.drawArc(
-      rect,
-      -math.pi / 2,
-      math.pi * 2 * progress,
-      false,
-      paint..color = color,
+  Widget build(BuildContext context) {
+    final player = this.player;
+    if (fixed != null || player == null) {
+      return builder(context, fixed ?? false, false);
+    }
+    // 只听播放/加载两个状态，不听进度：播放中这里不会每 250ms 重建。
+    return ListenableBuilder(
+      listenable: Listenable.merge([player.isPlaying, player.isLoading]),
+      builder: (context, _) =>
+          builder(context, player.isPlaying.value, player.isLoading.value),
     );
+  }
+}
+
+class _MiniPlayer extends StatelessWidget {
+  final SongEntity? song;
+  final Color? coverColor;
+  final PlayerService? player;
+  final Widget? artwork;
+  final double? progress;
+  final bool? playing;
+  final VoidCallback? onOpen;
+  final VoidCallback? onPlay;
+  final VoidCallback? onNext;
+  final VoidCallback? onQueue;
+
+  const _MiniPlayer({
+    required this.song,
+    required this.coverColor,
+    required this.player,
+    required this.artwork,
+    required this.progress,
+    required this.playing,
+    required this.onOpen,
+    required this.onPlay,
+    required this.onNext,
+    required this.onQueue,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    final song = this.song;
+    final enabled = song != null;
+    const size = BottomIslandView.coverSize;
+    const radius = AppRadius.xs;
+    final cover =
+        artwork ??
+        (song == null
+            ? ColoredBox(
+                color: tokens.surfaceHigh,
+                child: Icon(
+                  Icons.music_note_rounded,
+                  size: size * 0.45,
+                  color: tokens.textTertiary,
+                ),
+              )
+            : ArtworkWidget(song: song, size: size, borderRadius: 0));
+    final artist = song?.artistDisplayName.trim() ?? '';
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Semantics(
+          onLongPressHint: '播放队列',
+          child: InkWell(
+            key: const ValueKey('island-open-player'),
+            splashFactory: NoSplash.splashFactory,
+            highlightColor: tokens.textPrimary.withValues(alpha: 0.05),
+            onTap: enabled ? onOpen : null,
+            onLongPress: enabled ? onQueue : null,
+            child: Padding(
+              padding: const EdgeInsets.only(left: AppSpace.page, right: 8),
+              child: Row(
+                children: [
+                  _PlayingBuilder(
+                    player: player,
+                    fixed: playing,
+                    builder: (context, isPlaying, _) => SleeveArtwork(
+                      size: size,
+                      playing: enabled && isPlaying,
+                      borderRadius: radius,
+                      tint: coverColor,
+                      cover: cover,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          song?.title ?? '未在播放',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppType.subhead.copyWith(
+                            fontWeight: FontWeight.w600,
+                            height: 1.25,
+                            color: enabled
+                                ? tokens.textPrimary
+                                : tokens.textSecondary,
+                          ),
+                        ),
+                        if (artist.isNotEmpty)
+                          Text(
+                            artist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppType.footnote.copyWith(
+                              height: 1.25,
+                              color: tokens.textSecondary,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  _PlayPauseButton(
+                    player: player,
+                    fixed: playing,
+                    onPressed: enabled ? onPlay : null,
+                  ),
+                  _ControlButton(
+                    key: const ValueKey('island-next'),
+                    tooltip: '下一首',
+                    onPressed: enabled ? onNext : null,
+                    child: const Icon(Icons.fast_forward_rounded, size: 26),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        // 时间线：内容与底栏的分界，同时是进度，两端对齐页面边距。
+        if (enabled)
+          Positioned(
+            left: AppSpace.page,
+            right: AppSpace.page,
+            top: 0,
+            height: 2,
+            child: _ProgressLine(player: player, fixed: progress),
+          ),
+      ],
+    );
+  }
+}
+
+/// 时间线。只在填充长度跨过一个物理像素时才重建，一首 4 分钟的歌
+/// 大约每秒更新一次，而不是跟着 5Hz 的进度流。
+class _ProgressLine extends StatefulWidget {
+  final PlayerService? player;
+  final double? fixed;
+
+  const _ProgressLine({required this.player, required this.fixed});
+
+  @override
+  State<_ProgressLine> createState() => _ProgressLineState();
+}
+
+class _ProgressLineState extends State<_ProgressLine> {
+  double _width = 0;
+  int _filled = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _listen(widget.player);
   }
 
   @override
-  bool shouldRepaint(_ProgressRing oldDelegate) =>
-      progress != oldDelegate.progress || color != oldDelegate.color;
+  void didUpdateWidget(_ProgressLine oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.player != widget.player) {
+      _unlisten(oldWidget.player);
+      _listen(widget.player);
+    }
+  }
+
+  @override
+  void dispose() {
+    _unlisten(widget.player);
+    super.dispose();
+  }
+
+  void _listen(PlayerService? player) {
+    player?.position.addListener(_update);
+    player?.duration.addListener(_update);
+  }
+
+  void _unlisten(PlayerService? player) {
+    player?.position.removeListener(_update);
+    player?.duration.removeListener(_update);
+  }
+
+  double get _fraction {
+    final fixed = widget.fixed;
+    if (fixed != null) return fixed.clamp(0.0, 1.0);
+    final player = widget.player;
+    final total = player?.duration.value?.inMilliseconds ?? 0;
+    if (player == null || total <= 0) return 0;
+    return (player.position.value.inMilliseconds / total).clamp(0.0, 1.0);
+  }
+
+  int _filledPixels() {
+    final ratio = MediaQuery.devicePixelRatioOf(context);
+    return (_fraction * _width * ratio).round();
+  }
+
+  void _update() {
+    if (!mounted || _width == 0) return;
+    final next = _filledPixels();
+    if (next != _filled) setState(() => _filled = next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _width = constraints.maxWidth;
+        _filled = _filledPixels();
+        final ratio = MediaQuery.devicePixelRatioOf(context);
+        return RepaintBoundary(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(1),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: ColoredBox(
+                    color: tokens.textPrimary.withValues(alpha: 0.12),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: _filled / ratio,
+                  child: ColoredBox(
+                    key: const ValueKey('island-progress-fill'),
+                    color: tokens.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _PlayPauseButton extends StatelessWidget {
+  final PlayerService? player;
+  final bool? fixed;
+  final VoidCallback? onPressed;
+
+  const _PlayPauseButton({
+    required this.player,
+    required this.fixed,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) => _PlayingBuilder(
+    player: player,
+    fixed: fixed,
+    builder: (context, playing, loading) =>
+        _button(context, playing: playing, loading: loading),
+  );
+
+  Widget _button(
+    BuildContext context, {
+    required bool playing,
+    required bool loading,
+  }) {
+    final tokens = context.tokens;
+    final Widget glyph = loading
+        ? SizedBox.square(
+            key: const ValueKey('loading'),
+            dimension: 20,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: tokens.textSecondary,
+            ),
+          )
+        : Icon(
+            playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+            key: ValueKey(playing),
+            size: 30,
+          );
+    return _ControlButton(
+      key: const ValueKey('island-play-pause'),
+      tooltip: playing ? '暂停' : '播放',
+      onPressed: onPressed,
+      child: AnimatedSwitcher(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 160),
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: Tween(begin: 0.7, end: 1.0).animate(animation),
+            child: child,
+          ),
+        ),
+        child: glyph,
+      ),
+    );
+  }
+}
+
+class _ControlButton extends StatelessWidget {
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final Widget child;
+
+  const _ControlButton({
+    super.key,
+    required this.tooltip,
+    required this.onPressed,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    return SizedBox.square(
+      dimension: 48,
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        padding: EdgeInsets.zero,
+        color: tokens.textPrimary,
+        disabledColor: tokens.textDisabled,
+        icon: child,
+      ),
+    );
+  }
+}
+
+/// 未选中用描边图标、选中用实心图标，颜色只分主次两档。
+const _outlinedNavigationIcons = [
+  Icons.home_outlined,
+  Icons.queue_music_outlined,
+  Icons.music_note_outlined,
+  Icons.favorite_border_rounded,
+  Icons.person_outline_rounded,
+];
+
+class _Tab extends StatelessWidget {
+  final int index;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  const _Tab({required this.index, required this.selected, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    final color = selected ? tokens.textPrimary : tokens.textTertiary;
+    final label = primaryNavigationLabels[index];
+    return Semantics(
+      selected: selected,
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: InkResponse(
+        key: ValueKey('island-tab-$index'),
+        onTap: onTap,
+        radius: 32,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              selected
+                  ? primaryNavigationIcons[index]
+                  : _outlinedNavigationIcons[index],
+              size: 24,
+              color: color,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.clip,
+              style: TextStyle(
+                fontSize: 10.5,
+                height: 1.2,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

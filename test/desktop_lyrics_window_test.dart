@@ -29,9 +29,8 @@ List<TextStyle> _resolvedStylesOf(WidgetTester tester, String text) {
   expect(finder, findsWidgets, reason: '未找到歌词文本 $text');
   final styles = <TextStyle>[];
   for (var index = 0; index < finder.evaluate().length; index++) {
-    final inherited = DefaultTextStyle.of(
-      tester.element(finder.at(index)),
-    ).style;
+    final inherited = DefaultTextStyle.of(tester.element(finder.at(index)))
+        .style;
     final own = tester.widget<Text>(finder.at(index)).style;
     styles.add(own == null ? inherited : inherited.merge(own));
   }

@@ -51,7 +51,6 @@ class _FavoritePageState extends State<FavoritePage>
   late final _allSongs = createSignal<List<SongEntity>>([]);
   late final _songs = createSignal<List<SongEntity>>([]);
   late final _loading = createSignal(true);
-  late final _isRefreshing = createSignal(false);
   late final _loadingMore = createSignal(false);
   late final _sortKey = createSignal('favoriteAt');
   late final _ascending = createSignal(false);
@@ -177,27 +176,21 @@ class _FavoritePageState extends State<FavoritePage>
     }
 
     if (forceRefresh) {
-      _isRefreshing.value = true;
-      try {
-        final songs = await fetch();
-        if (mounted) {
-          _currentPage = 1;
-          _allSongs.value = songs;
-          _applyFilter();
-          _loading.value = false;
-        }
-        await ApiCacheManager.instance.set(
-          scope: 'favorites',
-          key: cacheKey,
-          jsonData: jsonEncode(songs.map((s) => s.toMap()).toList()),
-        );
-      } finally {
-        if (mounted) _isRefreshing.value = false;
+      final songs = await fetch();
+      if (mounted) {
+        _currentPage = 1;
+        _allSongs.value = songs;
+        _applyFilter();
+        _loading.value = false;
       }
+      await ApiCacheManager.instance.set(
+        scope: 'favorites',
+        key: cacheKey,
+        jsonData: jsonEncode(songs.map((s) => s.toMap()).toList()),
+      );
       return;
     }
 
-    _isRefreshing.value = true;
     try {
       void onData(List<SongEntity>? data) {
         if (mounted) {
@@ -207,7 +200,6 @@ class _FavoritePageState extends State<FavoritePage>
             _applyFilter();
             _loading.value = false;
           }
-          _isRefreshing.value = false; // 后台刷新完成
         }
       }
 
@@ -234,7 +226,6 @@ class _FavoritePageState extends State<FavoritePage>
     } catch (e) {
       debugPrint('[FavoritePage] load error: $e');
       if (mounted) {
-        _isRefreshing.value = false;
         if (_allSongs.value.isEmpty) _loading.value = false;
       }
     }
@@ -419,7 +410,6 @@ class _FavoritePageState extends State<FavoritePage>
         appBar: AppTopBar(
           title: isMultiSelecting ? '已选 $selectedCount 首' : '收藏',
           showBackButton: false,
-          isRefreshing: _isRefreshing.value && !isMultiSelecting,
           backgroundColor: Colors.transparent,
           elevation: 0,
           leading: useBottomNavigation || AppLayoutSettings.tvMode.value

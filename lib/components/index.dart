@@ -1,12 +1,15 @@
 export 'common/alphabet_indexer.dart';
 export 'common/app_list_tile.dart';
 export 'common/artwork_widget.dart';
+export 'common/cover_stroke.dart';
 export 'common/cover_image_cache.dart';
 export 'common/glass_panel.dart';
 export 'common/labeled_slider.dart';
 export 'common/playing_bars.dart';
+export 'common/record_stack.dart';
 export 'common/setting_widgets.dart';
 export 'common/system_font_picker.dart';
+export 'list/library_detail_header.dart';
 export 'list/media_list_header.dart';
 export 'list/media_list_tile.dart';
 export 'list/media_list_view.dart';

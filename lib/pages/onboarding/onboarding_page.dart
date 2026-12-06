@@ -195,7 +195,7 @@ class _PageHeader extends StatelessWidget {
           style: TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.w700,
-            letterSpacing: -0.4,
+            letterSpacing: 0,
             color: scheme.onSurface,
           ),
         ),
@@ -244,7 +244,7 @@ class _WelcomePage extends StatelessWidget {
           style: TextStyle(
             fontSize: 26,
             fontWeight: FontWeight.w700,
-            letterSpacing: -0.4,
+            letterSpacing: 0,
             color: scheme.onSurface,
           ),
         ),
@@ -618,8 +618,8 @@ class _PlayerAppearancePage extends StatelessWidget {
             return ValueListenableBuilder<bool>(
               valueListenable: PlayerBackgroundSettings.roundCover,
               builder: (context, enabled, _) => AppSettingSwitchTile(
-                title: '圆形封面',
-                subtitle: '播放页封面以圆形显示',
+                title: '黑胶唱片',
+                subtitle: '封面做成唱片封套，播放时唱片从侧面滑出',
                 value: enabled,
                 onChanged: (value) =>
                     PlayerBackgroundSettings.setRoundCover(value),

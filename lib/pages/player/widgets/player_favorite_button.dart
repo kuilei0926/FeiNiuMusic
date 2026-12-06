@@ -99,8 +99,9 @@ class _PlayerFavoriteButtonState extends State<PlayerFavoriteButton> {
       constraints: const BoxConstraints.tightFor(width: 40, height: 40),
       icon: Icon(
         _isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+        // 单色：收藏与否只看实心/空心，不引入第二种强调色。
         color: _isFavorite
-            ? scheme.error
+            ? scheme.onSurface
             : scheme.onSurface.withValues(alpha: 0.72),
         size: widget.size,
       ),

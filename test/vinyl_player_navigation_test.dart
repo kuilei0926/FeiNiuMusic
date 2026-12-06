@@ -9,7 +9,6 @@ import 'package:feiniu_music/app/state/song_state.dart';
 import 'package:feiniu_music/app/utils/route_visibility.dart';
 import 'package:feiniu_music/components/layout/bottom_island/bottom_island_host.dart';
 import 'package:feiniu_music/pages/player/widgets/player_bottom_panel.dart';
-import 'package:feiniu_music/components/player/vinyl_player_gesture_area.dart';
 
 const _song = SongEntity(
   id: 'navigation-song',
@@ -28,7 +27,6 @@ class _RouteLog extends NavigatorObserver {
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    BottomIslandSettings.style.value = BottomIslandStyle.c1;
     AppLayoutSettings.resetForTest();
     AppGlassSettings.liquidGlassEnabled.value = false;
     AppBackgroundSettings.panelBlurEnabled.value = false;
@@ -47,7 +45,6 @@ void main() {
   tearDown(() {
     PlayerService.instance.currentSong.value = null;
     PlayerService.instance.snapshot.value = PlaybackSnapshot.initial();
-    BottomIslandSettings.resetForTest();
   });
 
   Widget scene(_RouteLog log) => MaterialApp(
@@ -64,68 +61,44 @@ void main() {
     ),
   );
 
-  for (final style in [
-    BottomIslandStyle.c1,
-    BottomIslandStyle.c2,
-    BottomIslandStyle.c3,
-  ]) {
-    testWidgets(
-      '${style.name} opens full player directly once and returns in one step',
-      (tester) async {
-        BottomIslandSettings.style.value = style;
-        final log = _RouteLog();
-        await tester.pumpWidget(scene(log));
-        await tester.pump();
-        final c2 = style == BottomIslandStyle.c2;
-        final open = find.byKey(
-          ValueKey(c2 ? 'island-c2-player' : 'island-open-player'),
-        );
-        final activate = c2
-            ? tester.widget<VinylPlayerGestureArea>(open).onOpen!
-            : tester.widget<InkWell>(open).onTap!;
-        if (c2) {
-          await tester.drag(open, const Offset(0, -70));
-        } else {
-          await tester.tap(open);
-        }
-        activate();
-        await tester.pumpAndSettle();
-        expect(find.text('full-player-destination'), findsOneWidget);
-        expect(
-          log.pushes.where((route) => route.settings.name == AppRoutes.player),
-          hasLength(1),
-        );
-        expect(log.pushes.whereType<PopupRoute<dynamic>>(), isEmpty);
-        expect(find.byType(PlayerPlaylistSheet), findsNothing);
-        Navigator.of(
-          tester.element(find.text('full-player-destination')),
-        ).pop();
-        await tester.pumpAndSettle();
-        expect(open, findsOneWidget);
-        expect(find.byType(BottomSheet), findsNothing);
-        if (c2) {
-          await tester.drag(open, const Offset(0, -70));
-        } else {
-          await tester.tap(open);
-        }
-        await tester.pumpAndSettle();
-        expect(
-          log.pushes.where((route) => route.settings.name == AppRoutes.player),
-          hasLength(2),
-        );
-        await tester.pumpWidget(const SizedBox.shrink());
-      },
+  testWidgets('opens full player directly once and returns in one step', (
+    tester,
+  ) async {
+    final log = _RouteLog();
+    await tester.pumpWidget(scene(log));
+    await tester.pump();
+    final open = find.byKey(const ValueKey('island-open-player'));
+    final activate = tester.widget<InkWell>(open).onTap!;
+    await tester.tap(open);
+    activate();
+    await tester.pumpAndSettle();
+    expect(find.text('full-player-destination'), findsOneWidget);
+    expect(
+      log.pushes.where((route) => route.settings.name == AppRoutes.player),
+      hasLength(1),
     );
-  }
+    expect(log.pushes.whereType<PopupRoute<dynamic>>(), isEmpty);
+    expect(find.byType(PlayerPlaylistSheet), findsNothing);
+    Navigator.of(tester.element(find.text('full-player-destination'))).pop();
+    await tester.pumpAndSettle();
+    expect(open, findsOneWidget);
+    expect(find.byType(BottomSheet), findsNothing);
+    await tester.tap(open);
+    await tester.pumpAndSettle();
+    expect(
+      log.pushes.where((route) => route.settings.name == AppRoutes.player),
+      hasLength(2),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets(
-    'C3 queue opens directly and closing it leaves no intermediate player',
+    'long-press opens the queue directly and closing it leaves no player',
     (tester) async {
-      BottomIslandSettings.style.value = BottomIslandStyle.c3;
       final log = _RouteLog();
       await tester.pumpWidget(scene(log));
       await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('island-queue')));
+      await tester.longPress(find.byKey(const ValueKey('island-open-player')));
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
       expect(find.byType(PlayerPlaylistSheet), findsOneWidget);
@@ -144,4 +117,18 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('nothing playing hides the card and keeps the tabs', (
+    tester,
+  ) async {
+    PlayerService.instance.currentSong.value = null;
+    await tester.pumpWidget(scene(_RouteLog()));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('island-open-player')), findsNothing);
+    expect(find.byKey(const ValueKey('island-tab-0')), findsOneWidget);
+    PlayerService.instance.currentSong.value = _song;
+    await tester.pump();
+    expect(find.byKey(const ValueKey('island-open-player')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

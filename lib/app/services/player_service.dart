@@ -22,6 +22,7 @@ import 'feiniu/track_service.dart';
 import 'feiniu/transcode_service.dart';
 import 'network_connection_service.dart';
 import 'player/just_audio_engine.dart';
+import 'player/media_kit_bootstrap.dart';
 import 'player/media_kit_engine.dart';
 import 'player/playback_router.dart';
 import 'player/player_engine.dart';
@@ -46,7 +47,10 @@ bool shouldTryForcedTranscodeBeforeOriginalCache({
 class PlayerService with WidgetsBindingObserver {
   static final PlayerService instance = PlayerService._internal();
   static const Duration _resolvedSourceTtl = Duration(minutes: 10);
-  static const Duration _playingPersistInterval = Duration(seconds: 1);
+  /// 播放中定期保存进度的间隔。每次保存都会把整个队列写进 SharedPreferences
+  /// （Android 上会重写整个配置文件），过于频繁会持续耗电；暂停、切歌、
+  /// 切到后台等时刻另有立即保存。
+  static const Duration _playingPersistInterval = Duration(seconds: 15);
   static const Duration _idlePersistDelay = Duration(milliseconds: 200);
 
   final _state = AppPlayerState.instance;
@@ -244,6 +248,7 @@ class PlayerService with WidgetsBindingObserver {
   bool _wasPlayingBeforeInterruption = false;
   int _seekSeq = 0;
   DateTime _lastPersistTime = DateTime.fromMillisecondsSinceEpoch(0);
+  String? _lastPersistedSongId;
   DateTime? _lastSnapshotEmit;
   Timer? _snapshotTimer;
   int _prefetchTriggeredIndex = -1;
@@ -392,8 +397,9 @@ class PlayerService with WidgetsBindingObserver {
         NetworkConnectionService.instance.isWifiConnected;
     if (active == _wifiDirectPolicyActive) return;
     _wifiDirectPolicyActive = active;
-    if (queue.value.isEmpty || currentIndex.value < 0 || isCasting.value)
+    if (queue.value.isEmpty || currentIndex.value < 0 || isCasting.value) {
       return;
+    }
     _networkRouteRefreshTimer?.cancel();
     _networkRouteRefreshTimer = Timer(const Duration(milliseconds: 500), () {
       unawaited(_refreshNetworkTranscodeRoute());
@@ -994,14 +1000,6 @@ class PlayerService with WidgetsBindingObserver {
           return (kind: EngineKind.justAudio, transcode: true);
         }
         final kind = await routeForSong(s);
-        // 只打印走 media_kit 的异常路由（正常 just_audio 不刷屏），用于
-        // 确诊「为什么普通歌进了 media_kit」。
-        if (kDebugMode && kind == EngineKind.mediaKit) {
-          final fmt = FeiNiuTranscodeService.instance.resolvedFormatForSync(s);
-          // debugPrint(
-          //   '[PlayerService] engineKind ${s.title} fmt=$fmt -> mediaKit',
-          // );
-        }
         return (kind: kind, transcode: false);
       }),
     );
@@ -1134,12 +1132,13 @@ class PlayerService with WidgetsBindingObserver {
     final bounds = _runBounds(logicalIndex);
     final targetKind = bounds.kind;
     final target = _engineFor(targetKind);
-    if (kDebugMode) {
-      debugPrint(
-        '[PlayerService] activateLocked kind=$targetKind '
-        'run=[${bounds.start},${bounds.end}] local=${bounds.localIndex}',
-      );
-    }
+    // release 同样输出（带进程 RSS），低内存设备闪退时据此判断是哪个引擎、
+    // 在多大内存占用下出的问题。
+    _debugLog(
+      'activateLocked kind=$targetKind '
+      'run=[${bounds.start},${bounds.end}] local=${bounds.localIndex} '
+      'rss=${ProcessInfo.currentRss >> 20}MB',
+    );
 
     // 切换引擎：停止旧引擎，避免双音源/旧音频线程占用输出。
     // 无论旧引擎是 just_audio 还是 media_kit 都必须 stop（不只是 pause）：
@@ -1273,6 +1272,8 @@ class PlayerService with WidgetsBindingObserver {
     SongEntity song, {
     bool waitForLocal = false,
   }) async {
+    // 流畅模式下 Android 启动时未加载 libmpv：构造 Media 前补上。
+    MediaKitBootstrap.ensureInitialized();
     // CUE 整轨曲目：跳过本地缓存（命中会拿到整轨文件，缺失会让后台把整轨
     // 下载一份），直连流 + Media(start/end) 裁剪定位。offset 解析失败时退化为
     // 不裁剪（整轨从头播，保持现状容错）。
@@ -3665,7 +3666,8 @@ class PlayerService with WidgetsBindingObserver {
     if (isPlaying.value) {
       final now = DateTime.now();
       final elapsed = now.difference(_lastPersistTime);
-      if (elapsed >= _playingPersistInterval) {
+      final songChanged = currentSong.value?.id != _lastPersistedSongId;
+      if (songChanged || elapsed >= _playingPersistInterval) {
         _persistTimer?.cancel();
         _persistTimer = null;
         unawaited(_persistPlaybackStateNow());
@@ -3725,6 +3727,7 @@ class PlayerService with WidgetsBindingObserver {
     // 恢复完成前的空队列、零进度不是用户清空，不能覆盖上次播放会话。
     if (_restoringState || _shuttingDown) return;
     _lastPersistTime = DateTime.now();
+    _lastPersistedSongId = currentSong.value?.id;
     final list = queue.value;
     final index = currentIndex.value;
     final session = list.isEmpty || index < 0 || index >= list.length

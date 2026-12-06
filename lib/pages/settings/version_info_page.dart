@@ -9,6 +9,7 @@ import '../../app/services/app_update_service.dart';
 import '../../app/services/debug_log_service.dart';
 import '../../app/state/settings_state.dart';
 import '../../components/dialog/app_update_dialog.dart';
+import '../../components/dialog/debug_log_qr_dialog.dart';
 import '../../components/index.dart';
 
 class VersionInfoPage extends StatefulWidget {
@@ -118,10 +119,18 @@ class _VersionInfoPageState extends State<VersionInfoPage> {
     AppToast.show(context, '日志已导出');
   }
 
+  Future<void> _showLogQr() async {
+    await _debugLogs.ensureLoaded();
+    if (!mounted) return;
+    await DebugLogQrDialog.show(context);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final bottomPadding =
-        AppPageScaffold.scrollableBottomPadding(context, showMiniPlayer: false);
+    final bottomPadding = AppPageScaffold.scrollableBottomPadding(
+      context,
+      showMiniPlayer: false,
+    );
     return AppPageScaffold(
       extendBodyBehindAppBar: true,
       appBar: const AppTopBar(
@@ -216,6 +225,13 @@ class _VersionInfoPageState extends State<VersionInfoPage> {
                 leading: const Icon(Icons.download_rounded),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: _exportLogs,
+              ),
+              AppSettingTile(
+                title: '手机扫码查看日志',
+                subtitle: '投影、电视等无法导出文件时，用同一 Wi-Fi 下的手机扫码查看',
+                leading: const Icon(Icons.qr_code_rounded),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: _showLogQr,
               ),
             ],
           ),

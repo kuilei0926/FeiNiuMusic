@@ -19,7 +19,6 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   final double elevation;
   final double? height;
   final PreferredSizeWidget? bottom;
-  final bool? isRefreshing;
 
   /// 隐藏连接失败（wifi_off）入口。用于 FN Connect 设置页自身：
   /// 该页就是修复连接的地方，再显示入口会无限套娃压栈。
@@ -38,7 +37,6 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.elevation = 0,
     this.height,
     this.bottom,
-    this.isRefreshing,
     this.hideConnectionFailedAction = false,
   });
 
@@ -59,7 +57,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
         .copyWith(
           fontSize: miuix ? 22 : null,
           fontWeight: miuix ? FontWeight.w700 : null,
-          letterSpacing: miuix ? -0.2 : null,
+          letterSpacing: miuix ? 0 : null,
         );
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final overlayStyle = SystemUiOverlayStyle(
@@ -68,22 +66,6 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
       statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
     );
     final resolvedActions = <Widget>[...(actions ?? const [])];
-    if (isRefreshing == true) {
-      resolvedActions.insert(
-        0,
-        Padding(
-          padding: const EdgeInsets.only(right: 4),
-          child: SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: foregroundColor,
-            ),
-          ),
-        ),
-      );
-    }
     if (!hideConnectionFailedAction) {
       resolvedActions.add(const _ConnectionFailedAction());
     }

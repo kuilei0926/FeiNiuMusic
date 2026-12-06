@@ -1,26 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:shadcn_flutter/shadcn_flutter.dart' as shad;
 
+import 'app_tokens.dart';
+
 extension AppVisualStyleContext on BuildContext {
   bool get usesMiuix => true;
 }
 
+/// [brandAccent] 为 true（用户没选种子色、也没开系统取色）时，强调色用
+/// [AppTokens] 的品牌蓝；否则强调色跟随 [source]，只统一中性色。
 ThemeData buildMiuixMaterialTheme(
   ThemeData base,
   ColorScheme source, {
   bool isTv = false,
+  bool brandAccent = false,
 }) {
   final isDark = source.brightness == Brightness.dark;
-  final background = isDark ? const Color(0xFF080808) : const Color(0xFFF7F7F7);
-  final surface = isDark ? const Color(0xFF1C1C1E) : Colors.white;
-  final surfaceHigh = isDark
-      ? const Color(0xFF27272A)
-      : const Color(0xFFF0F0F2);
-  final outline = isDark
-      ? Colors.white.withValues(alpha: 0.10)
-      : Colors.black.withValues(alpha: 0.07);
+  final neutral = AppTokens.of(source.brightness);
+  final tokens = brandAccent ? neutral : neutral.withSchemeAccent(source);
+  final background = tokens.bgBase;
+  final surface = tokens.surface;
+  final surfaceHigh = tokens.surfaceHigh;
+  final outline = tokens.separator;
   final scheme = source.copyWith(
+    primary: tokens.accent,
+    onPrimary: tokens.onAccent,
     surface: surface,
+    onSurface: tokens.opaqueOnBase(tokens.textPrimary),
+    onSurfaceVariant: tokens.opaqueOnBase(tokens.textSecondary),
     surfaceContainerLowest: background,
     surfaceContainerLow: surface,
     surfaceContainer: surface,
@@ -33,12 +40,12 @@ ThemeData buildMiuixMaterialTheme(
     headlineMedium: base.textTheme.headlineMedium?.copyWith(
       fontSize: 24,
       fontWeight: FontWeight.w700,
-      letterSpacing: -0.3,
+      letterSpacing: 0,
     ),
     titleLarge: base.textTheme.titleLarge?.copyWith(
       fontSize: 20,
       fontWeight: FontWeight.w700,
-      letterSpacing: -0.2,
+      letterSpacing: 0,
     ),
     titleMedium: base.textTheme.titleMedium?.copyWith(
       fontSize: 17,
@@ -57,6 +64,7 @@ ThemeData buildMiuixMaterialTheme(
     // 用 Theme.of(context).primaryColor 作背景的确认按钮在深色下看不见。
     // 统一改为 colorScheme.primary（深色下为浅色，配合 onPrimary 文字对比清晰）。
     primaryColor: scheme.primary,
+    extensions: [tokens],
     scaffoldBackgroundColor: background,
     canvasColor: background,
     cardColor: surface,
@@ -65,12 +73,8 @@ ThemeData buildMiuixMaterialTheme(
     // 设主题 focusColor，让遥控器焦点在 10-foot 距离清晰可见。手机端 isTv
     // 为 false，focusColor 走默认，行为逐字节不变。
     // 0.34/0.18 是为 TV 屏幕调高的可见度（0.22 太浅，3 米外看不出选中）。
-    focusColor: isTv
-        ? scheme.primary.withValues(alpha: 0.34)
-        : null,
-    highlightColor: isTv
-        ? scheme.primary.withValues(alpha: 0.18)
-        : null,
+    focusColor: isTv ? scheme.primary.withValues(alpha: 0.34) : null,
+    highlightColor: isTv ? scheme.primary.withValues(alpha: 0.18) : null,
     textTheme: textTheme,
     appBarTheme: base.appBarTheme.copyWith(
       backgroundColor: Colors.transparent,
@@ -100,6 +104,11 @@ ThemeData buildMiuixMaterialTheme(
         color: scheme.onSurfaceVariant,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+    ),
+    // 加载指示（含下拉刷新）只用黑白灰：强调色留给「正在播放」。
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: tokens.textSecondary,
+      refreshBackgroundColor: surfaceHigh,
     ),
     dividerTheme: DividerThemeData(
       color: outline,
@@ -230,12 +239,11 @@ ThemeData buildMiuixMaterialTheme(
 
 shad.ThemeData buildMiuixShadTheme(ColorScheme scheme) {
   final isDark = scheme.brightness == Brightness.dark;
-  final background = isDark ? const Color(0xFF080808) : const Color(0xFFF7F7F7);
-  final surface = isDark ? const Color(0xFF1C1C1E) : Colors.white;
-  final muted = isDark ? const Color(0xFF2A2A2D) : const Color(0xFFF0F0F2);
-  final border = isDark
-      ? Colors.white.withValues(alpha: 0.10)
-      : Colors.black.withValues(alpha: 0.07);
+  final tokens = AppTokens.of(scheme.brightness);
+  final background = tokens.bgBase;
+  final surface = tokens.surface;
+  final muted = tokens.surfaceHigh;
+  final border = tokens.separator;
   final colorScheme = shad.ColorScheme(
     brightness: scheme.brightness,
     background: background,

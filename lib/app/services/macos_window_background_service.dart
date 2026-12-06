@@ -22,9 +22,9 @@ class MacosWindowBackgroundService {
 
   static bool _started = false;
 
-  /// 与 app_visual_theme.dart `buildMiuixMaterialTheme` 的 background 保持一致。
+  /// 与 `AppTokens.dark/light.bgBase`（app_tokens.dart）保持一致。
   static const Color _darkBackground = Color(0xFF080808);
-  static const Color _lightBackground = Color(0xFFF7F7F7);
+  static const Color _lightBackground = Color(0xFFF2F2F7);
 
   static Future<void> init() async {
     if (!Platform.isMacOS) return;

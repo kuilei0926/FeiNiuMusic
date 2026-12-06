@@ -1,5 +1,4 @@
 export 'settings_background_state.dart';
-export 'settings_bottom_island_state.dart';
 export 'settings_cache_state.dart';
 export 'settings_close_to_tray_state.dart';
 export 'settings_glass_state.dart';
@@ -8,6 +7,7 @@ export 'settings_fn_state.dart';
 export 'settings_layout_state.dart';
 export 'settings_notification_state.dart';
 export 'settings_onboarding_state.dart';
+export 'settings_performance_state.dart';
 export 'settings_playback_state.dart';
 export 'settings_player_style_state.dart';
 export 'settings_status_bar_state.dart';

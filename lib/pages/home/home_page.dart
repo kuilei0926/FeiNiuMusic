@@ -14,6 +14,7 @@ import '../../app/services/feiniu/track_service.dart';
 import '../../app/services/player_service.dart';
 import '../../app/state/settings_state.dart';
 import '../../app/state/song_state.dart';
+import '../../app/theme/app_tokens.dart';
 import '../../app/tv/tv_layout.dart';
 import '../../app/utils/api_cache_manager.dart';
 import '../../app/utils/cover_preload_queue.dart';
@@ -111,7 +112,6 @@ class _HomePageState extends State<HomePage>
   late final _recentAlbums = createSignal<List<FeiNiuAlbum>>([]);
   late final _playlists = createSignal<List<FeiNiuPlaylist>>([]);
   late final _recentTracks = createSignal<List<SongEntity>>([]);
-  late final _isRefreshing = createSignal(false);
   late final _pendingSections = createSignal<Set<HomeSection>>({});
   late final _failedSections = createSignal<Set<HomeSection>>({});
   Future<void>? _loadFuture;
@@ -282,11 +282,9 @@ class _HomePageState extends State<HomePage>
     // 后台异步刷新最新数据（缓存渲染后继续执行），完成后写回缓存
     if (!mounted) return;
     _loading.value = false;
-    _isRefreshing.value = true;
     await Future.wait(HomeSection.values.map(_loadSection));
     if (mounted) {
       _loading.value = false;
-      _isRefreshing.value = false;
       _preloadHomeCovers();
       debugPrint(
         '[HomePage] loadAll done: '
@@ -784,7 +782,6 @@ class _HomePageState extends State<HomePage>
           title: '首页',
           showBackButton: false,
           centerTitle: false,
-          isRefreshing: _isRefreshing.value,
           leading: useBottomNavigation || AppLayoutSettings.tvMode.value
               ? null
               : IconButton(
@@ -849,25 +846,21 @@ class _HomePageState extends State<HomePage>
                 HomeShortcutItem(
                   icon: Icons.music_note_rounded,
                   label: '歌曲',
-                  accent: const Color(0xFF3B82F6),
                   onTap: _openSongsPage,
                 ),
                 HomeShortcutItem(
                   icon: Icons.people_rounded,
                   label: '歌手',
-                  accent: const Color(0xFF14B8A6),
                   onTap: _openArtistsPage,
                 ),
                 HomeShortcutItem(
                   icon: Icons.album_rounded,
                   label: '专辑',
-                  accent: const Color(0xFFA855F7),
                   onTap: _openAlbumsPage,
                 ),
                 HomeShortcutItem(
                   icon: Icons.music_video_rounded,
                   label: '风格',
-                  accent: const Color(0xFFF97316),
                   onTap: _openGenresPage,
                 ),
               ],
@@ -939,31 +932,22 @@ class _HomePageState extends State<HomePage>
 
               if (heroSong != null) const SizedBox(height: 16),
 
-              // 1.5 快捷菜单 — 歌曲 / 歌手 / 专辑 / 风格（4×1）
+              // 1.5 快捷入口 — 歌手 / 专辑 / 风格（歌曲已有底栏 Tab）
               HomeShortcutMenu(
                 items: [
                   HomeShortcutItem(
-                    icon: Icons.music_note_rounded,
-                    label: '歌曲',
-                    accent: const Color(0xFF3B82F6),
-                    onTap: _openSongsPage,
-                  ),
-                  HomeShortcutItem(
                     icon: Icons.people_rounded,
                     label: '歌手',
-                    accent: const Color(0xFF14B8A6),
                     onTap: _openArtistsPage,
                   ),
                   HomeShortcutItem(
                     icon: Icons.album_rounded,
                     label: '专辑',
-                    accent: const Color(0xFFA855F7),
                     onTap: _openAlbumsPage,
                   ),
                   HomeShortcutItem(
                     icon: Icons.music_video_rounded,
                     label: '风格',
-                    accent: const Color(0xFFF97316),
                     onTap: _openGenresPage,
                   ),
                 ],
@@ -990,7 +974,7 @@ class _HomePageState extends State<HomePage>
                     icon: Icons.history_rounded,
                     title: '最近播放',
                     subtitle: '接着上次听',
-                    accent: const Color(0xFF14B8A6),
+                    songs: _recentSongs.value,
                     onTap: _openRecentPage,
                     onPlay: () => _playFromList(
                       _recentSongs.value,
@@ -1001,7 +985,7 @@ class _HomePageState extends State<HomePage>
                     icon: Icons.favorite_rounded,
                     title: '收藏',
                     subtitle: '我的最爱',
-                    accent: const Color(0xFFEC4899),
+                    songs: _favoriteSongs.value,
                     onTap: _openFavoritePage,
                     onPlay: () => _playFromList(
                       _favoriteSongs.value,
@@ -1114,7 +1098,7 @@ class _HomePageState extends State<HomePage>
 
 // MARK: - 紧凑歌曲列表
 
-/// 最新歌曲 — 紧凑竖排行列表（封面 44 + 两行文字 + 播放按钮）
+/// 最新歌曲：共用歌曲行，当前播放的那首标出 accent 色与频谱条。
 class _CompactSongList extends StatelessWidget {
   final List<SongEntity> songs;
   final ValueChanged<SongEntity> onTap;
@@ -1128,76 +1112,58 @@ class _CompactSongList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final isTv = AppLayoutSettings.tvMode.value;
-    final artworkSize = isTv ? 56.0 : 44.0;
+    final player = PlayerService.instance;
+    final artworkSize = AppLayoutSettings.tvMode.value ? 56.0 : 48.0;
     final displaySongs = songs.take(5).toList();
-    return Column(
-      children: List.generate(displaySongs.length, (i) {
-        final song = displaySongs[i];
-        return Padding(
-          padding: EdgeInsets.only(bottom: i < displaySongs.length - 1 ? 6 : 0),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () => onTap(song),
-              onLongPress: onLongPress == null
-                  ? null
-                  : () => onLongPress!(song),
-              child: Padding(
-                // TV 端加大行高与封面，方便遥控器聚焦。
-                padding: EdgeInsets.symmetric(
-                  horizontal: isTv ? 12 : 6,
-                  vertical: isTv ? 8 : 5,
-                ),
-                child: Row(
-                  children: [
-                    ArtworkWidget(
-                      song: song,
-                      size: artworkSize,
-                      borderRadius: 10,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            song.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 1),
-                          Text(
-                            song.artistDisplayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(
-                      Icons.play_circle_outline_rounded,
-                      size: 28,
-                      color: scheme.onSurfaceVariant.withValues(alpha: 0.6),
-                    ),
-                  ],
-                ),
+    return ListenableBuilder(
+      listenable: Listenable.merge([player.currentSong, player.isPlaying]),
+      builder: (context, _) {
+        final currentId = player.currentSong.value?.id;
+        return Column(
+          children: [
+            for (final song in displaySongs)
+              _buildRow(
+                song,
+                artworkSize: artworkSize,
+                isCurrent: song.id == currentId,
+                isPlaying: player.isPlaying.value,
               ),
-            ),
-          ),
+          ],
         );
-      }),
+      },
+    );
+  }
+
+  Widget _buildRow(
+    SongEntity song, {
+    required double artworkSize,
+    required bool isCurrent,
+    required bool isPlaying,
+  }) {
+    Widget artwork = ArtworkWidget(
+      song: song,
+      size: artworkSize,
+      borderRadius: AppRadius.sm,
+    );
+    if (isCurrent) {
+      artwork = NowPlayingCover(
+        borderRadius: AppRadius.sm,
+        playing: isPlaying,
+        child: artwork,
+      );
+    }
+    final showDetail = onLongPress == null ? null : () => onLongPress!(song);
+    return MediaListTile(
+      leading: artwork,
+      title: song.title,
+      subtitle: song.artistDisplayName,
+      selected: false,
+      multiSelect: false,
+      isHighlighted: isCurrent,
+      onTap: () => onTap(song),
+      onLongPress: showDetail,
+      onMore: showDetail,
+      padding: const EdgeInsets.only(left: 6),
     );
   }
 }
