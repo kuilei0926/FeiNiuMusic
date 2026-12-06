@@ -8,6 +8,7 @@ import 'package:feiniu_music/app/theme/app_tokens.dart';
 import 'package:feiniu_music/components/layout/bottom_island/bottom_island_host.dart';
 import 'package:feiniu_music/components/layout/bottom_island/bottom_island_layout.dart';
 import 'package:feiniu_music/components/layout/bottom_island/bottom_chrome_scope.dart';
+import 'package:feiniu_music/components/layout/bottom_island/mini_player_tint.dart';
 import 'package:feiniu_music/app/utils/primary_shell_scope.dart';
 import 'package:feiniu_music/components/layout/base/app_page_scaffold.dart';
 import 'package:feiniu_music/components/player/mini_player/mini_player_bar.dart';
@@ -193,23 +194,84 @@ void main() {
     expect(played, 0);
   });
 
-  testWidgets('selected tab uses the accent and sits on the indicator', (
+  testWidgets('selected tab is primary and filled; others are quiet outlines', (
     tester,
   ) async {
     await tester.pumpWidget(
       scene(layout: BottomIslandLayout.resolve(width: 390), selectedIndex: 2),
     );
-    final label = tester.widget<Text>(find.text('歌曲'));
-    expect(label.style?.color, AppTokens.dark.accent);
+    expect(
+      tester.widget<Text>(find.text('歌曲')).style?.color,
+      AppTokens.dark.textPrimary,
+    );
     expect(
       tester.widget<Text>(find.text('首页')).style?.color,
-      AppTokens.dark.textSecondary,
+      AppTokens.dark.textTertiary,
     );
-    final indicator = tester.getRect(
-      find.byKey(const ValueKey('island-tab-indicator')),
+    expect(find.byIcon(Icons.music_note_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.home_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.home_rounded), findsNothing);
+  });
+
+  testWidgets('card takes its colour from the cover', (tester) async {
+    const cover = Color(0xFF1B6F8F);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: _theme(Brightness.dark),
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: BottomIslandView(
+              layout: BottomIslandLayout.resolve(width: 390),
+              song: _song,
+              coverColor: cover,
+              artwork: const SizedBox(),
+            ),
+          ),
+        ),
+      ),
     );
-    final tab = tester.getRect(find.byKey(const ValueKey('island-tab-2')));
-    expect(indicator.center.dx, closeTo(tab.center.dx, .01));
+    await tester.pumpAndSettle();
+    final card = tester.widget<AnimatedContainer>(
+      find.byType(AnimatedContainer),
+    );
+    final fill = (card.decoration! as BoxDecoration).color;
+    expect(
+      fill,
+      miniPlayerColors(
+        cover,
+        Brightness.dark,
+        fallbackFill: AppTokens.dark.surfaceHigh,
+        foreground: AppTokens.dark.textPrimary,
+      ).fill,
+    );
+  });
+
+  testWidgets('progress line fills its share of the straight edge', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: _theme(Brightness.dark),
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: BottomIslandView(
+              layout: BottomIslandLayout.resolve(width: 390),
+              song: _song,
+              artwork: const SizedBox(),
+              progress: 0.25,
+            ),
+          ),
+        ),
+      ),
+    );
+    final fill = tester.getSize(
+      find.byKey(const ValueKey('island-progress-fill')),
+    );
+    final card = tester.getSize(find.byType(AnimatedContainer));
+    expect(fill.height, 2);
+    expect(fill.width, closeTo((card.width - 2 * AppRadius.md) * 0.25, 1));
   });
 
   testWidgets('idle island schedules no frames (no continuous animation)', (

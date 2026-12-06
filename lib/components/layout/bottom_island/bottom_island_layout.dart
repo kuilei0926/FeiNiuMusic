@@ -1,12 +1,12 @@
 import 'dart:math' as math;
 
-/// 手机底部悬浮栏的几何：上层迷你播放器胶囊、下层标签栏胶囊。
+/// 手机底部栏的几何：上层迷你播放卡片、下层标签栏。
 /// 高度不含系统底部安全区，[occupiedHeight] 才把安全区算进去。
 class BottomIslandLayout {
   static const List<int> _allDestinations = [0, 1, 2, 3, 4];
 
-  /// 迷你播放器与标签栏之间的间距。
-  static const double stackGap = 8;
+  /// 迷你播放卡片与标签栏之间的间距。
+  static const double stackGap = 4;
 
   final List<int> navigationIndices;
   final bool playerVisible;
@@ -59,7 +59,7 @@ class BottomIslandLayout {
     final player = showPlayer && !hidden;
     final scale = math.max(1.0, textScale);
     // 标签栏：24 图标 + 标签一行 + 上下留白；播放器：两行文字 + 留白。
-    final navHeight = navigation ? math.max(60.0, 44 + 16 * scale) : 0.0;
+    final navHeight = navigation ? math.max(52.0, 36 + 16 * scale) : 0.0;
     final playerHeight = player ? math.max(56.0, 24 + 32 * scale) : 0.0;
     final contentHeight = navigation && player
         ? playerHeight + stackGap + navHeight
@@ -72,12 +72,12 @@ class BottomIslandLayout {
       playerHeight: playerHeight,
       contentHeight: contentHeight,
       // 系统手势条本身已留出底部空间；没有安全区时（实体导航键、横屏等）
-      // 再抬一点，避免胶囊贴着屏幕边缘。
+      // 再抬一点，避免内容贴着屏幕边缘。
       bottomGap: contentHeight == 0
           ? 0
           : safeAreaConsumed || bottomInset == 0
-          ? 12
-          : 4,
+          ? 8
+          : 0,
       bottomInset: safeAreaConsumed ? 0 : bottomInset,
     );
   }

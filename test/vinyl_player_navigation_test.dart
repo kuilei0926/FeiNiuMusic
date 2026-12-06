@@ -117,4 +117,18 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('nothing playing hides the card and keeps the tabs', (
+    tester,
+  ) async {
+    PlayerService.instance.currentSong.value = null;
+    await tester.pumpWidget(scene(_RouteLog()));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('island-open-player')), findsNothing);
+    expect(find.byKey(const ValueKey('island-tab-0')), findsOneWidget);
+    PlayerService.instance.currentSong.value = _song;
+    await tester.pump();
+    expect(find.byKey(const ValueKey('island-open-player')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
