@@ -100,9 +100,11 @@ Future<void> runDesktopLyricsWindow(WindowController controller) async {
         return null;
       case 'show':
         await _showWindow();
+        state.setVisible(true);
         return null;
       case 'hide':
         await windowManager.hide();
+        state.setVisible(false);
         return null;
       case 'position':
         final arguments = call.arguments;
@@ -149,6 +151,15 @@ Future<void> runDesktopLyricsWindow(WindowController controller) async {
 
 class DesktopLyricsWindowState extends ChangeNotifier {
   Map<String, Object?> _payload = const {};
+  bool _visible = true;
+
+  bool get visible => _visible;
+
+  void setVisible(bool value) {
+    if (_visible == value) return;
+    _visible = value;
+    notifyListeners();
+  }
 
   Map<String, Object?> get payload => _payload;
 
@@ -179,6 +190,7 @@ class DesktopLyricsWindow extends StatelessWidget {
           listenable: state,
           builder: (context, _) => _DesktopLyricsSurface(
             payload: state.payload,
+            visible: state.visible,
             onLockChanged: onLockChanged,
           ),
         ),
@@ -191,7 +203,13 @@ class _DesktopLyricsSurface extends StatefulWidget {
   final Map<String, Object?> payload;
   final Future<void> Function(bool)? onLockChanged;
 
-  const _DesktopLyricsSurface({required this.payload, this.onLockChanged});
+  final bool visible;
+
+  const _DesktopLyricsSurface({
+    required this.payload,
+    required this.visible,
+    this.onLockChanged,
+  });
 
   @override
   State<_DesktopLyricsSurface> createState() => _DesktopLyricsSurfaceState();
@@ -206,7 +224,7 @@ class _DesktopLyricsSurfaceState extends State<_DesktopLyricsSurface>
   bool _checkingPointer = false;
   bool _hovered = false;
   bool _busy = false;
-  bool _hidden = false;
+  bool get _hidden => !widget.visible;
   bool? _ignoringMouse;
 
   bool get _locked =>
@@ -224,33 +242,10 @@ class _DesktopLyricsSurfaceState extends State<_DesktopLyricsSurface>
   @override
   void didUpdateWidget(covariant _DesktopLyricsSurface oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.payload['position'] != widget.payload['position']) {
+    if (oldWidget.payload['position'] != widget.payload['position'] ||
+        oldWidget.visible != widget.visible) {
       _syncPointerTracking();
     }
-  }
-
-  // window_manager 的 WindowListener 没有 onWindowHide/onWindowShow，
-  // 原生端（Windows/Linux）通过 onWindowEvent('hide'/'show') 通知。
-  @override
-  void onWindowEvent(String eventName) {
-    switch (eventName) {
-      case 'hide':
-        _onWindowHidden();
-      case 'show':
-        _onWindowShown();
-    }
-  }
-
-  void _onWindowHidden() {
-    _hidden = true;
-    _pointerTimer?.cancel();
-    _pointerTimer = null;
-  }
-
-  void _onWindowShown() {
-    if (!_hidden) return;
-    _hidden = false;
-    _syncPointerTracking();
   }
 
   void _syncPointerTracking() {

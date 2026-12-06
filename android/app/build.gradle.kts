@@ -140,6 +140,10 @@ android {
 dependencies {
     implementation("org.jupnp:org.jupnp.android:3.0.3")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    // DlnaCapabilitiesBridge 位于 app 模块；投屏插件的 jUPnP 依赖为
+    // implementation，不会传递到主工程编译类路径，因此需显式声明同版本依赖。
+    implementation("org.jupnp:org.jupnp.android:3.0.3")
+    implementation("org.jupnp:org.jupnp.support:3.0.3")
     implementation("io.github.proify.lyricon:provider:0.1.68")
     // Shizuku：歌词灵动岛焦点通知绕过系统白名单限制（ShizukuManager 等）。
     // api 自带 rikka.sui.Sui（"API of Shizuku and Sui"），无需单独引入 sui。

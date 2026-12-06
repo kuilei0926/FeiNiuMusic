@@ -447,6 +447,30 @@ class FeiNiuApiClient {
     return _officialFolderPayload(data, '获取文件夹内容失败');
   }
 
+  /// 从音乐库移除曲目，或同时永久删除对应的音频文件。
+  ///
+  /// 官方接口：`POST /folder-view/delete`。按曲目 GUID 删除时
+  /// `folderPaths` 传空数组；[isPermanent] 为 true 会删除 NAS 文件。
+  Future<void> deleteFolderViewTracks(
+    List<String> trackGUIDs, {
+    required bool isPermanent,
+  }) async {
+    if (trackGUIDs.isEmpty) return;
+    final data = await _post(
+      '/folder-view/delete',
+      data: {
+        'folderPaths': const <String>[],
+        'isPermanent': isPermanent,
+        'trackGUIDs': trackGUIDs,
+      },
+    );
+    final response = FeiNiuResponse.fromJson(data, null);
+    if (!response.isSuccess) {
+      final fallback = isPermanent ? '删除音乐文件失败' : '从音乐库移除失败';
+      throw Exception(response.msg.isNotEmpty ? response.msg : fallback);
+    }
+  }
+
   Map<String, dynamic> _officialFolderPayload(
     Map<String, dynamic> data,
     String fallbackMessage,
