@@ -8,10 +8,10 @@ import '../../../app/theme/app_tokens.dart';
 import '../../../pages/player/widgets/player_background.dart';
 import '../../../pages/player/widgets/player_bottom_panel.dart';
 import '../../common/artwork_widget.dart';
+import '../../player/sleeve_artwork.dart';
 import '../../feedback/app_toast.dart';
 import '../modern_navigation_bar.dart';
 import 'bottom_island_layout.dart';
-import 'mini_player_tint.dart';
 
 BottomIslandLayout resolveBottomIslandLayout(
   BuildContext context, {
@@ -154,20 +154,21 @@ class _BottomIslandHostState extends State<BottomIslandHost> {
   );
 }
 
-/// 手机底部栏：上层迷你播放卡片、下层标签栏。
+/// 手机底部栏：迷你播放器 + 标签栏，没有任何底块。
 ///
-/// 标签栏没有自己的底块：页面在底部渐隐到背景色，图标直接落在上面；
-/// 唯一的实体是迷你播放卡片，底色取自当前封面。卡片里只有进度线会随
-/// 播放更新，且只在进度跨过一个像素时才重绘。
+/// 页面在底部渐隐到背景色；一条细时间线把内容和底栏分开，并随播放
+/// 慢慢走满；迷你播放器左侧是「封套与唱片」，播放时唱片滑出一截。
+/// 颜色只来自封面本身，界面只有黑白灰。时间线只在跨过一个像素时重绘，
+/// 其余部分只在切歌、播放/暂停、切换标签时更新。
 class BottomIslandView extends StatelessWidget {
   final BottomIslandLayout layout;
   final int selectedIndex;
   final SongEntity? song;
 
-  /// 当前封面主色，决定卡片底色；为 null 时用中性色。
+  /// 当前封面主色，只用来给黑胶带一丝暗调。
   final Color? coverColor;
 
-  /// 为 null 时不监听播放状态（测试用），播放键固定显示「播放」、无进度。
+  /// 为 null 时不监听播放状态（测试用）：显示为暂停、无进度。
   final PlayerService? player;
   final ValueChanged<int>? onSelected;
   final VoidCallback? onOpen;
@@ -183,6 +184,10 @@ class BottomIslandView extends StatelessWidget {
   @visibleForTesting
   final double? progress;
 
+  /// 固定播放状态（测试与截图用）；为 null 时跟随 [player]。
+  @visibleForTesting
+  final bool? playing;
+
   const BottomIslandView({
     super.key,
     required this.layout,
@@ -197,23 +202,20 @@ class BottomIslandView extends StatelessWidget {
     this.onQueue,
     this.artwork,
     this.progress,
+    this.playing,
   });
 
-  /// 迷你播放卡片的封面边长。
-  static const double coverSize = 40;
+  /// 封套边长。
+  static const double coverSize = 44;
 
   /// 渐隐区伸出到底栏上方的高度，不占布局。
-  static const double fadeExtent = 28;
+  static const double fadeExtent = 32;
 
   @override
   Widget build(BuildContext context) {
     final hasNav = layout.navigationIndices.isNotEmpty;
     final background = Theme.of(context).scaffoldBackgroundColor;
     final total = fadeExtent + layout.occupiedHeight;
-    // 卡片上半段完成渐隐，之后完全是背景色。
-    final solidFrom = layout.playerVisible
-        ? fadeExtent + layout.playerHeight / 2
-        : fadeExtent + 12;
     return Stack(
       key: const ValueKey('bottom-island'),
       clipBehavior: Clip.none,
@@ -229,12 +231,8 @@ class BottomIslandView extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [
-                    background.withValues(alpha: 0),
-                    background.withValues(alpha: 0.88),
-                    background,
-                  ],
-                  stops: [0, fadeExtent / total, solidFrom / total],
+                  colors: [background.withValues(alpha: 0), background],
+                  stops: [0, fadeExtent / total],
                 ),
               ),
             ),
@@ -252,24 +250,19 @@ class BottomIslandView extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (layout.playerVisible)
-                    Padding(
-                      // 12 外边距 + 8 内边距 = 20，封面与列表封面对齐页面边距。
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpace.sm,
-                      ),
-                      child: SizedBox(
-                        height: layout.playerHeight,
-                        child: _MiniPlayer(
-                          song: song,
-                          coverColor: coverColor,
-                          player: player,
-                          artwork: artwork,
-                          progress: progress,
-                          onOpen: onOpen,
-                          onPlay: onPlay,
-                          onNext: onNext,
-                          onQueue: onQueue,
-                        ),
+                    SizedBox(
+                      height: layout.playerHeight,
+                      child: _MiniPlayer(
+                        song: song,
+                        coverColor: coverColor,
+                        player: player,
+                        artwork: artwork,
+                        progress: progress,
+                        playing: playing,
+                        onOpen: onOpen,
+                        onPlay: onPlay,
+                        onNext: onNext,
+                        onQueue: onQueue,
                       ),
                     ),
                   if (layout.playerVisible && hasNav)
@@ -302,12 +295,41 @@ class BottomIslandView extends StatelessWidget {
   }
 }
 
+/// 播放状态：测试给定 [fixed] 时用它，否则跟随 [player]。
+class _PlayingBuilder extends StatelessWidget {
+  final PlayerService? player;
+  final bool? fixed;
+  final Widget Function(BuildContext context, bool playing, bool loading)
+  builder;
+
+  const _PlayingBuilder({
+    required this.player,
+    required this.fixed,
+    required this.builder,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final player = this.player;
+    if (fixed != null || player == null) {
+      return builder(context, fixed ?? false, false);
+    }
+    // 只听播放/加载两个状态，不听进度：播放中这里不会每 250ms 重建。
+    return ListenableBuilder(
+      listenable: Listenable.merge([player.isPlaying, player.isLoading]),
+      builder: (context, _) =>
+          builder(context, player.isPlaying.value, player.isLoading.value),
+    );
+  }
+}
+
 class _MiniPlayer extends StatelessWidget {
   final SongEntity? song;
   final Color? coverColor;
   final PlayerService? player;
   final Widget? artwork;
   final double? progress;
+  final bool? playing;
   final VoidCallback? onOpen;
   final VoidCallback? onPlay;
   final VoidCallback? onNext;
@@ -319,13 +341,12 @@ class _MiniPlayer extends StatelessWidget {
     required this.player,
     required this.artwork,
     required this.progress,
+    required this.playing,
     required this.onOpen,
     required this.onPlay,
     required this.onNext,
     required this.onQueue,
   });
-
-  static const double _inset = 8;
 
   @override
   Widget build(BuildContext context) {
@@ -333,137 +354,116 @@ class _MiniPlayer extends StatelessWidget {
     final song = this.song;
     final enabled = song != null;
     const size = BottomIslandView.coverSize;
-    // 封面与卡片同心：卡片圆角 12、内边距 8，封面圆角 4。
-    const coverRadius = AppRadius.md - _inset;
-    final cover =
+    const radius = AppRadius.xs;
+    Widget art(double edge) =>
         artwork ??
         (song == null
-            ? Container(
-                width: size,
-                height: size,
-                decoration: BoxDecoration(
-                  color: tokens.textPrimary.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(coverRadius),
-                ),
+            ? ColoredBox(
+                color: tokens.surfaceHigh,
                 child: Icon(
                   Icons.music_note_rounded,
-                  size: 20,
+                  size: edge * 0.45,
                   color: tokens.textTertiary,
                 ),
               )
-            : ArtworkWidget(song: song, size: size, borderRadius: coverRadius));
-    final brightness = Theme.of(context).brightness;
-    final colors = miniPlayerColors(
-      enabled ? coverColor : null,
-      brightness,
-      fallbackFill: brightness == Brightness.dark
-          ? tokens.surfaceHigh
-          : tokens.surface,
-      foreground: tokens.textPrimary,
-    );
+            : ArtworkWidget(song: song, size: edge, borderRadius: 0));
     final artist = song?.artistDisplayName.trim() ?? '';
-    final radius = BorderRadius.circular(AppRadius.md);
-    return AnimatedContainer(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 450),
-      curve: Curves.easeOut,
-      decoration: BoxDecoration(color: colors.fill, borderRadius: radius),
-      child: Material(
-        type: MaterialType.transparency,
-        child: Semantics(
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Semantics(
           onLongPressHint: '播放队列',
           child: InkWell(
             key: const ValueKey('island-open-player'),
-            borderRadius: radius,
+            splashFactory: NoSplash.splashFactory,
+            highlightColor: tokens.textPrimary.withValues(alpha: 0.05),
             onTap: enabled ? onOpen : null,
             onLongPress: enabled ? onQueue : null,
-            child: Stack(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(left: _inset, right: 2),
-                  child: Row(
-                    children: [
-                      SizedBox.square(dimension: size, child: cover),
-                      const SizedBox(width: AppSpace.sm),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              song?.title ?? '未在播放',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppType.subhead.copyWith(
-                                fontWeight: FontWeight.w600,
-                                height: 1.25,
-                                color: enabled
-                                    ? tokens.textPrimary
-                                    : tokens.textSecondary,
-                              ),
-                            ),
-                            if (artist.isNotEmpty)
-                              Text(
-                                artist,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppType.footnote.copyWith(
-                                  height: 1.25,
-                                  color: tokens.textSecondary,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      _PlayPauseButton(
-                        player: player,
-                        onPressed: enabled ? onPlay : null,
-                      ),
-                      _ControlButton(
-                        key: const ValueKey('island-next'),
-                        tooltip: '下一首',
-                        onPressed: enabled ? onNext : null,
-                        child: const Icon(Icons.fast_forward_rounded, size: 26),
-                      ),
-                    ],
-                  ),
-                ),
-                // 两端缩进到圆角之内，进度线只落在卡片的直边上。
-                if (enabled)
-                  Positioned(
-                    left: AppRadius.md,
-                    right: AppRadius.md,
-                    bottom: 0,
-                    height: 2,
-                    child: _ProgressLine(
-                      player: player,
-                      fixed: progress,
-                      color: colors.progress,
+            child: Padding(
+              padding: const EdgeInsets.only(left: AppSpace.page, right: 8),
+              child: Row(
+                children: [
+                  _PlayingBuilder(
+                    player: player,
+                    fixed: playing,
+                    builder: (context, isPlaying, _) => SleeveArtwork(
+                      size: size,
+                      playing: enabled && isPlaying,
+                      borderRadius: radius,
+                      tint: coverColor,
+                      cover: art(size),
+                      label: art(size * 0.94 * 0.76),
                     ),
                   ),
-              ],
+                  const SizedBox(width: AppSpace.sm),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          song?.title ?? '未在播放',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppType.subhead.copyWith(
+                            fontWeight: FontWeight.w600,
+                            height: 1.25,
+                            color: enabled
+                                ? tokens.textPrimary
+                                : tokens.textSecondary,
+                          ),
+                        ),
+                        if (artist.isNotEmpty)
+                          Text(
+                            artist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppType.footnote.copyWith(
+                              height: 1.25,
+                              color: tokens.textSecondary,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  _PlayPauseButton(
+                    player: player,
+                    fixed: playing,
+                    onPressed: enabled ? onPlay : null,
+                  ),
+                  _ControlButton(
+                    key: const ValueKey('island-next'),
+                    tooltip: '下一首',
+                    onPressed: enabled ? onNext : null,
+                    child: const Icon(Icons.fast_forward_rounded, size: 26),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-      ),
+        // 时间线：内容与底栏的分界，同时是进度，两端对齐页面边距。
+        if (enabled)
+          Positioned(
+            left: AppSpace.page,
+            right: AppSpace.page,
+            top: 0,
+            height: 2,
+            child: _ProgressLine(player: player, fixed: progress),
+          ),
+      ],
     );
   }
 }
 
-/// 卡片底边的细进度线。只在填充长度跨过一个物理像素时才重建，
-/// 一首 4 分钟的歌大约每秒更新一次，而不是跟着 5Hz 的进度流。
+/// 时间线。只在填充长度跨过一个物理像素时才重建，一首 4 分钟的歌
+/// 大约每秒更新一次，而不是跟着 5Hz 的进度流。
 class _ProgressLine extends StatefulWidget {
   final PlayerService? player;
   final double? fixed;
-  final Color color;
 
-  const _ProgressLine({
-    required this.player,
-    required this.fixed,
-    required this.color,
-  });
+  const _ProgressLine({required this.player, required this.fixed});
 
   @override
   State<_ProgressLine> createState() => _ProgressLineState();
@@ -539,7 +539,7 @@ class _ProgressLineState extends State<_ProgressLine> {
               children: [
                 Positioned.fill(
                   child: ColoredBox(
-                    color: tokens.textPrimary.withValues(alpha: 0.14),
+                    color: tokens.textPrimary.withValues(alpha: 0.12),
                   ),
                 ),
                 Positioned(
@@ -549,7 +549,7 @@ class _ProgressLineState extends State<_ProgressLine> {
                   width: _filled / ratio,
                   child: ColoredBox(
                     key: const ValueKey('island-progress-fill'),
-                    color: widget.color,
+                    color: tokens.textPrimary,
                   ),
                 ),
               ],
@@ -563,24 +563,22 @@ class _ProgressLineState extends State<_ProgressLine> {
 
 class _PlayPauseButton extends StatelessWidget {
   final PlayerService? player;
+  final bool? fixed;
   final VoidCallback? onPressed;
 
-  const _PlayPauseButton({required this.player, required this.onPressed});
+  const _PlayPauseButton({
+    required this.player,
+    required this.fixed,
+    required this.onPressed,
+  });
 
   @override
-  Widget build(BuildContext context) {
-    final player = this.player;
-    if (player == null) return _button(context, playing: false, loading: false);
-    // 只听播放/加载两个状态，不听进度：播放中这里不会每 250ms 重建。
-    return ListenableBuilder(
-      listenable: Listenable.merge([player.isPlaying, player.isLoading]),
-      builder: (context, _) => _button(
-        context,
-        playing: player.isPlaying.value,
-        loading: player.isLoading.value,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _PlayingBuilder(
+    player: player,
+    fixed: fixed,
+    builder: (context, playing, loading) =>
+        _button(context, playing: playing, loading: loading),
+  );
 
   Widget _button(
     BuildContext context, {

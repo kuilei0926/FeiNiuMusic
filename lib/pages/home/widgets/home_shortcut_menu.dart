@@ -16,7 +16,7 @@ class HomeShortcutItem {
 
 /// 首页快捷入口。
 ///
-/// 手机端是一行中性胶囊（放不下时自动换行）；`grid2x2` 时改为 2×2 四宫格
+/// 手机端是一行描边胶囊（放不下时自动换行）；`grid2x2` 时改为 2×2 四宫格
 /// （大屏顶部右侧）。不按入口区分颜色，图标统一用 secondary 色。
 class HomeShortcutMenu extends StatelessWidget {
   final List<HomeShortcutItem> items;
@@ -69,8 +69,13 @@ class _ShortcutPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final scale = _scaleOf(context);
-    return HomePanel(
-      borderRadius: BorderRadius.circular(AppRadius.pill),
+    // 只描边不填色：首页的颜色留给封面。
+    return Material(
+      type: MaterialType.transparency,
+      shape: StadiumBorder(
+        side: BorderSide(color: tokens.textPrimary.withValues(alpha: 0.16)),
+      ),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: item.onTap,
         child: Padding(

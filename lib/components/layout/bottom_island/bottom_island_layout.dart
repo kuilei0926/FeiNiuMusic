@@ -6,7 +6,7 @@ class BottomIslandLayout {
   static const List<int> _allDestinations = [0, 1, 2, 3, 4];
 
   /// 迷你播放卡片与标签栏之间的间距。
-  static const double stackGap = 4;
+  static const double stackGap = 0;
 
   final List<int> navigationIndices;
   final bool playerVisible;
@@ -60,7 +60,7 @@ class BottomIslandLayout {
     final scale = math.max(1.0, textScale);
     // 标签栏：24 图标 + 标签一行 + 上下留白；播放器：两行文字 + 留白。
     final navHeight = navigation ? math.max(52.0, 36 + 16 * scale) : 0.0;
-    final playerHeight = player ? math.max(56.0, 24 + 32 * scale) : 0.0;
+    final playerHeight = player ? math.max(64.0, 32 + 32 * scale) : 0.0;
     final contentHeight = navigation && player
         ? playerHeight + stackGap + navHeight
         : math.max(navHeight, playerHeight);

@@ -974,7 +974,7 @@ class _HomePageState extends State<HomePage>
                     icon: Icons.history_rounded,
                     title: '最近播放',
                     subtitle: '接着上次听',
-                    accent: const Color(0xFF14B8A6),
+                    songs: _recentSongs.value,
                     onTap: _openRecentPage,
                     onPlay: () => _playFromList(
                       _recentSongs.value,
@@ -985,7 +985,7 @@ class _HomePageState extends State<HomePage>
                     icon: Icons.favorite_rounded,
                     title: '收藏',
                     subtitle: '我的最爱',
-                    accent: const Color(0xFFEC4899),
+                    songs: _favoriteSongs.value,
                     onTap: _openFavoritePage,
                     onPlay: () => _playFromList(
                       _favoriteSongs.value,

@@ -1,21 +1,23 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/state/settings_state.dart';
+import '../../../app/state/song_state.dart';
+import '../../../app/theme/app_tokens.dart';
+import '../../../components/common/artwork_widget.dart';
 import 'home_glass_play_button.dart';
 
-/// 首页功能入口卡片数据
+/// 首页功能入口数据。
 class HomeQuickAction {
   final IconData icon;
   final String title;
   final String subtitle;
   final VoidCallback? onTap;
 
-  /// 卡片上的「直接播放」按钮回调。为 null 时不显示按钮。
+  /// 「直接播放」回调。为 null 时不显示按钮。
   final VoidCallback? onPlay;
 
-  /// 卡片强调色：渐变背景 + 图标 + 播放按钮的主色调。
-  /// 不同入口用不同色相，避免千篇一律。
-  final Color accent;
+  /// 入口里的歌曲，取前几首不同的封面叠成一摞唱片。
+  final List<SongEntity> songs;
 
   const HomeQuickAction({
     required this.icon,
@@ -23,14 +25,14 @@ class HomeQuickAction {
     required this.subtitle,
     this.onTap,
     this.onPlay,
-    this.accent = const Color(0xFF3B82F6),
+    this.songs = const [],
   });
 }
 
-/// 首页功能入口 — 收藏 / 最近播放，2×1 一行两列。
+/// 首页功能入口 — 最近播放 / 收藏，一行两列。
 ///
-/// 每张卡片用专属强调色的渐变背景 + 大号水印图标（右侧背景），
-/// 文字在左上，右下半透明播放按钮，形成简洁的视觉焦点。
+/// 每个入口是一摞唱片：最近的几张封面错开叠放，像唱片架里露出的一排
+/// 书脊。没有底色、没有描边，颜色只来自封面本身。
 class HomeQuickActions extends StatelessWidget {
   final List<HomeQuickAction> actions;
 
@@ -42,105 +44,173 @@ class HomeQuickActions extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (var i = 0; i < actions.length; i++) ...[
-          if (i > 0) const SizedBox(width: 12),
-          Expanded(child: _QuickActionCard(action: actions[i])),
+          if (i > 0) const SizedBox(width: AppSpace.sm),
+          Expanded(child: _QuickActionTile(action: actions[i])),
         ],
       ],
     );
   }
 }
 
-class _QuickActionCard extends StatelessWidget {
+class _QuickActionTile extends StatelessWidget {
   final HomeQuickAction action;
 
-  const _QuickActionCard({required this.action});
+  const _QuickActionTile({required this.action});
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final accent = action.accent;
+    final tokens = context.tokens;
+    final scale = AppLayoutSettings.tvMode.value ? 1.25 : 1.0;
     final onPlay = action.onPlay;
-    final isTv = AppLayoutSettings.tvMode.value;
-
-    return Container(
-      height: isTv ? 104 : 88,
-      decoration: BoxDecoration(
-        // 强调色渐变背景，让卡片有立体感
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            accent.withValues(alpha: 0.20),
-            accent.withValues(alpha: 0.08),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: accent.withValues(alpha: 0.18)),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: action.onTap,
-            child: Stack(
-              children: [
-                // 大号水印图标（右下背景）
-                Positioned(
-                  right: -6,
-                  bottom: -14,
-                  child: Icon(
-                    action.icon,
-                    size: 92,
-                    color: accent.withValues(alpha: 0.12),
-                  ),
-                ),
-                // 文字：垂直居中（右侧留出播放按钮的空间）
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 60, 0),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        action.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        action.subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                // 直接播放按钮 — 右下角绝对定位（半透明圆底）
-                if (onPlay != null)
-                  Positioned(
-                    right: 12,
-                    bottom: 12,
-                    child: HomeGlassPlayButton(
-                      onPlay: onPlay,
-                      size: 48,
-                      color: scheme.onSurface,
+    return InkWell(
+      onTap: action.onTap,
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+        child: Row(
+          children: [
+            _RecordStack(
+              songs: action.songs,
+              icon: action.icon,
+              size: 56 * scale,
+              onPlay: onPlay,
+            ),
+            const SizedBox(width: AppSpace.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    action.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.body.copyWith(
+                      fontSize: AppType.body.fontSize! * scale,
+                      fontWeight: FontWeight.w600,
+                      color: tokens.textPrimary,
                     ),
                   ),
-              ],
+                  const SizedBox(height: 2),
+                  Text(
+                    action.subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.footnote.copyWith(
+                      fontSize: AppType.footnote.fontSize! * scale,
+                      color: tokens.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 一摞唱片：最多 3 张不同封面，后面的依次缩小、变暗、向右错开。
+class _RecordStack extends StatelessWidget {
+  final List<SongEntity> songs;
+  final IconData icon;
+  final double size;
+  final VoidCallback? onPlay;
+
+  const _RecordStack({
+    required this.songs,
+    required this.icon,
+    required this.size,
+    required this.onPlay,
+  });
+
+  static const int _depth = 3;
+
+  List<SongEntity> get _covers {
+    final seen = <String>{};
+    final result = <SongEntity>[];
+    for (final song in songs) {
+      final id = song.coverId;
+      if (id == null || id.isEmpty || !seen.add(id)) continue;
+      result.add(song);
+      if (result.length == _depth) break;
+    }
+    return result;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    final covers = _covers;
+    final step = size * 0.16;
+    final radius = AppRadius.xs;
+    Widget placeholder(double edge) => Container(
+      width: edge,
+      height: edge,
+      decoration: BoxDecoration(
+        color: tokens.surfaceHigh,
+        borderRadius: BorderRadius.circular(radius),
+      ),
+      child: Icon(icon, size: edge * 0.4, color: tokens.textTertiary),
+    );
+    final layers = covers.isEmpty ? 1 : covers.length;
+    return SizedBox(
+      width: size + step * (_depth - 1),
+      height: size,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          // 从最后面一张画起，最前面的封面压在最上层。
+          for (var i = layers - 1; i >= 0; i--)
+            Positioned(
+              left: step * i,
+              top: size * 0.06 * i,
+              child: _layer(
+                context,
+                depth: i,
+                edge: size * (1 - 0.12 * i),
+                child: covers.isEmpty
+                    ? placeholder(size)
+                    : ArtworkWidget(
+                        song: covers[i],
+                        size: size * (1 - 0.12 * i),
+                        borderRadius: radius,
+                      ),
+              ),
+            ),
+          if (onPlay != null)
+            Positioned(
+              left: size - 30,
+              top: size - 30,
+              child: HomeGlassPlayButton(onPlay: onPlay!, size: 26),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _layer(
+    BuildContext context, {
+    required int depth,
+    required double edge,
+    required Widget child,
+  }) {
+    if (depth == 0) return child;
+    // 后面的唱片压暗，层次靠明暗而不是阴影。
+    return Stack(
+      children: [
+        child,
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Theme.of(
+                context,
+              ).scaffoldBackgroundColor.withValues(alpha: 0.35 + 0.2 * depth),
+              borderRadius: BorderRadius.circular(AppRadius.xs),
             ),
           ),
         ),
-      ),
+      ],
     );
   }
 }

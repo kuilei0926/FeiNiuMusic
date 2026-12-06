@@ -8,9 +8,9 @@ void main() {
     expect(layout.navigationIndices, [0, 1, 2, 3, 4]);
   });
 
-  test('player stacks above navigation with a fixed gap', () {
+  test('player sits directly above navigation', () {
     final layout = BottomIslandLayout.resolve(width: 390, bottomInset: 24);
-    expect(layout.playerHeight, 56);
+    expect(layout.playerHeight, 64);
     expect(layout.navigationHeight, 52);
     expect(
       layout.contentHeight,

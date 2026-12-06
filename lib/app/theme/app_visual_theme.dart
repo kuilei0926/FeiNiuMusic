@@ -105,6 +105,11 @@ ThemeData buildMiuixMaterialTheme(
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
     ),
+    // 加载指示（含下拉刷新）只用黑白灰：强调色留给「正在播放」。
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: tokens.textSecondary,
+      refreshBackgroundColor: surfaceHigh,
+    ),
     dividerTheme: DividerThemeData(
       color: outline,
       thickness: 0.7,

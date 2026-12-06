@@ -8,10 +8,10 @@ import 'package:feiniu_music/app/theme/app_tokens.dart';
 import 'package:feiniu_music/components/layout/bottom_island/bottom_island_host.dart';
 import 'package:feiniu_music/components/layout/bottom_island/bottom_island_layout.dart';
 import 'package:feiniu_music/components/layout/bottom_island/bottom_chrome_scope.dart';
-import 'package:feiniu_music/components/layout/bottom_island/mini_player_tint.dart';
 import 'package:feiniu_music/app/utils/primary_shell_scope.dart';
 import 'package:feiniu_music/components/layout/base/app_page_scaffold.dart';
 import 'package:feiniu_music/components/player/mini_player/mini_player_bar.dart';
+import 'package:feiniu_music/components/player/sleeve_artwork.dart';
 
 const _song = SongEntity(
   id: 'view-song',
@@ -125,54 +125,49 @@ void main() {
     }
   }
 
-  testWidgets('each control does one thing; gaps pass taps through', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    var background = 0;
-    var opened = 0;
-    var played = 0;
-    var next = 0;
-    var queue = 0;
-    var tab = -1;
-    final layout = BottomIslandLayout.resolve(width: 390);
-    await tester.pumpWidget(
-      scene(
-        layout: layout,
-        onBackground: () => background++,
-        onOpen: () => opened++,
-        onPlay: () => played++,
-        onNext: () => next++,
-        onQueue: () => queue++,
-        onSelected: (value) => tab = value,
-      ),
-    );
-    final rect = tester.getRect(find.byType(BottomIslandView));
-    // 左右外边距、两块胶囊之间的缝隙都不拦截点击。
-    await tester.tapAt(Offset(6, rect.top + 20));
-    await tester.tapAt(
-      Offset(
-        195,
-        rect.top + layout.playerHeight + BottomIslandLayout.stackGap / 2,
-      ),
-    );
-    expect(background, 2);
+  testWidgets(
+    'each control does one thing; the fade above passes taps through',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      var background = 0;
+      var opened = 0;
+      var played = 0;
+      var next = 0;
+      var queue = 0;
+      var tab = -1;
+      final layout = BottomIslandLayout.resolve(width: 390);
+      await tester.pumpWidget(
+        scene(
+          layout: layout,
+          onBackground: () => background++,
+          onOpen: () => opened++,
+          onPlay: () => played++,
+          onNext: () => next++,
+          onQueue: () => queue++,
+          onSelected: (value) => tab = value,
+        ),
+      );
+      final rect = tester.getRect(find.byType(BottomIslandView));
+      // 顶部渐隐区只是视觉过渡，不拦截点击。
+      await tester.tapAt(Offset(195, rect.top - 8));
+      expect(background, 1);
 
-    await tester.tap(find.text(_song.title));
-    expect(opened, 1);
-    await tester.longPress(find.text(_song.title));
-    expect(queue, 1);
-    await tester.tap(find.byKey(const ValueKey('island-play-pause')));
-    expect(played, 1);
-    await tester.tap(find.byKey(const ValueKey('island-next')));
-    expect(next, 1);
-    await tester.tap(find.byKey(const ValueKey('island-tab-3')));
-    expect(tab, 3);
-    expect(opened, 1);
-    expect(background, 2);
-  });
+      await tester.tap(find.text(_song.title));
+      expect(opened, 1);
+      await tester.longPress(find.text(_song.title));
+      expect(queue, 1);
+      await tester.tap(find.byKey(const ValueKey('island-play-pause')));
+      expect(played, 1);
+      await tester.tap(find.byKey(const ValueKey('island-next')));
+      expect(next, 1);
+      await tester.tap(find.byKey(const ValueKey('island-tab-3')));
+      expect(tab, 3);
+      expect(opened, 1);
+      expect(background, 1);
+    },
+  );
 
   testWidgets('nothing playing shows a quiet placeholder with inert controls', (
     tester,
@@ -213,65 +208,52 @@ void main() {
     expect(find.byIcon(Icons.home_rounded), findsNothing);
   });
 
-  testWidgets('card takes its colour from the cover', (tester) async {
-    const cover = Color(0xFF1B6F8F);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: _theme(Brightness.dark),
-        home: Scaffold(
-          body: Align(
-            alignment: Alignment.bottomCenter,
-            child: BottomIslandView(
-              layout: BottomIslandLayout.resolve(width: 390),
-              song: _song,
-              coverColor: cover,
-              artwork: const SizedBox(),
-            ),
-          ),
+  Widget bare({double progress = 0, bool playing = false}) => MaterialApp(
+    theme: _theme(Brightness.dark),
+    home: Scaffold(
+      body: Align(
+        alignment: Alignment.bottomCenter,
+        child: BottomIslandView(
+          layout: BottomIslandLayout.resolve(width: 390),
+          song: _song,
+          artwork: const SizedBox(),
+          progress: progress,
+          playing: playing,
         ),
       ),
-    );
-    await tester.pumpAndSettle();
-    final card = tester.widget<AnimatedContainer>(
-      find.byType(AnimatedContainer),
-    );
-    final fill = (card.decoration! as BoxDecoration).color;
-    expect(
-      fill,
-      miniPlayerColors(
-        cover,
-        Brightness.dark,
-        fallbackFill: AppTokens.dark.surfaceHigh,
-        foreground: AppTokens.dark.textPrimary,
-      ).fill,
-    );
-  });
+    ),
+  );
 
-  testWidgets('progress line fills its share of the straight edge', (
+  testWidgets('record slides out of the sleeve only while playing', (
     tester,
   ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: _theme(Brightness.dark),
-        home: Scaffold(
-          body: Align(
-            alignment: Alignment.bottomCenter,
-            child: BottomIslandView(
-              layout: BottomIslandLayout.resolve(width: 390),
-              song: _song,
-              artwork: const SizedBox(),
-              progress: 0.25,
-            ),
-          ),
-        ),
-      ),
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final record = find.byKey(const ValueKey('sleeve-record'));
+    await tester.pumpWidget(bare());
+    final paused = tester.getTopLeft(record).dx;
+    await tester.pumpWidget(bare(playing: true));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(record).dx - paused,
+      closeTo(SleeveArtwork.peekOf(44), .01),
     );
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets('progress is a hairline timeline between the page margins', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(bare(progress: 0.25));
     final fill = tester.getSize(
       find.byKey(const ValueKey('island-progress-fill')),
     );
-    final card = tester.getSize(find.byType(AnimatedContainer));
     expect(fill.height, 2);
-    expect(fill.width, closeTo((card.width - 2 * AppRadius.md) * 0.25, 1));
+    expect(fill.width, closeTo((390 - 2 * AppSpace.page) * 0.25, 1));
   });
 
   testWidgets('idle island schedules no frames (no continuous animation)', (
