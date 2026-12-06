@@ -1496,16 +1496,15 @@ class PosterControls extends StatelessWidget {
               icon: const Icon(Icons.skip_previous_rounded),
               onPressed: player.previous,
             ),
-            Container(
+            // 只有字形、没有底盘，和经典播放页一致。
+            SizedBox(
               width: 56,
               height: 56,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: scheme.onSurface,
-              ),
               child: IconButton(
-                iconSize: 36,
-                color: scheme.surface,
+                key: const ValueKey('poster-play-pause'),
+                padding: EdgeInsets.zero,
+                iconSize: 52,
+                color: scheme.onSurface,
                 icon: Icon(
                   playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
                 ),

@@ -328,6 +328,11 @@ class _ArtistDetailPageState extends State<ArtistDetailPage>
             final albumNames = _albumNames.value;
             final albums = _albumGroups.value;
             final representative = _representative.value;
+            final rawArtistCover = _artistCoverIdFor(songs, widget.artistGuid);
+            final artistCoverId =
+                rawArtistCover != null && rawArtistCover.isNotEmpty
+                    ? rawArtistCover
+                    : null;
 
             return Column(
               children: [
@@ -335,56 +340,23 @@ class _ArtistDetailPageState extends State<ArtistDetailPage>
                   child: ListView(
               padding: const EdgeInsets.only(top: 0, bottom: 160),
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (representative != null)
-                        _ArtistHeaderAvatar(
-                          coverId: _artistCoverIdFor(songs, widget.artistGuid),
+                LibraryDetailHeader(
+                  // 有歌手照片时用圆形头像（人像）；没有就摆出他的几张唱片，
+                  // 不把歌曲封面裁成圆形冒充头像。
+                  artwork: representative != null && artistCoverId != null
+                      ? _ArtistHeaderAvatar(
+                          coverId: artistCoverId,
                           name: _artistName,
-                          size: 110,
+                          size: 120,
                           fallback: representative,
                         )
-                      else
-                        CircleAvatar(
-                          radius: 55,
-                          child: Text(
-                            _artistName.isEmpty
-                                ? '?'
-                                : _artistName.substring(0, 1),
-                            style: const TextStyle(fontSize: 36),
-                          ),
+                      : RecordStack(
+                          songs: songs,
+                          size: 120,
+                          placeholderIcon: Icons.person_rounded,
                         ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _artistName,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              '专辑：${albumNames.length}  歌曲：${songs.length}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: theme.textTheme.bodySmall?.color
-                                    ?.withValues(alpha: 0.7),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                  title: _artistName,
+                  meta: '${albumNames.length} 张专辑 · ${songs.length} 首',
                 ),
                 Divider(
                   height: 1,
@@ -896,65 +868,22 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
                   child: ListView(
               padding: const EdgeInsets.only(top: 12, bottom: 160),
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (representative != null)
-                        _AlbumHeaderCover(
-                          coverId: representative.albumCoverId,
-                          size: 110,
-                          fallback: representative,
-                        )
-                      else
-                        Container(
-                          width: 110,
-                          height: 110,
-                          decoration: BoxDecoration(
-                            color: theme.cardColor,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _albumName,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              artistLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: theme.textTheme.bodyMedium?.color
-                                    ?.withValues(alpha: 0.85),
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              infoText,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: theme.textTheme.bodySmall?.color
-                                    ?.withValues(alpha: 0.7),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                LibraryDetailHeader(
+                  artwork: PlayingSleeve(
+                    size: 148,
+                    songIds: {for (final song in songs) song.id},
+                    cover: representative != null
+                        ? _AlbumHeaderCover(
+                            coverId: representative.albumCoverId,
+                            size: 148,
+                            fallback: representative,
+                            radius: 0,
+                          )
+                        : ColoredBox(color: theme.cardColor),
                   ),
+                  title: _albumName,
+                  subtitle: artistLabel,
+                  meta: infoText,
                 ),
                 Divider(
                   height: 1,
@@ -1197,17 +1126,19 @@ class _AlbumHeaderCover extends StatelessWidget {
   final String? coverId;
   final double size;
   final SongEntity fallback;
+  final double radius;
 
   const _AlbumHeaderCover({
     required this.coverId,
     required this.size,
     required this.fallback,
+    this.radius = 12,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final borderRadius = BorderRadius.circular(12);
+    final borderRadius = BorderRadius.circular(radius);
 
     // 专辑自身图片
     if (coverId != null && coverId!.isNotEmpty) {
@@ -1241,7 +1172,7 @@ class _AlbumHeaderCover extends StatelessWidget {
     return ArtworkWidget(
       song: fallback,
       size: size,
-      borderRadius: 12,
+      borderRadius: radius,
       placeholder: Container(
         width: size,
         height: size,

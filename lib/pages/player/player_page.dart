@@ -650,9 +650,9 @@ class _PosterPlayerLayout extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final mq = MediaQuery.of(context);
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    // 海报大封面高度：默认取屏幕 46%（与 1.4.1 一致），但矮屏/大字体机型
-    // 下必须给底部控制区留足空间，否则底部内容溢出被裁掉。
-    final heroIdeal = (mq.size.height * 0.46).clamp(270.0, 430.0);
+    // 海报大封面高度：默认等于屏宽，封面完整呈现为正方形；矮屏/大字体
+    // 机型下必须给底部控制区留足空间，否则底部内容溢出被裁掉。
+    final heroIdeal = mq.size.width.clamp(270.0, 430.0);
     final heroMax = mq.size.height - 356.0;
     final hero = heroIdeal > heroMax ? heroMax : heroIdeal;
     final headerPad = mq.size.height < 760 ? 12.0 : 18.0;
@@ -770,56 +770,14 @@ class _PosterArtwork extends StatelessWidget {
         final topPad = MediaQuery.paddingOf(context).top;
         // 遮罩深浅跟随状态栏图标亮度（app.dart 按主题设置图标颜色）。
         final isDark = Theme.of(context).brightness == Brightness.dark;
-        // 顶部模糊渐变区高度：状态栏 + 一段封面。模糊底只画到这一带，避免
-        // 延伸到封面底部——否则清晰封面底部渐隐时会透出模糊带，看起来像一条
-        // 分割线（其实就是封面被截断/透底）。
-        final frostHeight = (topPad + 64.0).clamp(0.0, heroHeight).toDouble();
+        // 封面就是封套正面：整幅方形、边缘利落，不做磨砂和渐隐。
         return SizedBox(
           height: heroHeight,
           width: double.infinity,
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // 模糊底：仅覆盖顶部渐变区（与清晰封面顶部透明区同高对齐），
-              // 不让封面底部渐隐时透出模糊带。
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: frostHeight,
-                child: ClipRect(
-                  // 流畅模式：不做封面模糊，直接露出封面顶部。
-                  child: AppPerformanceSettings.streamlinedMode.value
-                      ? _buildCover(context)
-                      : ImageFiltered(
-                          imageFilter: ui.ImageFilter.blur(
-                            sigmaX: 18,
-                            sigmaY: 18,
-                          ),
-                          child: _buildCover(context),
-                        ),
-                ),
-              ),
-              // 清晰封面：顶部透明（露出磨砂渐变）→ 中间不透明 → 底部渐隐并
-              // 保持完全透明。用单层 ShaderMask 同时做顶部与底部两个渐变，
-              // 减少嵌套遮罩，避免多级合成在底部留下残边（即标题上方的
-              // 「分割线」）；底部 0.95 起完全透明，截断硬边落在透明区内。
-              ShaderMask(
-                blendMode: BlendMode.dstIn,
-                shaderCallback: (rect) => LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: const [
-                    Color(0x00FFFFFF),
-                    Colors.white,
-                    Colors.white,
-                    Color(0x00FFFFFF),
-                    Color(0x00FFFFFF),
-                  ],
-                  stops: [0.0, frostHeight / heroHeight, 0.62, 0.95, 1.0],
-                ).createShader(rect),
-                child: _buildCover(context),
-              ),
+              _buildCover(context),
               // 状态栏可读性遮罩：顶部渐暗/渐亮（随主题），确保状态栏图标可读。
               DecoratedBox(
                 decoration: BoxDecoration(
@@ -852,7 +810,8 @@ class _PosterArtwork extends StatelessWidget {
     );
   }
 
-  /// 封面主图（海报模式整幅方形铺满、不旋转）。
+  /// 封面主图（海报模式整幅方形铺满、不旋转）。矮屏下高度不足一个方形时
+  /// 居中裁掉上下边缘。
   Widget _buildCover(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -982,7 +941,7 @@ class _PosterLyricLine extends StatelessWidget {
             ? scheme.onSurface.withValues(alpha: 0.92)
             : scheme.onSurfaceVariant.withValues(alpha: 0.68),
         fontSize: active ? 18 : 15,
-        fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+        fontWeight: active ? FontWeight.w600 : FontWeight.w400,
         height: 1.15,
       ),
     );

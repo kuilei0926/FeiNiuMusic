@@ -1253,62 +1253,88 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage>
             final bottomInset =
                 MediaQuery.of(context).padding.bottom +
                 (_multiSelect.value ? 160 : 80);
+            final listHeader = MediaListHeader(
+              multiSelect: _multiSelect.value,
+              isAllSelected: isAllSelected,
+              selectedCount: selectedCount,
+              totalCount: totalCount,
+              playbackCount: playbackTotal,
+              isSequentialPlay: _isSequentialPlay.value,
+              onToggleSelectAll: _toggleSelectAll,
+              onPlay: () async {
+                if (_songs.value.isEmpty) return;
+                // 按队列上限拉满整个歌单再播放（顺序或随机）
+                final full = await _fetchFilledSongs();
+                final queue = List<SongEntity>.from(full);
+                if (!_isSequentialPlay.value) {
+                  queue.shuffle();
+                }
+                await player.playQueue(queue, 0);
+              },
+              onConfigurePlay: () {},
+              onTogglePlayMode: _togglePlayMode,
+              onSort: _showSortSheet,
+              onToggleMultiSelect: _toggleMultiSelect,
+            );
+            final Widget? loadMore = _hasMore && _total > 0
+                ? Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                    child: Row(
+                      children: [
+                        LoadMoreCountText(
+                          text:
+                              '已加载 ${_songs.value.length} / 共 $_total 首',
+                          style: TextStyle(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
+                            fontSize: 13,
+                          ),
+                          onTap: _showLoadMoreDialog,
+                        ),
+                      ],
+                    ),
+                  )
+                : null;
+            // 多选时操作行固定在顶部（全选要随时够得着）；平时头部和操作行随列表滚动。
+            final leading = _multiSelect.value ? 0 : 1;
             return _loading.value
                 ? const Center(child: CircularProgressIndicator())
                 : _songs.value.isEmpty
                 ? const Center(child: Text('歌单为空'))
                 : Column(
                     children: [
-                      MediaListHeader(
-                        multiSelect: _multiSelect.value,
-                        isAllSelected: isAllSelected,
-                        selectedCount: selectedCount,
-                        totalCount: totalCount,
-                        playbackCount: playbackTotal,
-                        isSequentialPlay: _isSequentialPlay.value,
-                        onToggleSelectAll: _toggleSelectAll,
-                        onPlay: () async {
-                          if (_songs.value.isEmpty) return;
-                          // 按队列上限拉满整个歌单再播放（顺序或随机）
-                          final full = await _fetchFilledSongs();
-                          final queue = List<SongEntity>.from(full);
-                          if (!_isSequentialPlay.value) {
-                            queue.shuffle();
-                          }
-                          await player.playQueue(queue, 0);
-                        },
-                        onConfigurePlay: () {},
-                        onTogglePlayMode: _togglePlayMode,
-                        onSort: _showSortSheet,
-                        onToggleMultiSelect: _toggleMultiSelect,
-                      ),
-                      if (_hasMore && _total > 0)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                          child: Row(
-                            children: [
-                              LoadMoreCountText(
-                                text:
-                                    '已加载 ${_songs.value.length} / 共 $_total 首',
-                                style: TextStyle(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                                  fontSize: 13,
-                                ),
-                                onTap: _showLoadMoreDialog,
-                              ),
-                            ],
-                          ),
-                        ),
+                      if (_multiSelect.value) listHeader,
+                      if (_multiSelect.value && loadMore != null) loadMore,
                       Expanded(
                         child: ListView.builder(
                           controller: _scrollController,
                           padding: EdgeInsets.only(bottom: bottomInset),
                           itemCount:
+                              leading +
                               _songs.value.length +
                               (_loadingMore.value ? 1 : 0),
                           itemBuilder: (context, index) {
+                            if (index < leading) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  LibraryDetailHeader(
+                                    artwork: RecordStack(
+                                      songs: _songs.value,
+                                      size: 120,
+                                      placeholderIcon:
+                                          Icons.queue_music_rounded,
+                                    ),
+                                    title: widget.playlistName,
+                                    meta: '$playbackTotal 首',
+                                  ),
+                                  listHeader,
+                                  ?loadMore,
+                                ],
+                              );
+                            }
+                            index -= leading;
                             if (index >= _songs.value.length) {
                               return const Center(
                                 child: Padding(
