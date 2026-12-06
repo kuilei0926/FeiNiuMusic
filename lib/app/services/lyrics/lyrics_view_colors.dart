@@ -26,12 +26,12 @@ class LyricsViewColors {
         : theme.colorScheme.onSurface;
   }
 
-  /// 卡拉OK逐字高亮颜色。
+  /// 卡拉OK逐字高亮颜色：单色，唱到的字由浅变实，不引入强调色。
   static Color defaultHighlightColor(BuildContext context) {
     final theme = Theme.of(context);
     return theme.brightness == Brightness.light
         ? Colors.black
-        : theme.colorScheme.primaryFixedDim;
+        : theme.colorScheme.onSurface;
   }
 
   /// 卡拉OK模式下当前行歌词的基础（未高亮）颜色。
@@ -39,6 +39,6 @@ class LyricsViewColors {
     final theme = Theme.of(context);
     return theme.brightness == Brightness.light
         ? (inactiveColor ?? defaultInactiveColor(context))
-        : theme.colorScheme.onSurface.withValues(alpha: 0.85);
+        : theme.colorScheme.onSurface.withValues(alpha: 0.55);
   }
 }

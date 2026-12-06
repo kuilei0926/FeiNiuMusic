@@ -93,7 +93,7 @@ class _MiniLyricsPreviewState extends State<_MiniLyricsPreview>
 
   late final _enabled = createSignal(true);
   late final _showTranslation = createSignal(true);
-  late final _alignment = createSignal('center');
+  late final _alignment = createSignal('left');
 
   @override
   void initState() {
@@ -117,7 +117,7 @@ class _MiniLyricsPreviewState extends State<_MiniLyricsPreview>
     if (!mounted) return;
     _enabled.value = prefs.getBool(_prefsMiniEnabled) ?? true;
     _showTranslation.value = prefs.getBool(_prefsShowTranslation) ?? true;
-    _alignment.value = prefs.getString(_prefsMiniAlignment) ?? 'center';
+    _alignment.value = prefs.getString(_prefsMiniAlignment) ?? 'left';
   }
 
   @override
@@ -160,7 +160,13 @@ class _MiniLyricsPreviewState extends State<_MiniLyricsPreview>
                 padding: const EdgeInsets.symmetric(horizontal: 32),
                 child: SizedBox(
                   height: previewHeight,
-                  child: Center(
+                  width: double.infinity,
+                  child: Align(
+                    alignment: switch (alignment) {
+                      'left' => Alignment.centerLeft,
+                      'right' => Alignment.centerRight,
+                      _ => Alignment.center,
+                    },
                     child: () {
                       // While loading a new song's lyrics, keep the area blank
                       // (no skeleton) — show the real lines as soon as they
@@ -172,6 +178,7 @@ class _MiniLyricsPreviewState extends State<_MiniLyricsPreview>
                       if (lines.isEmpty) {
                         return Column(
                           mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: crossAlign,
                           children: [
                             Text(
                               '暂无歌词',
@@ -180,7 +187,7 @@ class _MiniLyricsPreviewState extends State<_MiniLyricsPreview>
                                 fontWeight: FontWeight.w500,
                                 color: scheme.onSurface.withValues(alpha: 0.9),
                               ),
-                              textAlign: TextAlign.center,
+                              textAlign: textAlign,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -193,7 +200,7 @@ class _MiniLyricsPreviewState extends State<_MiniLyricsPreview>
                                   alpha: 0.6,
                                 ),
                               ),
-                              textAlign: TextAlign.center,
+                              textAlign: textAlign,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -397,7 +404,7 @@ class PlayerControls extends StatelessWidget {
             PlayerStylePreset.poster => 76.0,
             PlayerStylePreset.classic => 72.0,
           };
-    final mainIconSize = mainButtonSize * 0.55;
+    final mainIconSize = mainButtonSize * 0.85;
     final skipIconSize = compact ? 32.0 : 40.0;
     return Watch.builder(
       builder: (context) {
@@ -412,33 +419,30 @@ class PlayerControls extends StatelessWidget {
               onPressed: player.previous,
             ),
             SizedBox(width: compact ? 16 : 28),
+            // 只有字形、没有底盘：播放键靠尺寸和纯色取得主次，不靠色块。
             SizedBox(
               width: mainButtonSize,
               height: mainButtonSize,
               child: IconButton(
-                style: IconButton.styleFrom(
-                  backgroundColor: scheme.onSurface,
-                  foregroundColor: scheme.surface,
-                  shape: const CircleBorder(),
-                  padding: EdgeInsets.zero,
-                ),
+                key: const ValueKey('player-play-pause'),
+                padding: EdgeInsets.zero,
                 iconSize: mainIconSize,
                 // TV 模式进播放页默认聚焦播放按钮：OK 即暂停，下键走自然遍历。
                 autofocus: AppLayoutSettings.tvMode.value,
                 icon: loading
                     ? SizedBox(
-                        width: mainIconSize * 0.8,
-                        height: mainIconSize * 0.8,
+                        width: mainIconSize * 0.5,
+                        height: mainIconSize * 0.5,
                         child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: scheme.surface,
+                          strokeWidth: 2,
+                          color: scheme.onSurface,
                         ),
                       )
                     : Icon(
                         playing
                             ? Icons.pause_rounded
                             : Icons.play_arrow_rounded,
-                        color: scheme.surface,
+                        color: scheme.onSurface,
                       ),
                 onPressed: player.togglePlayPause,
               ),

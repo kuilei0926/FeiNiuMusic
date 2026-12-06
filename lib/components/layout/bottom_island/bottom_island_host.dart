@@ -355,18 +355,18 @@ class _MiniPlayer extends StatelessWidget {
     final enabled = song != null;
     const size = BottomIslandView.coverSize;
     const radius = AppRadius.xs;
-    Widget art(double edge) =>
+    final cover =
         artwork ??
         (song == null
             ? ColoredBox(
                 color: tokens.surfaceHigh,
                 child: Icon(
                   Icons.music_note_rounded,
-                  size: edge * 0.45,
+                  size: size * 0.45,
                   color: tokens.textTertiary,
                 ),
               )
-            : ArtworkWidget(song: song, size: edge, borderRadius: 0));
+            : ArtworkWidget(song: song, size: size, borderRadius: 0));
     final artist = song?.artistDisplayName.trim() ?? '';
     return Stack(
       fit: StackFit.expand,
@@ -391,8 +391,7 @@ class _MiniPlayer extends StatelessWidget {
                       playing: enabled && isPlaying,
                       borderRadius: radius,
                       tint: coverColor,
-                      cover: art(size),
-                      label: art(size * 0.94 * 0.76),
+                      cover: cover,
                     ),
                   ),
                   const SizedBox(width: AppSpace.sm),

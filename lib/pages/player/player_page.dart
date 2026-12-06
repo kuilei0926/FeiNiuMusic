@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -13,10 +14,12 @@ import '../../app/services/lyrics/lyrics_service.dart';
 import '../../app/services/player_service.dart';
 import '../../app/state/settings_state.dart';
 import '../../app/state/song_state.dart';
+import '../../app/theme/app_tokens.dart';
 import '../../app/tv/tv_ui_scale.dart';
 import '../../app/utils/route_visibility.dart';
 import '../../components/common/artwork_widget.dart';
 import '../../components/player/lyric_preview.dart';
+import '../../components/player/sleeve_artwork.dart';
 import '../../components/player/vinyl_record.dart';
 import 'lyrics/lyric_view.dart';
 import 'widgets/cast_button.dart';
@@ -1208,14 +1211,21 @@ class _PlayerArtwork extends StatelessWidget {
                     final size = boxSize < constraints.maxHeight
                         ? boxSize
                         : constraints.maxHeight;
-                    final vinyl = roundCover && song != null;
-                    final radius = vinyl ? size / 2 : spec.borderRadius;
+                    if (roundCover && song != null) {
+                      // 封套 + 滑出的唱片共占 1 + peekRatio 个封套宽。
+                      final sleeve = math.min(
+                        size,
+                        boxSize / (1 + SleeveArtwork.peekRatio),
+                      );
+                      return Center(
+                        child: _SleeveRecordArtwork(song: song, size: sleeve),
+                      );
+                    }
+                    final radius = spec.borderRadius;
                     final border = BorderRadius.circular(radius);
                     final Widget artwork;
                     if (song == null) {
                       artwork = _ArtworkPlaceholder(border: border, label: '');
-                    } else if (vinyl) {
-                      artwork = _VinylArtwork(song: song, size: size);
                     } else {
                       artwork = _RotatingArtwork(
                         song: song,
@@ -1315,22 +1325,11 @@ class _ArtworkShadowContainer extends StatelessWidget {
     return ValueListenableBuilder<Color?>(
       valueListenable: PlayerCoverColor.instance.color,
       builder: (context, coverColor, child) {
-        final tint = coverColor ?? Colors.black;
-        final shadowColor = (Color.lerp(
-          tint,
-          Colors.black,
-          isDark ? 0.55 : 0.25,
-        )!).withValues(alpha: isDark ? 0.5 : 0.32);
         return DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: border,
             boxShadow: [
-              BoxShadow(
-                color: shadowColor,
-                blurRadius: (size * 0.12).clamp(16.0, 48.0),
-                spreadRadius: -size * 0.02,
-                offset: Offset(0, (size * 0.05).clamp(6.0, 20.0)),
-              ),
+              _coverDropShadow(coverColor, isDark: isDark, size: size),
             ],
           ),
           child: child,
@@ -1344,41 +1343,73 @@ class _ArtworkShadowContainer extends StatelessWidget {
   }
 }
 
-/// 黑胶唱片封面：封面作为唱片中心标签随唱片旋转，高光与中心轴固定。
-class _VinylArtwork extends StatelessWidget {
+/// 封面主色的柔和投影，把封面从背景上托起。
+BoxShadow _coverDropShadow(
+  Color? coverColor, {
+  required bool isDark,
+  required double size,
+}) {
+  final tint = coverColor ?? Colors.black;
+  final shadowColor = (Color.lerp(
+    tint,
+    Colors.black,
+    isDark ? 0.55 : 0.25,
+  )!).withValues(alpha: isDark ? 0.5 : 0.32);
+  return BoxShadow(
+    color: shadowColor,
+    blurRadius: (size * 0.12).clamp(16.0, 48.0),
+    spreadRadius: -size * 0.02,
+    offset: Offset(0, (size * 0.05).clamp(6.0, 20.0)),
+  );
+}
+
+/// 封套与唱片：方形封面完整呈现，不裁切。
+///
+/// 播放时唱片从封套右侧滑出，封套同时左移半个滑出量，整组始终居中；
+/// 暂停时唱片收回、封套回到正中。
+class _SleeveRecordArtwork extends StatelessWidget {
   final SongEntity song;
   final double size;
 
-  const _VinylArtwork({required this.song, required this.size});
+  const _SleeveRecordArtwork({required this.song, required this.size});
 
   @override
   Widget build(BuildContext context) {
-    final labelSize = VinylRecord.labelSize(size);
-    final labelBorder = BorderRadius.circular(labelSize / 2);
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        _RotatingArtwork(
-          song: song,
-          buildArtwork: (context, onCoverAvailable) =>
-              ValueListenableBuilder<Color?>(
-                valueListenable: PlayerCoverColor.instance.color,
-                builder: (context, tint, label) =>
-                    VinylRecordDisc(size: size, tint: tint, label: label!),
-                child: ArtworkWidget(
-                  song: song,
-                  size: labelSize,
-                  borderRadius: labelSize / 2,
-                  onCoverAvailableChanged: onCoverAvailable,
-                  placeholder: _ArtworkPlaceholder(
-                    border: labelBorder,
-                    label: song.title,
-                  ),
-                ),
-              ),
-        ),
-        VinylRecordGloss(size: size),
-      ],
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final shift = SleeveArtwork.peekOf(size) / 2 / SleeveArtwork.widthOf(size);
+    final cover = ArtworkWidget(
+      song: song,
+      size: size,
+      borderRadius: AppRadius.sm,
+      placeholder: _ArtworkPlaceholder(
+        border: BorderRadius.circular(AppRadius.sm),
+        label: song.title,
+      ),
+    );
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        PlayerService.instance.isPlaying,
+        PlayerCoverColor.instance.color,
+      ]),
+      builder: (context, _) {
+        final playing = PlayerService.instance.isPlaying.value;
+        final tint = PlayerCoverColor.instance.color.value;
+        return AnimatedSlide(
+          offset: Offset(playing ? 0 : shift, 0),
+          duration: reduceMotion ? Duration.zero : SleeveArtwork.motion,
+          curve: SleeveArtwork.motionCurve,
+          child: SleeveArtwork(
+            key: const ValueKey('player-sleeve'),
+            size: size,
+            playing: playing,
+            tint: tint,
+            borderRadius: AppRadius.sm,
+            shadows: [_coverDropShadow(tint, isDark: isDark, size: size)],
+            cover: cover,
+          ),
+        );
+      },
     );
   }
 }

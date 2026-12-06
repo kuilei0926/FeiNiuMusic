@@ -35,14 +35,15 @@ class PlayerTypography {
     );
   }
 
+  /// 音频规格等铭牌文字：小字、加宽字距、等宽数字，像机身上的刻印。
   static TextStyle meta(ColorScheme scheme) {
     return TextStyle(
-      color: scheme.onSurface.withValues(alpha: 0.62),
+      color: scheme.onSurface.withValues(alpha: 0.5),
       fontSize: 10.5,
       fontWeight: FontWeight.w600,
       height: 1.35,
       fontFeatures: const [FontFeature.tabularFigures()],
-      letterSpacing: 0.3,
+      letterSpacing: 1.2,
     );
   }
 }

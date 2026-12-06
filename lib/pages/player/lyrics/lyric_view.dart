@@ -58,7 +58,7 @@ class _PlayerLyricsViewState extends State<PlayerLyricsView> with SignalsMixin {
   late final _dragSeek = createSignal(true);
   late final _forceKaraoke = createSignal(false);
   late final _miniEnabled = createSignal(true);
-  late final _miniAlignment = createSignal('center');
+  late final _miniAlignment = createSignal('left');
   late final _fontSize = createSignal(16.0);
   late final _activeFontSize = createSignal(20.0);
   late final _fontFamily = createSignal('');
@@ -129,7 +129,7 @@ class _PlayerLyricsViewState extends State<PlayerLyricsView> with SignalsMixin {
     _dragSeek.value = prefs.getBool(_prefsDragSeek) ?? legacyDrag ?? true;
     _forceKaraoke.value = prefs.getBool(_prefsForceKaraoke) ?? false;
     _miniEnabled.value = prefs.getBool(_prefsMiniEnabled) ?? true;
-    _miniAlignment.value = prefs.getString(_prefsMiniAlignment) ?? 'center';
+    _miniAlignment.value = prefs.getString(_prefsMiniAlignment) ?? 'left';
     _fontSize.value = prefs.getDouble(_prefsFontSize) ?? 16;
     _activeFontSize.value = prefs.getDouble(_prefsActiveFontSize) ?? 20;
     _fontFamily.value = prefs.getString(_prefsFontFamily) ?? '';

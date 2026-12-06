@@ -40,23 +40,14 @@ class PlayerAudioSpec extends StatelessWidget {
           child: Center(
             child: Tooltip(
               message: '实际播放音频信息',
-              // 小号描边标签：与转码标签同一视觉语言，不像漏排的散落文字。
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: scheme.onSurface.withValues(alpha: 0.18),
-                  ),
-                ),
-                child: Text(
-                  text,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: PlayerTypography.meta(scheme),
-                  semanticsLabel: '音频信息：${text.replaceAll('\n', '，')}',
-                ),
+              // 刻印式铭牌：没有边框底色，只靠字距和等宽数字。
+              child: Text(
+                text,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: PlayerTypography.meta(scheme),
+                semanticsLabel: '音频信息：${text.replaceAll('\n', '，')}',
               ),
             ),
           ),
