@@ -576,11 +576,9 @@ class FeiNiuTranscodeService {
         _api.trackTranscodeHeartbeat(songId, timestamp: timestamp).catchError((
           Object error,
         ) {
-          if (kDebugMode) {
-            debugPrint(
-              '[TranscodeService] heartbeat failed for $songId: $error',
-            );
-          }
+          // release 版也输出（调试日志页可见）：心跳连续失败服务端会回收会话，
+          // 之后的分片请求失败才说得清原因。
+          debugPrint('[TranscodeService] heartbeat failed for $songId: $error');
         }),
       );
     });
