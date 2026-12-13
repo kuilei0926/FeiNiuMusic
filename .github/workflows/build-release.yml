@@ -1,22 +1,36 @@
-name: build-release
+name: build-release-reusable
 
 on:
-  push:
-    branches:
-      - main
-      - master
-  workflow_dispatch:
+  workflow_call:
+    inputs:
+      is_preview:
+        description: "是否构建并覆盖最新预览版"
+        required: true
+        type: boolean
+      release_version:
+        description: "正式版版本号（不带 v 前缀）"
+        required: false
+        type: string
 
 permissions:
   contents: write
 
 # 同一分支出现新提交时自动取消仍在跑的旧构建，避免挤占 runner 和产物混乱
 concurrency:
-  group: build-release-${{ github.ref }}
+  group: build-release-${{ github.ref }}-${{ inputs.is_preview }}
   cancel-in-progress: true
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      build_number: ${{ steps.version.outputs.build_number }}
+    steps:
+      - id: version
+        run: echo "build_number=$(date +%s)" >> "$GITHUB_OUTPUT"
+
   build-windows:
+    needs: prepare
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -44,11 +58,19 @@ jobs:
         run: |
           $line = Select-String -Path pubspec.yaml -Pattern '^version:\s*(.+)$' | Select-Object -First 1
           $full = $line.Matches[0].Groups[1].Value.Trim()
-          $ver = $full.Split('+')[0]
+          if ($env:IS_PREVIEW -eq "true") {
+            $ver = $full.Split('+')[0]
+          } else {
+            $ver = $env:RELEASE_VERSION
+          }
+          if ($ver -notmatch '^\d+\.\d+\.\d+([-.][0-9A-Za-z.-]+)?$') { throw "版本号格式无效: $ver" }
           echo "VERSION=$ver" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+        env:
+          IS_PREVIEW: ${{ inputs.is_preview }}
+          RELEASE_VERSION: ${{ inputs.release_version }}
       - name: 构建并打包 Windows 绿色版
         shell: powershell
-        run: .\scripts\package_windows.ps1 -Build
+        run: .\scripts\package_windows.ps1 -Version $env:VERSION -BuildNumber ${{ needs.prepare.outputs.build_number }} -Build
       - name: 拷贝 zip 到工作区根目录（避免 upload-artifact 保留目录前缀）
         shell: powershell
         run: |
@@ -62,6 +84,7 @@ jobs:
             pubspec.yaml
 
   build-android:
+    needs: prepare
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -96,10 +119,18 @@ jobs:
       - run: flutter precache --android
       - run: |
           FULL_VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}')
-          VERSION=${FULL_VERSION%%+*}
+          if [ "$IS_PREVIEW" = "true" ]; then
+            VERSION=${FULL_VERSION%%+*}
+          else
+            VERSION="$RELEASE_VERSION"
+          fi
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]] || { echo "版本号格式无效: $VERSION"; exit 1; }
           echo "VERSION=$VERSION" >> $GITHUB_ENV
+        env:
+          IS_PREVIEW: ${{ inputs.is_preview }}
+          RELEASE_VERSION: ${{ inputs.release_version }}
       # 1) 正式包：默认包名 com.feiniu.music，三个 CPU 架构全部保留
-      - run: flutter build apk --release --split-per-abi
+      - run: flutter build apk --release --split-per-abi --build-name "$VERSION" --build-number "${{ needs.prepare.outputs.build_number }}"
         env:
           SIGNING_STORE_FILE: release.keystore
           SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -115,7 +146,7 @@ jobs:
       # 2) 汽水音乐兼容包（非官方）：applicationId 覆盖为 com.luna.music，仅 arm64。
       #    用于鸿蒙 4/6、iQOO、VIVO 的播控中心显示汽水音乐控制（见 README 声明）。
       #    media_kit 媒体库（否则包体会大 ~13MB）。
-      - run: flutter build apk --release --split-per-abi --target-platform android-arm64 --android-project-arg applicationIdOverride=com.luna.music
+      - run: flutter build apk --release --split-per-abi --build-name "$VERSION" --build-number "${{ needs.prepare.outputs.build_number }}" --target-platform android-arm64 --android-project-arg applicationIdOverride=com.luna.music
         env:
           SIGNING_STORE_FILE: release.keystore
           SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -164,6 +195,7 @@ jobs:
   # macOS：随 release 发布（绿色版 zip，内含 飞牛音乐.app）。
   # 未做签名公证，用户首次打开需 右键 → 打开 绕过 Gatekeeper。
   build-macos:
+    needs: prepare
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -181,13 +213,21 @@ jobs:
         shell: bash
         run: |
           FULL_VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}')
-          VERSION=${FULL_VERSION%%+*}
+          if [ "$IS_PREVIEW" = "true" ]; then
+            VERSION=${FULL_VERSION%%+*}
+          else
+            VERSION="$RELEASE_VERSION"
+          fi
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]] || { echo "版本号格式无效: $VERSION"; exit 1; }
           echo "VERSION=$VERSION" >> $GITHUB_ENV
+        env:
+          IS_PREVIEW: ${{ inputs.is_preview }}
+          RELEASE_VERSION: ${{ inputs.release_version }}
       - name: 构建并打包 macOS（dmg + zip）
         shell: bash
         run: |
           flutter pub get
-          flutter build macos --release
+          flutter build macos --release --build-name "$VERSION" --build-number "${{ needs.prepare.outputs.build_number }}"
           cd build/macos/Build/Products/Release
           # 1) 绿色版 zip（便携，免安装；ditto 保留 .app 内符号链接）
           ditto -c -k --sequesterRsrc --keepParent "飞牛音乐.app" \
@@ -213,6 +253,7 @@ jobs:
   # Xcode 免费账号等，7 天过期需重签）。未配置 Apple 开发者签名，
   # 故不参与发布门槛：构建失败不影响其他平台发布。
   build-ios:
+    needs: prepare
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -230,13 +271,21 @@ jobs:
         shell: bash
         run: |
           FULL_VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}')
-          VERSION=${FULL_VERSION%%+*}
+          if [ "$IS_PREVIEW" = "true" ]; then
+            VERSION=${FULL_VERSION%%+*}
+          else
+            VERSION="$RELEASE_VERSION"
+          fi
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]] || { echo "版本号格式无效: $VERSION"; exit 1; }
           echo "VERSION=$VERSION" >> $GITHUB_ENV
+        env:
+          IS_PREVIEW: ${{ inputs.is_preview }}
+          RELEASE_VERSION: ${{ inputs.release_version }}
       - name: 构建未签名 iOS 应用（.ipa 供自行签名）
         shell: bash
         run: |
           flutter pub get
-          flutter build ios --release --no-codesign
+          flutter build ios --release --no-codesign --build-name "$VERSION" --build-number "${{ needs.prepare.outputs.build_number }}"
           # 手工组装 .ipa（Payload 结构）。未签名无内置描述文件，
           # 由签名工具（Sideloadly/AltStore 等）注入免费开发者签名。
           STAGE="${GITHUB_WORKSPACE}/ipa-stage"
@@ -253,7 +302,7 @@ jobs:
 
   publish:
     runs-on: ubuntu-latest
-    needs: [build-windows, build-android, build-macos]
+    needs: [prepare, build-windows, build-android, build-macos]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -261,8 +310,16 @@ jobs:
       - name: 提取版本号
         run: |
           FULL_VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}')
-          VERSION=${FULL_VERSION%%+*}
+          if [ "$IS_PREVIEW" = "true" ]; then
+            VERSION=${FULL_VERSION%%+*}
+          else
+            VERSION="$RELEASE_VERSION"
+          fi
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]] || { echo "版本号格式无效: $VERSION"; exit 1; }
           echo "VERSION=$VERSION" >> $GITHUB_ENV
+        env:
+          IS_PREVIEW: ${{ inputs.is_preview }}
+          RELEASE_VERSION: ${{ inputs.release_version }}
       - name: 生成 release 说明
         run: |
           git log -1 --pretty=format:"- %s%n%b" > release_notes.txt
@@ -300,10 +357,21 @@ jobs:
         with:
           name: ios-build
           path: ios-artifact/
+      - name: 更新预览版标签到当前提交
+        if: inputs.is_preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git tag -f preview "$GITHUB_SHA"
+          git push origin refs/tags/preview --force
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ env.VERSION }}
-          name: v${{ env.VERSION }}
+          tag_name: ${{ inputs.is_preview && 'preview' || format('v{0}', env.VERSION) }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ inputs.is_preview && '最新预览版' || format('v{0}', env.VERSION) }}
+          prerelease: ${{ inputs.is_preview }}
+          make_latest: ${{ inputs.is_preview && 'false' || 'true' }}
+          overwrite_files: true
           body_path: release_notes.txt
           files: |
             android-artifact/FeiNiuMusic-v*.apk

@@ -1,0 +1,17 @@
+name: Preview CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+
+permissions:
+  contents: write
+
+jobs:
+  preview:
+    uses: ./.github/workflows/build-release.yml
+    with:
+      is_preview: true
+    secrets: inherit

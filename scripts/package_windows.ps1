@@ -13,6 +13,7 @@
 
 param(
   [string]$Version = "",
+  [string]$BuildNumber = "",
   [switch]$Build
 )
 
@@ -44,7 +45,11 @@ if ($Build) {
   Write-Host ">>> 开始 flutter build windows --release ..."
   Push-Location $Root
   try {
-    flutter build windows --release
+    $BuildArgs = @("build", "windows", "--release", "--build-name", $Version)
+    if (-not [string]::IsNullOrEmpty($BuildNumber)) {
+      $BuildArgs += @("--build-number", $BuildNumber)
+    }
+    flutter @BuildArgs
     if ($LASTEXITCODE -ne 0) {
       Write-Error "flutter build 失败（exit=$LASTEXITCODE）"
       exit 1
