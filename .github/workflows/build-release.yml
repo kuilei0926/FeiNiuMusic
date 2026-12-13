@@ -367,6 +367,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.is_preview && 'preview' || format('v{0}', env.VERSION) }}
+          target_commitish: ${{ github.sha }}
           name: ${{ inputs.is_preview && '最新预览版' || format('v{0}', env.VERSION) }}
           prerelease: ${{ inputs.is_preview }}
           make_latest: ${{ inputs.is_preview && 'false' || 'true' }}
