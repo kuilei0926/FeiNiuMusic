@@ -4,7 +4,9 @@ import 'package:signals_flutter/signals_flutter.dart';
 
 import '../../app/services/feiniu/api_client.dart';
 import '../../app/state/song_state.dart';
+import '../../app/theme/app_tokens.dart';
 import 'cover_image_cache.dart';
+import 'cover_stroke.dart';
 
 class ArtworkWidget extends StatefulWidget {
   final SongEntity song;
@@ -72,7 +74,7 @@ class _ArtworkWidgetState extends State<ArtworkWidget> with SignalsMixin {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final tokens = context.tokens;
     final coverId = widget.song.coverId;
     final size = widget.size;
     final borderRadius = widget.borderRadius;
@@ -84,9 +86,17 @@ class _ArtworkWidgetState extends State<ArtworkWidget> with SignalsMixin {
           width: size,
           height: size,
           decoration: BoxDecoration(
-            color: theme.cardColor,
+            color: tokens.surfaceHigh,
             borderRadius: BorderRadius.circular(borderRadius),
           ),
+          alignment: Alignment.center,
+          child: size >= 24
+              ? Icon(
+                  Icons.music_note_rounded,
+                  size: size * 0.4,
+                  color: tokens.textTertiary,
+                )
+              : null,
         );
 
     Widget child;
@@ -110,6 +120,8 @@ class _ArtworkWidgetState extends State<ArtworkWidget> with SignalsMixin {
           memCacheWidth: memoryCacheSize,
           memCacheHeight: memoryCacheSize,
           fit: BoxFit.cover,
+          fadeInDuration: const Duration(milliseconds: 150),
+          fadeOutDuration: const Duration(milliseconds: 100),
           // 真实封面解码成功 → 上报可用（供播放页判断是否旋转）
           imageBuilder: (context, imageProvider) {
             _report(true);
@@ -120,17 +132,8 @@ class _ArtworkWidgetState extends State<ArtworkWidget> with SignalsMixin {
               fit: BoxFit.cover,
             );
           },
-          placeholder: (context, url) => SizedBox(
-            width: size,
-            height: size,
-            child: Center(
-              child: SizedBox(
-                width: size * 0.35,
-                height: size * 0.35,
-                child: const CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
-          ),
+          // 加载中显示静态占位，不放转圈：列表里几十个转圈很吵。
+          placeholder: (context, url) => placeholder,
           errorWidget: (context, url, error) {
             _report(false);
             return placeholder;
@@ -144,7 +147,7 @@ class _ArtworkWidgetState extends State<ArtworkWidget> with SignalsMixin {
 
     // 失效歌曲（音频文件已删除）：封面叠加灰色遮罩 + 「已失效」标记
     if (widget.song.isAudioFileDeleted) {
-      return SizedBox(
+      child = SizedBox(
         width: size,
         height: size,
         child: Stack(
@@ -178,6 +181,10 @@ class _ArtworkWidgetState extends State<ArtworkWidget> with SignalsMixin {
       );
     }
 
-    return SizedBox(width: size, height: size, child: child);
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CoverStroke(borderRadius: borderRadius, child: child),
+    );
   }
 }

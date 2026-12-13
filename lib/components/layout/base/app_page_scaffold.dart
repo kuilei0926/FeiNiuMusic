@@ -17,8 +17,7 @@ class AppPageScaffold extends StatefulWidget {
     bool showMiniPlayer = true,
     double minPadding = 24,
   }) {
-    if (BottomIslandSettings.style.value != BottomIslandStyle.legacy &&
-        !AppLayoutSettings.effectiveTabletMode) {
+    if (!AppLayoutSettings.effectiveTabletMode) {
       final reserved = BottomChromeScope.occupiedHeightOf(context);
       if (reserved != null && hasBottomNav && showMiniPlayer) {
         return reserved + minPadding;
@@ -198,9 +197,7 @@ class AppPageScaffoldState extends State<AppPageScaffold>
     // tab 页各持一份 GlassTabBar / TabIndicatorState，切换后胶囊会从各页
     // 过期的 tabXAlign 起跳（闪一下旧选中项）。Detail/独立路由页面不在
     // PrimaryShellMarker 内，仍按各自 bottomNavIndex 渲染自己的底栏。
-    final useIsland =
-        BottomIslandSettings.style.value != BottomIslandStyle.legacy &&
-        !AppLayoutSettings.effectiveTabletMode;
+    final useIsland = !AppLayoutSettings.effectiveTabletMode;
     final insideShell = PrimaryShellMarker.isInside(context);
     final bottomBar = !useIsland && hasBottomNav && !insideShell
         ? ModernNavigationBar(onTap: widget.onBottomNavTap!)
@@ -257,8 +254,7 @@ class AppPageScaffoldState extends State<AppPageScaffold>
     return ListenableBuilder(
       listenable: Listenable.merge([
         AppLayoutSettings.effectiveTabletModeNotifier,
-        AppGlassSettings.liquidGlassEnabled,
-        AppLayoutSettings.tvMode,
+        AppGlassSettings.effectiveChanges,
       ]),
       builder: (context, _) {
         final tabletMode = AppLayoutSettings.effectiveTabletModeNotifier.value;

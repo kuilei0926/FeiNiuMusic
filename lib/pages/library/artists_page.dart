@@ -71,7 +71,6 @@ class _ArtistsPageState extends State<ArtistsPage>
 
   late final _loading = createSignal(true);
   late final _loadingMore = createSignal(false);
-  late final _isRefreshing = createSignal(false);
   late final _groups = createSignal<List<ArtistGroup>>([]);
   late final _sortKey = createSignal(artistsDefaultSortKey);
   late final _ascending = createSignal(artistsDefaultAscending);
@@ -220,26 +219,20 @@ class _ArtistsPageState extends State<ArtistsPage>
     }
 
     if (forceRefresh) {
-      _isRefreshing.value = true;
-      try {
-        final groups = await fetch();
-        if (mounted) {
-          _groups.value = groups;
-          _loading.value = false;
-          _preloadCovers(groups);
-        }
-        await ApiCacheManager.instance.set(
-          scope: 'artist_list',
-          key: cacheKey,
-          jsonData: jsonEncode(groups.map((g) => g.toJson()).toList()),
-        );
-      } finally {
-        if (mounted) _isRefreshing.value = false;
+      final groups = await fetch();
+      if (mounted) {
+        _groups.value = groups;
+        _loading.value = false;
+        _preloadCovers(groups);
       }
+      await ApiCacheManager.instance.set(
+        scope: 'artist_list',
+        key: cacheKey,
+        jsonData: jsonEncode(groups.map((g) => g.toJson()).toList()),
+      );
       return;
     }
 
-    _isRefreshing.value = true;
     try {
       void onData(List<ArtistGroup>? data) {
         if (mounted) {
@@ -248,7 +241,6 @@ class _ArtistsPageState extends State<ArtistsPage>
             _loading.value = false;
             _preloadCovers(data);
           }
-          _isRefreshing.value = false; // 后台刷新完成
         }
       }
 
@@ -273,7 +265,6 @@ class _ArtistsPageState extends State<ArtistsPage>
       }
     } catch (_) {
       if (!mounted) return;
-      _isRefreshing.value = false;
       if (_groups.value.isEmpty) _groups.value = [];
       _loading.value = false;
     }
@@ -445,7 +436,6 @@ class _ArtistsPageState extends State<ArtistsPage>
         extendBodyBehindAppBar: true,
         appBar: AppTopBar(
           title: '歌手',
-          isRefreshing: _isRefreshing.value,
           leading: useBottomNavigation || AppLayoutSettings.tvMode.value
               ? null
               : IconButton(

@@ -349,7 +349,15 @@ class LyricsService {
 
   Future<void> _syncLyriconPlaybackState() async {
     if (!_lyriconEnabled) return;
-    await LyriconService.setPlaybackState(_player.isPlaying.value);
+    final playing = _player.isPlaying.value;
+    if (!playing) {
+      // 暂停后位置不再变化，停掉 250ms 轮询，避免持续唤醒 CPU；
+      // 恢复播放后由下一次位置更新重新启动。
+      _lyriconPosTimer?.cancel();
+      _lyriconPosTimer = null;
+      await _flushLyriconPosition();
+    }
+    await LyriconService.setPlaybackState(playing);
   }
 
   void _scheduleLyriconPosition(Duration position) {

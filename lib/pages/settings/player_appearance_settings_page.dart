@@ -189,7 +189,9 @@ class _PlayerAppearanceSettingsPageState
                 builder: (context, enabled, _) {
                   return AppSettingSwitchTile(
                     title: '动态流光',
-                    subtitle: '背景随封面颜色流动变化',
+                    subtitle: AppPerformanceSettings.streamlinedMode.value
+                        ? '流畅模式下已关闭'
+                        : '背景随封面颜色流动变化',
                     value: enabled,
                     onChanged: (value) {
                       PlayerBackgroundSettings.setDynamicGradientEnabled(value);
@@ -227,8 +229,8 @@ class _PlayerAppearanceSettingsPageState
                   );
                 },
               ),
-              // 海报模式为大封面全屏布局，与圆形/旋转封面互斥：隐藏这两个
-              // 开关（保留其存储值），切回默认模式时原样恢复。
+              // 海报模式为大封面全屏布局，与唱片样式互斥：隐藏该开关
+              // （保留其存储值），切回默认模式时原样恢复。
               ValueListenableBuilder<PlayerStylePreset>(
                 valueListenable: PlayerStyleSettings.stylePreset,
                 builder: (context, preset, _) {
@@ -241,35 +243,11 @@ class _PlayerAppearanceSettingsPageState
                         valueListenable: PlayerBackgroundSettings.roundCover,
                         builder: (context, enabled, _) {
                           return AppSettingSwitchTile(
-                            title: '圆形封面',
-                            subtitle: '播放页封面以圆形显示',
+                            title: '黑胶唱片',
+                            subtitle: '封面做成唱片封套，播放时唱片从侧面滑出',
                             value: enabled,
                             onChanged: (value) {
                               PlayerBackgroundSettings.setRoundCover(value);
-                            },
-                          );
-                        },
-                      ),
-                      ValueListenableBuilder<bool>(
-                        valueListenable: PlayerBackgroundSettings.roundCover,
-                        builder: (context, roundEnabled, _) {
-                          if (!roundEnabled) {
-                            return const SizedBox.shrink();
-                          }
-                          return ValueListenableBuilder<bool>(
-                            valueListenable:
-                                PlayerBackgroundSettings.rotateCover,
-                            builder: (context, enabled, _) {
-                              return AppSettingSwitchTile(
-                                title: '旋转封面',
-                                subtitle: '播放时封面缓慢旋转',
-                                value: enabled,
-                                onChanged: (value) {
-                                  PlayerBackgroundSettings.setRotateCover(
-                                    value,
-                                  );
-                                },
-                              );
                             },
                           );
                         },

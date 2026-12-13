@@ -39,7 +39,7 @@ class HomeSectionHeader extends StatelessWidget {
               style: theme.textTheme.titleLarge?.copyWith(
                 fontSize: 17 * scale,
                 fontWeight: FontWeight.w700,
-                letterSpacing: -0.2,
+                letterSpacing: 0,
               ),
             ),
           ),

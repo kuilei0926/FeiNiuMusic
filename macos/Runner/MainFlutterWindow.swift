@@ -120,14 +120,14 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     return true
   }
 
-  /// 与 App 主题背景色一致（暗色 #080808 / 亮色 #F7F7F7，见
-  /// app_visual_theme.dart），启动首帧前先用系统外观定一个接近的底色。
+  /// 与 App 主题背景色一致（暗色 #080808 / 亮色 #F2F2F7，见
+  /// app_tokens.dart），启动首帧前先用系统外观定一个接近的底色。
   private func resolveInitialBackground() -> NSColor {
     let isDark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
     if isDark {
       return NSColor(srgbRed: 0x08 / 255.0, green: 0x08 / 255.0, blue: 0x08 / 255.0, alpha: 1)
     }
-    return NSColor(srgbRed: 0xF7 / 255.0, green: 0xF7 / 255.0, blue: 0xF7 / 255.0, alpha: 1)
+    return NSColor(srgbRed: 0xF2 / 255.0, green: 0xF2 / 255.0, blue: 0xF7 / 255.0, alpha: 1)
   }
 
   /// 桌面歌词窗口的被动显示通道。

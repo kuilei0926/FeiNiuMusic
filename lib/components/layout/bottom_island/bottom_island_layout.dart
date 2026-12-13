@@ -1,32 +1,26 @@
 import 'dart:math' as math;
 
-import '../../../app/state/settings_bottom_island_state.dart';
-
-/// Geometry shared by the future overlay host and page content padding.
-/// Heights exclude system insets until [occupiedHeight] is calculated.
+/// 手机底部栏的几何：上层迷你播放卡片、下层标签栏。
+/// 高度不含系统底部安全区，[occupiedHeight] 才把安全区算进去。
 class BottomIslandLayout {
   static const List<int> _allDestinations = [0, 1, 2, 3, 4];
-  static const List<int> _compactDestinations = [0, 1, 3, 4];
 
-  final BottomIslandStyle effectiveStyle;
+  /// 迷你播放卡片与标签栏之间的间距。
+  static const double stackGap = 0;
+
   final List<int> navigationIndices;
   final bool playerVisible;
-  final bool controlsEnabled;
   final double navigationHeight;
   final double playerHeight;
-  final double topExtension;
   final double contentHeight;
   final double bottomGap;
   final double bottomInset;
 
   const BottomIslandLayout._({
-    required this.effectiveStyle,
     required this.navigationIndices,
     required this.playerVisible,
-    required this.controlsEnabled,
     required this.navigationHeight,
     required this.playerHeight,
-    required this.topExtension,
     required this.contentHeight,
     required this.bottomGap,
     required this.bottomInset,
@@ -38,25 +32,17 @@ class BottomIslandLayout {
   double scrollPadding({double contentGap = 24}) =>
       occupiedHeight + _nonNegative(contentGap, 'contentGap');
 
-  /// Reserve both shapes during a style transition, without double-counting
-  /// either the consumed safe area or the page's content gap.
-  double transitionOccupiedHeight(BottomIslandLayout previous) =>
-      math.max(occupiedHeight, previous.occupiedHeight);
-
   factory BottomIslandLayout.resolve({
-    required BottomIslandStyle style,
     required double width,
     double textScale = 1,
     double bottomInset = 0,
     bool safeAreaConsumed = false,
     bool hasNavigation = true,
     bool showPlayer = true,
-    bool hasSong = true,
     bool isVisible = true,
     bool keyboardVisible = false,
     bool keepVisibleWithKeyboard = false,
     bool isLargeLayout = false,
-    bool useLiquidGlass = false,
   }) {
     _nonNegative(width, 'width');
     _nonNegative(bottomInset, 'bottomInset');
@@ -69,73 +55,29 @@ class BottomIslandLayout {
         isLargeLayout ||
         width == 0 ||
         (keyboardVisible && !keepVisibleWithKeyboard);
-    var effectiveStyle = style;
-    // Four 48dp navigation targets, a 48dp play target, a 48dp disc,
-    // 24dp internal spacing, and 32dp outer margins leave no title at 344dp.
-    if (style == BottomIslandStyle.c1 && (width < 344 || textScale > 1.3)) {
-      effectiveStyle = BottomIslandStyle.c3;
-    }
-
     final navigation = hasNavigation && !hidden;
     final player = showPlayer && !hidden;
-    final indices = !navigation
-        ? const <int>[]
-        : switch (effectiveStyle) {
-            BottomIslandStyle.c1 ||
-            BottomIslandStyle.c2 => _compactDestinations,
-            BottomIslandStyle.legacy ||
-            BottomIslandStyle.c3 => _allDestinations,
-          };
     final scale = math.max(1.0, textScale);
-    final navHeight = !navigation
-        ? 0.0
-        : effectiveStyle == BottomIslandStyle.legacy
-        ? (useLiquidGlass ? 84.0 : 64.0)
-        : math.max(56.0, 32 + 16 * scale);
-    final playerHeight = !player
-        ? 0.0
-        : effectiveStyle == BottomIslandStyle.legacy
-        ? 70.0
-        : effectiveStyle == BottomIslandStyle.c2 && navigation
-        ? 64.0
-        : math.max(48.0, 16 + 32 * scale);
-
-    double contentHeight;
-    var topExtension = 0.0;
-    if (effectiveStyle == BottomIslandStyle.legacy) {
-      contentHeight = navHeight + playerHeight;
-    } else if (!navigation || !player) {
-      contentHeight = math.max(navHeight, playerHeight);
-    } else {
-      switch (effectiveStyle) {
-        case BottomIslandStyle.c1:
-          contentHeight = 62;
-        case BottomIslandStyle.c2:
-          // Only the record protrudes above the navigation surface.
-          topExtension = 16;
-          contentHeight = math.max(64, navHeight) + topExtension;
-        case BottomIslandStyle.c3:
-          contentHeight = playerHeight + 8 + navHeight;
-        case BottomIslandStyle.legacy:
-          throw StateError('Legacy layout was already resolved');
-      }
-    }
+    // 标签栏：24 图标 + 标签一行 + 上下留白；播放器：两行文字 + 留白。
+    final navHeight = navigation ? math.max(52.0, 36 + 16 * scale) : 0.0;
+    final playerHeight = player ? math.max(64.0, 32 + 32 * scale) : 0.0;
+    final contentHeight = navigation && player
+        ? playerHeight + stackGap + navHeight
+        : math.max(navHeight, playerHeight);
 
     return BottomIslandLayout._(
-      effectiveStyle: effectiveStyle,
-      navigationIndices: indices,
+      navigationIndices: navigation ? _allDestinations : const <int>[],
       playerVisible: player,
-      controlsEnabled: player && hasSong,
       navigationHeight: navHeight,
       playerHeight: playerHeight,
-      topExtension: topExtension,
       contentHeight: contentHeight,
-      bottomGap:
-          contentHeight == 0 || effectiveStyle == BottomIslandStyle.legacy
+      // 系统手势条本身已留出底部空间；没有安全区时（实体导航键、横屏等）
+      // 再抬一点，避免内容贴着屏幕边缘。
+      bottomGap: contentHeight == 0
           ? 0
-          : navigation && effectiveStyle == BottomIslandStyle.c3
-          ? 0
-          : 12,
+          : safeAreaConsumed || bottomInset == 0
+          ? 8
+          : 0,
       bottomInset: safeAreaConsumed ? 0 : bottomInset,
     );
   }

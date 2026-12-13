@@ -74,7 +74,6 @@ class _AlbumsPageState extends State<AlbumsPage>
 
   late final _loading = createSignal(true);
   late final _loadingMore = createSignal(false);
-  late final _isRefreshing = createSignal(false);
   late final _groups = createSignal<List<AlbumGroup>>([]);
   late final _sortMode = createSignal(albumsDefaultSortMode);
   late final _ascending = createSignal(albumsDefaultAscending);
@@ -322,27 +321,21 @@ class _AlbumsPageState extends State<AlbumsPage>
     }
 
     if (forceRefresh) {
-      _isRefreshing.value = true;
-      try {
-        final groups = await fetch();
-        if (mounted) {
-          _groups.value = groups;
-          _loading.value = false;
-          _preloadCovers(groups);
-        }
-        await ApiCacheManager.instance.set(
-          scope: 'album_list',
-          key: cacheKey,
-          jsonData: jsonEncode(groups.map((g) => g.toJson()).toList()),
-        );
-      } finally {
-        if (mounted) _isRefreshing.value = false;
+      final groups = await fetch();
+      if (mounted) {
+        _groups.value = groups;
+        _loading.value = false;
+        _preloadCovers(groups);
       }
+      await ApiCacheManager.instance.set(
+        scope: 'album_list',
+        key: cacheKey,
+        jsonData: jsonEncode(groups.map((g) => g.toJson()).toList()),
+      );
       return;
     }
 
     // 非 forceRefresh 模式：有缓存秒加载，无缓存同步等网络
-    _isRefreshing.value = true;
     try {
       void onData(List<AlbumGroup>? data) {
         if (mounted) {
@@ -351,7 +344,6 @@ class _AlbumsPageState extends State<AlbumsPage>
             _loading.value = false;
             _preloadCovers(data);
           }
-          _isRefreshing.value = false; // 后台刷新完成
         }
       }
 
@@ -377,7 +369,6 @@ class _AlbumsPageState extends State<AlbumsPage>
       debugPrint('[AlbumsPage] load complete, groups=${_groups.value.length}, cached=$cached');
     } catch (_) {
       if (!mounted) return;
-      _isRefreshing.value = false;
       if (_groups.value.isEmpty) _groups.value = [];
       _loading.value = false;
     }
@@ -686,7 +677,6 @@ class _AlbumsPageState extends State<AlbumsPage>
         extendBodyBehindAppBar: true,
         appBar: AppTopBar(
           title: '专辑',
-          isRefreshing: _isRefreshing.value,
           leading: useBottomNavigation || AppLayoutSettings.tvMode.value
               ? null
               : IconButton(
@@ -750,6 +740,13 @@ class _AlbumCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return CoverStroke(
+      borderRadius: borderRadius,
+      child: _buildCover(context),
+    );
+  }
+
+  Widget _buildCover(BuildContext context) {
     final theme = Theme.of(context);
     final memoryCacheSize = coverMemoryCacheDimensionOf(context, size);
     if (coverId == null || coverId!.isEmpty) {

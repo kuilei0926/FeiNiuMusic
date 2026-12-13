@@ -86,7 +86,7 @@ class _AccountHeaderCardInner extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 15 * scale,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: -0.2,
+                    letterSpacing: 0,
                     color: scheme.onSurface,
                   ),
                 ),

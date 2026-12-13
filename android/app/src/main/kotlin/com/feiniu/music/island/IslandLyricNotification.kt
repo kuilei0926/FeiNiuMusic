@@ -56,6 +56,7 @@ class IslandLyricNotification(private val context: Context) {
     private var lastLyricKey: String? = null
     private var lastSongKey: String? = null
     private var lastUpdateMs: Long = 0
+    private var lastProgress: Int = -1
     private var lastCoverPath: String? = null
     private var lastAodLyrics: Boolean = false
     private var lastNotificationType: Int = TYPE_LIVE
@@ -142,10 +143,21 @@ class IslandLyricNotification(private val context: Context) {
         lastAodLyrics = aodLyrics
         lastBypassFocusLimit = bypassFocusLimit
 
+        val duration = if (durationMs > 0) durationMs else 100L
+        val position = positionMs.coerceIn(0, duration)
+        val progress = if (duration > 1000) {
+            ((position.toDouble() / duration) * 100).toInt().coerceIn(0, 100)
+        } else {
+            0
+        }
+
         val now = System.currentTimeMillis()
         // 实时通知只随歌词变化刷新：进度变化不触发重发（避免高频重发）。
-        // 焦点通知保留进度驱动（300ms 节流）。
+        // 焦点通知保留进度驱动（300ms 节流），但只在进度条百分比真正变化时
+        // 重发：每次重发都会让系统重绘通知/息屏，后台播放时持续耗电。
         val progressChanged = notificationType != TYPE_LIVE &&
+            showProgressSetting &&
+            progress != lastProgress &&
             (now - lastUpdateMs) >= MIN_UPDATE_INTERVAL_MS
 
         if (!lyricChanged && !songChanged && !coverChanged && !aodLyricsChanged &&
@@ -157,15 +169,8 @@ class IslandLyricNotification(private val context: Context) {
         lastLyricKey = lyricKey
         lastSongKey = songKey
         lastUpdateMs = now
+        lastProgress = progress
         lastNotificationType = notificationType
-
-        val duration = if (durationMs > 0) durationMs else 100L
-        val position = positionMs.coerceIn(0, duration)
-        val progress = if (duration > 1000) {
-            ((position.toDouble() / duration) * 100).toInt().coerceIn(0, 100)
-        } else {
-            0
-        }
 
         val songInfo = if (artist.isEmpty()) title else "$title · $artist"
 
@@ -197,6 +202,7 @@ class IslandLyricNotification(private val context: Context) {
         lastLyricKey = null
         lastSongKey = null
         lastUpdateMs = 0
+        lastProgress = -1
         lastCoverPath = null
         lastAodLyrics = false
         lastNotificationType = TYPE_LIVE

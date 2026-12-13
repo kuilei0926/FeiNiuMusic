@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../common/app_list_tile.dart';
+import '../../app/state/settings_state.dart';
+import '../../app/theme/app_tokens.dart';
 
+/// 列表行：歌曲、歌手、排行榜共用。
+///
+/// 行高 60（TV 72），主标题 body、副标题 footnote + secondary，各占一行；
+/// 当前播放行（[isHighlighted]）标题用 accent 色。传入 [onMore] 时右侧显示
+/// `···`，多选时隐藏。
 class MediaListTile extends StatelessWidget {
   final Widget? leading;
   final String title;
@@ -11,8 +17,12 @@ class MediaListTile extends StatelessWidget {
   final bool isHighlighted;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
+  final VoidCallback? onMore;
   final EdgeInsetsGeometry? padding;
   final Widget? trailing;
+
+  static const double height = 60;
+  static const double tvHeight = 72;
 
   const MediaListTile({
     super.key,
@@ -24,19 +34,16 @@ class MediaListTile extends StatelessWidget {
     required this.isHighlighted,
     required this.onTap,
     this.onLongPress,
+    this.onMore,
     this.padding,
     this.trailing,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final subtitleColor = isHighlighted
-        ? theme.colorScheme.primary
-        : (isDark ? Colors.white70 : const Color.fromARGB(255, 100, 100, 100));
-    final titleColor =
-        isHighlighted ? theme.colorScheme.primary : theme.colorScheme.onSurface;
+    final tokens = context.tokens;
+    final isTv = AppLayoutSettings.tvMode.value;
+    final subtitleText = subtitle;
 
     final leadingWidget = multiSelect
         ? Row(
@@ -45,24 +52,92 @@ class MediaListTile extends StatelessWidget {
               Icon(
                 selected ? Icons.check_circle : Icons.circle_outlined,
                 size: 20,
-                color: selected ? theme.colorScheme.primary : theme.disabledColor,
+                color: selected ? tokens.accent : tokens.textDisabled,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpace.sm),
               leading ?? const SizedBox.shrink(),
             ],
           )
         : leading;
 
-    return AppListTile(
-      leading: leadingWidget,
-      title: title,
-      subtitle: subtitle,
-      titleColor: titleColor,
-      subtitleColor: subtitleColor,
-      contentPadding: padding ?? const EdgeInsets.symmetric(horizontal: 16),
-      trailing: trailing,
-      onTap: onTap,
-      onLongPress: onLongPress,
+    final more = onMore;
+    final trailingWidget =
+        trailing ??
+        (more != null && !multiSelect ? _MoreButton(onPressed: more) : null);
+
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: isTv ? tvHeight : height),
+          child: Padding(
+            padding:
+                padding ?? const EdgeInsets.symmetric(horizontal: AppSpace.md),
+            child: Row(
+              children: [
+                if (leadingWidget != null) ...[
+                  leadingWidget,
+                  const SizedBox(width: AppSpace.sm),
+                ],
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.body.copyWith(
+                          color: isHighlighted
+                              ? tokens.accent
+                              : tokens.textPrimary,
+                        ),
+                      ),
+                      if (subtitleText != null && subtitleText.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitleText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppType.footnote.copyWith(
+                            color: tokens.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                if (trailingWidget != null) ...[
+                  const SizedBox(width: AppSpace.xs),
+                  trailingWidget,
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MoreButton extends StatelessWidget {
+  const _MoreButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      onPressed: onPressed,
+      tooltip: '更多',
+      icon: const Icon(Icons.more_horiz_rounded),
+      color: context.tokens.textTertiary,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+      style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.padded),
     );
   }
 }
