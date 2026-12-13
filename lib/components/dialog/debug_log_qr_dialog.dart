@@ -69,7 +69,7 @@ class _DebugLogQrDialogState extends State<DebugLogQrDialog> {
                   ),
                 const SizedBox(height: 8),
                 Text(
-                  '手机需与本机连接同一 Wi-Fi。关闭此窗口后链接失效。',
+                  '日志可能包含服务器地址、账号等敏感信息，请仅在可信任的私人网络中查看，不要转发二维码。关闭此窗口后链接失效。',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 12,
