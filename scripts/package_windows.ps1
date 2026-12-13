@@ -44,7 +44,7 @@ if ($Build) {
   Write-Host ">>> 开始 flutter build windows --release ..."
   Push-Location $Root
   try {
-    flutter build windows --release
+    flutter build windows --release --build-name $Version
     if ($LASTEXITCODE -ne 0) {
       Write-Error "flutter build 失败（exit=$LASTEXITCODE）"
       exit 1
