@@ -1,6 +1,12 @@
-name: build-release-reusable
+name: Release CI
 
 on:
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: "正式版版本号，例如 1.7.2（不需要输入 v）"
+        required: true
+        type: string
   workflow_call:
     inputs:
       is_preview:
