@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 class AppUpdateInfo {
@@ -18,7 +19,16 @@ class AppUpdateInfo {
 }
 
 class AppUpdateService {
-  AppUpdateService._();
+  AppUpdateService._()
+    : _dio = Dio(
+        BaseOptions(
+          connectTimeout: const Duration(seconds: 8),
+          receiveTimeout: const Duration(seconds: 8),
+        ),
+      );
+
+  @visibleForTesting
+  AppUpdateService.forTest(this._dio);
 
   static final AppUpdateService instance = AppUpdateService._();
 
@@ -27,12 +37,7 @@ class AppUpdateService {
   static const String latestReleaseApiUrl =
       'https://api.github.com/repos/kuilei0926/FeiNiuMusic/releases/latest';
 
-  final Dio _dio = Dio(
-    BaseOptions(
-      connectTimeout: const Duration(seconds: 8),
-      receiveTimeout: const Duration(seconds: 8),
-    ),
-  );
+  final Dio _dio;
 
   String? _cachedVersion;
 
