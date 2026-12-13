@@ -61,7 +61,7 @@ jobs:
           RELEASE_VERSION: ${{ inputs.release_version }}
       - name: 构建并打包 Windows 绿色版
         shell: powershell
-        run: .\scripts\package_windows.ps1 -Version $env:VERSION -Build
+        run: .\scripts\package_windows.ps1 -Version $env:VERSION -BuildNumber $env:GITHUB_RUN_NUMBER -Build
       - name: 拷贝 zip 到工作区根目录（避免 upload-artifact 保留目录前缀）
         shell: powershell
         run: |
