@@ -345,12 +345,20 @@ jobs:
         with:
           name: ios-build
           path: ios-artifact/
+      - name: 更新预览版标签到当前提交
+        if: inputs.is_preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git tag -f preview "$GITHUB_SHA"
+          git push origin refs/tags/preview --force
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.is_preview && 'preview' || format('v{0}', env.VERSION) }}
           name: ${{ inputs.is_preview && '最新预览版' || format('v{0}', env.VERSION) }}
           prerelease: ${{ inputs.is_preview }}
           make_latest: ${{ inputs.is_preview && 'false' || 'true' }}
+          overwrite_files: true
           body_path: release_notes.txt
           files: |
             android-artifact/FeiNiuMusic-v*.apk
