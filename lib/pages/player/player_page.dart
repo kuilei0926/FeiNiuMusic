@@ -880,7 +880,6 @@ class _PosterArtwork extends StatelessWidget {
   Widget build(BuildContext context) {
     return Watch.builder(
       builder: (context) {
-        final topPad = MediaQuery.paddingOf(context).top;
         // 遮罩深浅跟随状态栏图标亮度（app.dart 按主题设置图标颜色）。
         final isDark = Theme.of(context).brightness == Brightness.dark;
         // 封面就是封套正面：整幅方形、边缘利落，不做磨砂和渐隐。
