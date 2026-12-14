@@ -21,18 +21,38 @@ void main() {
     PlayerService.instance.currentSong.value = null;
   });
 
-  Widget buildBar({double width = 360}) {
+  Widget buildBar({double width = 360, VoidCallback? onOpenPlayer}) {
     return MaterialApp(
       home: Scaffold(
         body: Center(
           child: SizedBox(
             width: width,
-            child: MiniPlayerBar(),
+            child: MiniPlayerBar(onOpenPlayer: onOpenPlayer),
           ),
         ),
       ),
     );
   }
+
+  testWidgets('上滑底部播放器打开播放界面', (tester) async {
+    var opened = 0;
+    await tester.pumpWidget(buildBar(onOpenPlayer: () => opened++));
+
+    await tester.drag(find.byType(MiniPlayerBar), const Offset(0, -80));
+    await tester.pumpAndSettle();
+
+    expect(opened, 1);
+  });
+
+  testWidgets('下滑底部播放器不打开播放界面', (tester) async {
+    var opened = 0;
+    await tester.pumpWidget(buildBar(onOpenPlayer: () => opened++));
+
+    await tester.drag(find.byType(MiniPlayerBar), const Offset(0, 80));
+    await tester.pumpAndSettle();
+
+    expect(opened, 0);
+  });
 
   testWidgets('右滑浮现「上一曲」提示', (tester) async {
     await tester.pumpWidget(buildBar());
