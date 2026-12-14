@@ -36,6 +36,9 @@ class MiniPlayerBar extends StatelessWidget {
   final Widget? trailing;
   final bool vinyl;
 
+  @visibleForTesting
+  final WidgetBuilder? drawerPageBuilder;
+
   MiniPlayerBar({
     super.key,
     PlayerService? player,
@@ -48,6 +51,7 @@ class MiniPlayerBar extends StatelessWidget {
     this.enableSwipe = true,
     this.trailing,
     this.vinyl = false,
+    this.drawerPageBuilder,
   }) : player = player ?? PlayerService.instance;
 
   @override
@@ -269,6 +273,7 @@ class MiniPlayerBar extends StatelessWidget {
         // 上滑时以手指位移驱动播放页抽屉；点击仍沿用原有路由打开方式。
         return MiniPlayerDragDrawer(
           enabled: hasSong,
+          pageBuilder: drawerPageBuilder,
           child: playerBar,
         );
       },
@@ -1049,10 +1054,12 @@ class MiniPlayerQueueButton extends StatelessWidget {
 class MiniPlayerDragDrawer extends StatefulWidget {
   final bool enabled;
   final Widget child;
+  final WidgetBuilder? pageBuilder;
 
   const MiniPlayerDragDrawer({
     required this.enabled,
     required this.child,
+    this.pageBuilder,
   });
 
   @override
@@ -1122,7 +1129,8 @@ class MiniPlayerDragDrawerState extends State<MiniPlayerDragDrawer>
                           );
                         }
                       },
-                      child: PlayerPage(onClose: _closeDrawer),
+                      child: widget.pageBuilder?.call(context) ??
+                          PlayerPage(onClose: _closeDrawer),
                     ),
                   ),
                 ),
@@ -1152,13 +1160,21 @@ class MiniPlayerDragDrawerState extends State<MiniPlayerDragDrawer>
 
   void _handleDragStart(DragStartDetails details) {
     if (!widget.enabled) return;
-    _insertOverlay();
     _controller.stop();
     _dragStartProgress = _controller.value;
   }
 
   void _handleDragUpdate(DragUpdateDetails details) {
-    if (!widget.enabled || _entry == null) return;
+    if (!widget.enabled) return;
+    // A downward gesture on the collapsed mini player must not create the
+    // player overlay. Wait until the gesture actually moves upward.
+    if (_entry == null) {
+      if (details.delta.dy >= 0) return;
+      _insertOverlay();
+      if (_entry == null) return;
+      _controller.stop();
+      _dragStartProgress = 0;
+    }
     final height = MediaQuery.sizeOf(context).height;
     _controller.value =
         (_dragStartProgress - details.delta.dy / height).clamp(0.0, 1.0);
