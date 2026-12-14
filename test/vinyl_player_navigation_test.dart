@@ -29,6 +29,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     AppLayoutSettings.resetForTest();
     AppBackgroundSettings.panelBlurEnabled.value = false;
+    MiniPlayerInfoSettings.showLyricsInSubtitle.value = false;
     final player = PlayerService.instance;
     player.currentSong.value = _song;
     player.snapshot.value = PlaybackSnapshot(
@@ -67,9 +68,7 @@ void main() {
     await tester.pumpWidget(scene(log));
     await tester.pump();
     final open = find.byKey(const ValueKey('island-open-player'));
-    final activate = tester.widget<InkWell>(open).onTap!;
-    await tester.tap(open);
-    activate();
+    await tester.tap(find.text(_song.title));
     await tester.pumpAndSettle();
     expect(find.text('full-player-destination'), findsOneWidget);
     expect(
