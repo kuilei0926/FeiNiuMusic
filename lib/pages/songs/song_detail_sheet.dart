@@ -126,6 +126,67 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
     }
   }
 
+  Future<void> _showArtistPicker() async {
+    final names = splitArtists(widget.song.artistDisplayName);
+    if (names.isEmpty) return;
+
+    String? selectedName;
+    if (names.length == 1) {
+      selectedName = names.first;
+    } else {
+      selectedName = await showModalBottomSheet<String>(
+        context: context,
+        backgroundColor: Colors.transparent,
+        builder: (context) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(4, 4, 4, 12),
+                  child: Text(
+                    '选择歌手',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                ...names.map(
+                  (name) => ListTile(
+                    leading: const Icon(Icons.person_outline_rounded),
+                    title: Text(name),
+                    onTap: () => Navigator.of(context).pop(name),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+    if (selectedName == null || !mounted) return;
+
+    final nav = Navigator.of(context);
+    nav.pop();
+    final callback = widget.onOpenArtist;
+    if (callback != null) {
+      callback(selectedName);
+      return;
+    }
+
+    final guid = widget.song.artistGuidForName(selectedName);
+    if (guid != null) {
+      nav.push(
+        MaterialPageRoute(
+          builder: (_) => ArtistDetailPage(
+            artistName: selectedName!,
+            artistGuid: guid,
+          ),
+        ),
+      );
+    }
+  }
+
   Future<void> _showDeleteOptions() async {
     if (_deleting) return;
     final operation = await showModalBottomSheet<_SongDeleteOperation>(
@@ -312,6 +373,16 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
                 },
               ),
               if (widget.extraActions != null) ...widget.extraActions!,
+              if (widget.onOpenPlayerAppearanceSettings != null)
+                AppListTile(
+                  leading: const Icon(Icons.tune_rounded),
+                  title: '播放器界面设置',
+                  onTap: () {
+                    final nav = Navigator.of(context);
+                    nav.pop();
+                    widget.onOpenPlayerAppearanceSettings?.call();
+                  },
+                ),
               AppListTile(
                 leading: Icon(
                   Icons.delete_outline_rounded,
@@ -331,40 +402,10 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
                     : null,
                 onTap: _deleting ? null : _showDeleteOptions,
               ),
-              if (widget.onOpenPlayerAppearanceSettings != null)
-                AppListTile(
-                  leading: const Icon(Icons.tune_rounded),
-                  title: '播放器界面设置',
-                  onTap: () {
-                    final nav = Navigator.of(context);
-                    nav.pop();
-                    widget.onOpenPlayerAppearanceSettings?.call();
-                  },
-                ),
               AppListTile(
                 leading: const Icon(Icons.person),
                 title: '歌手：$primaryArtist',
-                onTap: () {
-                  final nav = Navigator.of(context);
-                  nav.pop();
-                  final callback = widget.onOpenArtist;
-                  if (callback != null) {
-                    callback(primaryArtist);
-                  } else {
-                    // 未提供回调时自行导航（默认行为，供未传回调的调用点使用）
-                    final guid = song.firstArtistGuid;
-                    if (guid != null) {
-                      nav.push(
-                        MaterialPageRoute(
-                          builder: (_) => ArtistDetailPage(
-                            artistName: primaryArtist,
-                            artistGuid: guid,
-                          ),
-                        ),
-                      );
-                    }
-                  }
-                },
+                onTap: _showArtistPicker,
               ),
               if (canOpenAlbum)
                 AppListTile(

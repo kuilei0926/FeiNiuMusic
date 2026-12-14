@@ -602,7 +602,7 @@ class BottomActions extends StatelessWidget {
             buildAppPageRoute(
               (_) => ArtistDetailPage(
                 artistName: artistName,
-                artistGuid: song.firstArtistGuid,
+                artistGuid: song.artistGuidForName(artistName),
               ),
             ),
           );
@@ -1553,7 +1553,7 @@ void showPosterSongDetailSheet(BuildContext context, PlayerService player) {
           buildAppPageRoute(
             (_) => ArtistDetailPage(
               artistName: artistName,
-              artistGuid: song.firstArtistGuid,
+              artistGuid: song.artistGuidForName(artistName),
             ),
           ),
         );

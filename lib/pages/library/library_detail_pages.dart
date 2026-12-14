@@ -487,7 +487,7 @@ class _ArtistDetailPageState extends State<ArtistDetailPage>
                                   buildAppPageRoute(
                                     (_) => ArtistDetailPage(
                                       artistName: artistName,
-                                      artistGuid: song.firstArtistGuid,
+                                      artistGuid: song.artistGuidForName(artistName),
                                     ),
                                   ),
                                 );
@@ -1019,7 +1019,7 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
                                   buildAppPageRoute(
                                     (_) => ArtistDetailPage(
                                       artistName: artistName,
-                                      artistGuid: song.firstArtistGuid,
+                                      artistGuid: song.artistGuidForName(artistName),
                                     ),
                                   ),
                                 );

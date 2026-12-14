@@ -1565,7 +1565,10 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage>
                 onOpenArtist: (artistName) {
                   Navigator.of(context).push(
                     buildAppPageRoute(
-                      (_) => ArtistDetailPage(artistName: artistName),
+                      (_) => ArtistDetailPage(
+                        artistName: artistName,
+                        artistGuid: song.artistGuidForName(artistName),
+                      ),
                     ),
                   );
                 },

@@ -689,7 +689,7 @@ class _SongsPageState extends State<SongsPage>
         song: song,
         onUpdated: (_) => _loadSongs(forceRefresh: true),
         onOpenArtist: (name) {
-          final artistGuid = song.firstArtistGuid;
+          final artistGuid = song.artistGuidForName(name);
           if (artistGuid != null) {
             Navigator.of(context).push(
               MaterialPageRoute(

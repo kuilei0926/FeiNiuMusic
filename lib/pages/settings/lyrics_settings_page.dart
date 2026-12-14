@@ -264,7 +264,7 @@ class _LyricsSettingsPageState extends State<LyricsSettingsPage>
                 valueListenable: IslandLyricSettings.notificationType,
                 builder: (context, type, _) {
                   return Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
