@@ -34,9 +34,12 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.byIcon(Icons.cast), findsOneWidget);
-    final buttonRect = tester.getRect(find.byIcon(Icons.cast));
-    final moreRect = tester.getRect(find.byIcon(Icons.more_horiz_rounded));
+    final castButton = find.widgetWithTooltip(IconButton, '投屏');
+    final moreButton = find.widgetWithTooltip(IconButton, '切换播放页风格');
+    expect(castButton, findsOneWidget);
+    expect(moreButton, findsOneWidget);
+    final buttonRect = tester.getRect(castButton);
+    final moreRect = tester.getRect(moreButton);
     expect(buttonRect.center.dx, lessThan(moreRect.center.dx));
     expect(buttonRect.center.dy, lessThan(80));
     expect(tester.takeException(), isNull);
