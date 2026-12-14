@@ -285,7 +285,8 @@ class _CacheSettingsPageState extends State<CacheSettingsPage>
                     final sliderValue = limitMb == 0
                         ? 20.0
                         : ((limitMb - 256) / (5120 - 256) * 19)
-                            .clamp(0.0, 19.0);
+                            .clamp(0.0, 19.0)
+                            .toDouble();
                     return AppSettingSlider(
                       title: '缓存上限',
                       value: sliderValue,
