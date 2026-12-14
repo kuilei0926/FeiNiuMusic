@@ -196,7 +196,7 @@ class _PlayerPageState extends State<PlayerPage>
     final isLandscapePlayer =
         isTv || MediaQuery.orientationOf(context) == Orientation.landscape;
     final Widget page = PopScope(
-      canPop: Navigator.of(context).canPop(),
+      canPop: widget.onClose == null ? Navigator.of(context).canPop() : false,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) _closePlayer();
       },
