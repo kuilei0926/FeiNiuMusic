@@ -332,7 +332,7 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
               ],
               AppListTile(
                 leading: const Icon(Icons.queue_play_next),
-                title: '下一首播放',
+                title: '下首播放',
                 onTap: () async {
                   final api = FeiNiuApiClient.instance;
                   final streamUrl = api.baseUrl.isNotEmpty
@@ -347,7 +347,7 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
               ),
               AppListTile(
                 leading: const Icon(Icons.add_to_photos_outlined),
-                title: '添加到歌单',
+                title: '添加歌单',
                 onTap: () async {
                   await showAddToPlaylistDialog(context, songIds: [song.id]);
                   if (!context.mounted) return;
@@ -356,7 +356,7 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
               ),
               AppListTile(
                 leading: const Icon(Icons.edit_outlined),
-                title: '编辑歌曲信息',
+                title: '编辑歌曲',
                 onTap: () async {
                   final nav = Navigator.of(context);
                   nav.pop(); // 关闭详情 sheet
