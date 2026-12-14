@@ -5,6 +5,8 @@ on:
   push:
     branches:
       - perf/search-home-loading-20261004
+      # Flutter 3.50.3 SDK upgrade verification only.
+      - upgrade/flutter-3.50.3
   workflow_dispatch:
 
 permissions:
@@ -15,12 +17,12 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # 与正式构建使用同一 Flutter 版本。
-  FLUTTER_VERSION: c97838627ff5c275e9788839d427ab03eb1dfa01
+  # 与正式构建使用同一 Flutter 3.50.3 stable commit（Dart 3.14.3）。
+  FLUTTER_VERSION: 3.50.3
 
 jobs:
   build-android:
-    if: github.repository == 'qbmzc/FeiNiuMusic'
+    if: github.repository == 'kuilei0926/FeiNiuMusic'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -29,7 +31,7 @@ jobs:
           submodules: true
       - uses: subosito/flutter-action@v2.24.0
         with:
-          channel: main
+          channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       - uses: actions/setup-java@v4
@@ -50,7 +52,7 @@ jobs:
           retention-days: 14
 
   build-windows:
-    if: github.repository == 'qbmzc/FeiNiuMusic'
+    if: github.repository == 'kuilei0926/FeiNiuMusic'
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -62,7 +64,7 @@ jobs:
           git config --global core.symlinks false
       - uses: subosito/flutter-action@v2.24.0
         with:
-          channel: main
+          channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       - run: flutter pub get
@@ -77,14 +79,14 @@ jobs:
           retention-days: 14
 
   build-macos:
-    if: github.repository == 'qbmzc/FeiNiuMusic'
+    if: github.repository == 'kuilei0926/FeiNiuMusic'
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2.24.0
         with:
-          channel: main
+          channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       - run: flutter pub get
