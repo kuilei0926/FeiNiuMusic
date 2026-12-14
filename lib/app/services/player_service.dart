@@ -2781,7 +2781,9 @@ class PlayerService with WidgetsBindingObserver {
     _loadQueueLock = completer.future;
 
     List<SongEntity>? fallbackQueue;
+    List<SongEntity>? intendedQueue;
     var fallbackIndex = 0;
+    var intendedIndex = 0;
     var shouldStartPlayback = false;
     var fallbackReason = '';
 
@@ -2797,6 +2799,8 @@ class PlayerService with WidgetsBindingObserver {
         final insertAt = (idx + 1).clamp(0, oldQueue.length);
         var nextQueue = List<SongEntity>.from(oldQueue)
           ..insertAll(insertAt, songs);
+        intendedQueue = nextQueue;
+        intendedIndex = idx;
 
         // 队列上限需要裁剪尾部时，先走既有完整重建路径，避免原生队列残留
         // 被裁掉的条目；普通插入路径不会重载当前音源。
@@ -2891,8 +2895,10 @@ class PlayerService with WidgetsBindingObserver {
       if (kDebugMode) {
         debugPrint('PlayerService.$logLabel queue insert failed: $e');
       }
-      fallbackQueue ??= queue.value;
-      fallbackIndex = currentIndex.value < 0 ? 0 : currentIndex.value;
+      fallbackQueue ??= intendedQueue ?? queue.value;
+      fallbackIndex = intendedQueue != null
+          ? intendedIndex
+          : (currentIndex.value < 0 ? 0 : currentIndex.value);
       fallbackReason = 'queue insert failed: $e';
     } finally {
       if (!completer.isCompleted) completer.complete();
