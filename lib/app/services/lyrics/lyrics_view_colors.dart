@@ -31,7 +31,7 @@ class LyricsViewColors {
     final theme = Theme.of(context);
     return theme.brightness == Brightness.light
         ? Colors.black
-        : theme.colorScheme.onSurface;
+        : theme.colorScheme.primary;
   }
 
   /// 卡拉OK模式下当前行歌词的基础（未高亮）颜色。

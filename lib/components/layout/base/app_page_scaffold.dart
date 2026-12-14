@@ -9,7 +9,6 @@ import '../bottom_island/bottom_island_host.dart';
 import '../bottom_island/bottom_chrome_scope.dart';
 
 class AppPageScaffold extends StatefulWidget {
-  static const double modernNavHeight = 84.0;
 
   static double scrollableBottomPadding(
     BuildContext context, {
@@ -34,12 +33,7 @@ class AppPageScaffold extends StatefulWidget {
         : AppLayoutSettings.isDesktop && !AppLayoutSettings.tvMode.value
         ? MiniPlayerBar.desktopReservedHeightOf(context)
         : MiniPlayerBar.estimatedHeight;
-    // 留白高度跟随当前分支：玻璃胶囊槽位 84，非玻璃栏 kSolidNavHeight。
-    final bottomNavPadding = hasBottomNav
-        ? (AppGlassSettings.effectiveEnabled
-              ? modernNavHeight
-              : kSolidNavHeight)
-        : 0.0;
+    final bottomNavPadding = hasBottomNav ? kSolidNavHeight : 0.0;
     return bottomInset + miniPlayerPadding + bottomNavPadding + minPadding;
   }
 
@@ -192,11 +186,8 @@ class AppPageScaffoldState extends State<AppPageScaffold>
         !widget.hideBottomNav &&
         widget.bottomNavIndex != null &&
         widget.onBottomNavTap != null;
-    // shell 主 tab 页由 shell 渲染唯一一份共享底栏（见 app_router.dart 的
-    // _PrimaryNavigationShell），页面自身不再渲染，否则 IndexedStack 里每个
-    // tab 页各持一份 GlassTabBar / TabIndicatorState，切换后胶囊会从各页
-    // 过期的 tabXAlign 起跳（闪一下旧选中项）。Detail/独立路由页面不在
-    // PrimaryShellMarker 内，仍按各自 bottomNavIndex 渲染自己的底栏。
+    // shell 主 tab 页由 shell 渲染唯一一份共享底栏，页面自身不再重复渲染。
+    // Detail/独立路由页面不在 PrimaryShellMarker 内，仍按各自 bottomNavIndex 渲染底栏。
     final useIsland = !AppLayoutSettings.effectiveTabletMode;
     final insideShell = PrimaryShellMarker.isInside(context);
     final bottomBar = !useIsland && hasBottomNav && !insideShell
@@ -226,13 +217,8 @@ class AppPageScaffoldState extends State<AppPageScaffold>
     // 大圆角边缘，悬浮更透气。
     const miniPlayerBottomLift = 10.0;
     final lift = hasBottomNav ? miniPlayerLift : miniPlayerBottomLift;
-    // 玻璃开启时胶囊只占槽位中间（上方留 kGlassNavPillTopGap 空隙），迷你
-    // 播放器对齐胶囊顶（减去该空隙），避免把空隙误当成间隙；非玻璃分支是
-    // 占满槽位的实色栏，直接对齐栏顶（kSolidNavHeight）。该值随开关/TV 变化
-    // 由下方 ListenableBuilder 触发重算。
-    final navDockHeight = AppGlassSettings.effectiveEnabled
-        ? (AppPageScaffold.modernNavHeight - kGlassNavPillTopGap)
-        : kSolidNavHeight;
+    // 迷你播放器对齐底部导航栏顶部。
+    const navDockHeight = kSolidNavHeight;
     final miniPlayerBottom = hasBottomNav
         ? (navDockHeight + bottomInset)
         : bottomInset;
@@ -254,7 +240,6 @@ class AppPageScaffoldState extends State<AppPageScaffold>
     return ListenableBuilder(
       listenable: Listenable.merge([
         AppLayoutSettings.effectiveTabletModeNotifier,
-        AppGlassSettings.effectiveChanges,
       ]),
       builder: (context, _) {
         final tabletMode = AppLayoutSettings.effectiveTabletModeNotifier.value;

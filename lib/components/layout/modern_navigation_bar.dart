@@ -1,14 +1,10 @@
 import 'dart:ui' as ui;
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../app/router/app_router.dart';
 import '../../app/state/settings_state.dart';
-import '../../app/theme/app_glass_theme.dart';
 import '../common/app_default_text_style.dart';
-import '../common/glass_gate.dart';
 
 const _primaryNavigationRoutes = <String>[
   AppRoutes.home,
@@ -27,18 +23,7 @@ const primaryNavigationIcons = [
   Icons.person_rounded,
 ];
 
-/// 玻璃底栏胶囊上方的悬浮空隙（= [GlassTabBar.bottom] 的 verticalPadding）。
-///
-/// 胶囊只占槽位中间（上下各留此空隙）；AppPageScaffold 计算迷你播放器停靠
-/// 位置时减去它、对齐胶囊顶，否则胶囊上方的空隙会被误当成迷你播放器与
-/// 底栏的间隙（观感上离得远）。
-const double kGlassNavPillTopGap = 14;
-
-/// 非液体玻璃分支（实色/高斯模糊栏）的底栏高度。
-///
-/// 玻璃分支槽位仍是 [AppPageScaffold.modernNavHeight]（56 胶囊 + 14×2 空隙），
-/// 保持悬浮观感不动；这里单独收敛非玻璃栏高度，便于按需调矮。AppPageScaffold
-/// 的迷你播放器停靠与滚动留白按当前分支取对应高度，切换玻璃开关后布局自动对齐。
+/// 底部导航栏高度。底部安全区由 SafeArea 单独处理。
 const double kSolidNavHeight = 64;
 
 final ValueNotifier<int> primaryNavigationIndex = ValueNotifier<int>(0);
@@ -96,12 +81,7 @@ class AppNavigationModeBuilder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: Listenable.merge([
-        AppBackgroundSettings.panelBlurEnabled,
-        AppGlassSettings.liquidGlassEnabled,
-      ]),
-      builder: (context, _) => ValueListenableBuilder<AppNavigationStyle>(
+    return ValueListenableBuilder<AppNavigationStyle>(
         valueListenable: AppLayoutSettings.navigationStyle,
         builder: (context, style, _) {
           return ValueListenableBuilder<bool>(
@@ -114,8 +94,7 @@ class AppNavigationModeBuilder extends StatelessWidget {
             },
           );
         },
-      ),
-    );
+      );
   }
 }
 
@@ -128,15 +107,6 @@ class ModernNavigationBar extends StatelessWidget {
   static const List<String> _labels = primaryNavigationLabels;
   static const List<IconData> _icons = primaryNavigationIcons;
 
-  /// 液体玻璃分支：SF Symbols 字形（包内置 demo 同款 CupertinoIcons 实心图标）。
-  static const List<IconData> _glassIcons = [
-    CupertinoIcons.house_fill,
-    CupertinoIcons.square_stack_fill,
-    CupertinoIcons.music_note_list,
-    CupertinoIcons.heart_fill,
-    CupertinoIcons.person_fill,
-  ];
-
   @override
   Widget build(BuildContext context) {
     // 高亮索引统一由全局 [primaryNavigationIndex] 驱动，而不是各页面传入的
@@ -147,13 +117,8 @@ class ModernNavigationBar extends StatelessWidget {
     return ValueListenableBuilder<int>(
       valueListenable: primaryNavigationIndex,
       builder: (context, index, _) => AppDefaultTextStyle(
-        // 底栏可能挂在没有 Material 祖先的外壳层（app_router 的 Stack），
-        // 组件自身保证基准文字样式，避免继承 MaterialApp 兜底样式的
-        // 黄色双下划线。
-        child: GlassGate(
-          original: _buildOriginal(context, index),
-          glass: _buildGlass(context, index),
-        ),
+        // 底栏可能挂在没有 Material 祖先的外壳层，组件自身保证基准文字样式。
+        child: _buildOriginal(context, index),
       ),
     );
   }
@@ -179,8 +144,7 @@ class ModernNavigationBar extends StatelessWidget {
           child: SafeArea(
             top: false,
             child: SizedBox(
-              // 非玻璃分支高度独立于玻璃胶囊（kSolidNavHeight，比玻璃槽位
-              // modernNavHeight=84 矮）。底部安全区由 SafeArea 计入，不含在此值。
+              // 底部安全区由 SafeArea 计入，不含在此值。
               height: kSolidNavHeight,
               child: Row(
                 children: List.generate(_labels.length, (index) {
@@ -219,46 +183,7 @@ class ModernNavigationBar extends StatelessWidget {
     );
   }
 
-  /// 液体玻璃变体：iOS 26 风格浮动玻璃胶囊底部导航。
-  ///
-  /// 大体沿用包内置 demo 的参考配置（见 liquid_glass_widgets example.dart）：
-  /// 实心 SF Symbols 图标（CupertinoIcons）+ 图标/文字着色走包默认（label 色），
-  /// 只显式补一个 [GlassTabBar.indicatorColor]（10% label 灰）——MaterialApp
-  /// 下包默认的动态色解析可能让选中胶囊不可见，显式指定后与 CupertinoApp 里
-  /// demo 的克制浅灰胶囊观感一致。
-  ///
-  /// 尺寸：胶囊 56 + 上下悬浮空隙 14×2 = 84，正好等于
-  /// [AppPageScaffold.modernNavHeight]，槽位/迷你播放器抬升/滚动留白数学零改动。
-  /// 胶囊无内部 SafeArea，外层补 `SafeArea(top: false)` 悬浮在 Home 指示条上方。
-  Widget _buildGlass(BuildContext context, int index) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    // 选中胶囊色：与包内置 demo（CupertinoApp）一致 —— label 色 10% 半透明。
-    // MaterialApp 下没有显式 CupertinoTheme，包默认的动态色 .withValues 可能
-    // 解析出不可见的胶囊，这里显式按明暗取 10% 黑/白，保证亮暗都清晰可见。
-    final pillColor = isDark
-        ? Colors.white.withValues(alpha: 0.10)
-        : Colors.black.withValues(alpha: 0.10);
-    return SafeArea(
-      top: false,
-      child: GlassTabBar.bottom(
-        tabs: [
-          for (var i = 0; i < _labels.length; i++)
-            GlassTab(icon: Icon(_glassIcons[i]), label: _labels[i]),
-        ],
-        selectedIndex: index,
-        onTabSelected: onTap,
-        // 显式传入共享表面参数（见 kAppGlassSurfaceSettings）：与全局其它玻璃
-        // 统一观感，并防止包升级改动内部默认值导致底栏漂移。
-        settings: kAppGlassSurfaceSettings,
-        // 悬浮：胶囊上下各留 kGlassNavPillTopGap 空隙（槽位 56 + 14×2 = 84），
-        // 内容从胶囊四周透出，视觉上像 demo（GlassScaffold 底栏）一样飘浮。
-        barHeight: 56,
-        verticalPadding: kGlassNavPillTopGap,
-        horizontalPadding: 20,
-        indicatorColor: pillColor,
-      ),
-    );
-  }
+
 }
 
 class _NavItem extends StatelessWidget {

@@ -1,15 +1,12 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import '../../../app/services/lyrics/lyrics_service.dart';
 import '../../../app/services/player_service.dart';
 import '../../../app/router/app_router.dart';
 import '../../../app/state/settings_state.dart';
 import '../../../app/state/song_state.dart';
-import '../../../app/theme/app_glass_theme.dart';
-import '../../common/glass_gate.dart';
 import '../../player/lyric_preview.dart';
 import '../../../pages/player/player_page.dart';
 import '../../../pages/player/widgets/player_bottom_panel.dart';
@@ -116,8 +113,6 @@ class MiniPlayerBar extends StatelessWidget {
         ];
 
         // 内容层（不含背景）：Material + InkWell + 内部 Row。
-        // 玻璃分支直接放进 GlassContainer，由 shader 提供背景；实色分支
-        // 外套带底色容器。共用同一子树保证两种外观内容一致。
         final inner = Material(
           color: Colors.transparent,
           child: InkWell(
@@ -231,33 +226,6 @@ class MiniPlayerBar extends StatelessWidget {
           child: inner,
         );
 
-        // 玻璃面只作为「背景层」：GlassContainer 内不放内容，只放一个占满的
-        // 空子层贡献玻璃形状/尺寸。内容（inner，含逐字歌词/进度环）作为
-        // Stack 中的兄弟层叠在玻璃之上，与玻璃自己的 RepaintBoundary 分离。
-        // 否则逐字歌词每帧重绘都在玻璃的 RepaintBoundary 内，会带动整块
-        // 玻璃 blur+shader 重新采样（与下方 original 分支把 BackdropFilter
-        // 与内容分层、避免动画触发整页重新模糊是同一思路）。
-        final glassSurface = GlassContainer(
-          shape: LiquidRoundedRectangle(borderRadius: radius),
-          clipBehavior: Clip.antiAlias,
-          // 与底栏同款深折射参数，但玻璃罩更透（白 24% → 白 10%）：迷你播放器
-          // 是大面积全宽面板，同样不透明度会罩成一片白雾（「像高斯模糊」），
-          // 降低罩子后背后内容透出更多、折射可见，才有玻璃的通透感。
-          settings: kAppGlassSurfaceSettings.copyWith(
-            glassColor: vinyl
-                ? scheme.surface.withValues(alpha: .55)
-                : const Color(0x1AFFFFFF),
-          ),
-          // 独立渲染层 + 与全局主题一致的 standard 质量（0.30.2 Skia 路径下
-          // premium 需要 blend group 多通道，且滚动时整条全宽面板逐帧重采样，
-          // 是滚动黑屏闪烁/掉帧的主要来源；Windows 端本就静态封顶 standard，
-          // 此改动仅影响 macOS 观感——折射略弱）。如偏好更通透的折射可改回
-          // premium，但需接受滚动时的重采样开销。
-          useOwnLayer: true,
-          quality: GlassQuality.standard,
-          child: const SizedBox.expand(),
-        );
-
         final bar = Padding(
           padding: padding,
           child: Container(
@@ -268,43 +236,23 @@ class MiniPlayerBar extends StatelessWidget {
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(radius),
-              child: GlassGate(
-                original: isBlurred
-                    ? Stack(
-                        children: [
-                          // 毛玻璃与内容分层：BackdropFilter 只负责把底下的
-                          // 页面背景模糊，内容（含逐字歌词）作为锐利层叠在毛玻璃
-                          // 之上。若把内容放进 BackdropFilter 内部，逐字歌词每帧
-                          // 动画都会触发整页重新模糊，底栏就会卡顿；分层后动画
-                          // 重绘只重绘内容层，不碰模糊层。
-                          //
-                          // BackdropFilter 不能放进 RepaintBoundary：它的结果依赖
-                          // 背后已经绘制的画面，桌面端窗口缩放/侧栏动画时若缓存
-                          // 该层，会复用旧位置的背景采样，形成整条播放栏重影。
-                          Positioned.fill(
-                            child: BackdropFilter(
-                              filter: ImageFilter.blur(
-                                sigmaX: blurStrength,
-                                sigmaY: blurStrength,
-                              ),
-                              child: const SizedBox.expand(),
+              child: isBlurred
+                  ? Stack(
+                      children: [
+                        // 模糊层与内容分离，避免逐字歌词动画触发背景重复采样。
+                        Positioned.fill(
+                          child: BackdropFilter(
+                            filter: ImageFilter.blur(
+                              sigmaX: blurStrength,
+                              sigmaY: blurStrength,
                             ),
+                            child: const SizedBox.expand(),
                           ),
-                          // 缓存锐利的前景内容，而不是依赖背景采样的模糊层。
-                          RepaintBoundary(child: content),
-                        ],
-                      )
-                    : content,
-                // 液体玻璃变体：玻璃面采样背后的页面背景做实时模糊，内容层
-                // （含逐字歌词动画）作为锐利层叠在玻璃之上、独立于玻璃的
-                // RepaintBoundary —— 动画重绘不触发玻璃重新采样。
-                glass: Stack(
-                  children: [
-                    Positioned.fill(child: glassSurface),
-                    inner,
-                  ],
-                ),
-              ),
+                        ),
+                        RepaintBoundary(child: content),
+                      ],
+                    )
+                  : content,
             ),
           ),
         );
@@ -459,6 +407,7 @@ class MiniPlayerInfo extends StatelessWidget {
   /// 封面与标题/歌词之间的间距。
   final double artworkGap;
   final bool desktopTypography;
+  final String? titleOverride;
 
   const MiniPlayerInfo({
     super.key,
@@ -469,6 +418,7 @@ class MiniPlayerInfo extends StatelessWidget {
     this.artwork,
     this.artworkGap = 11,
     this.desktopTypography = false,
+    this.titleOverride,
   });
 
   @override
@@ -482,6 +432,7 @@ class MiniPlayerInfo extends StatelessWidget {
         artwork: artwork,
         artworkGap: artworkGap,
         desktopTypography: desktopTypography,
+        titleOverride: titleOverride,
       );
     }
     return _SwipeableInfo(
@@ -491,6 +442,7 @@ class MiniPlayerInfo extends StatelessWidget {
       artwork: artwork,
       artworkGap: artworkGap,
       desktopTypography: desktopTypography,
+      titleOverride: titleOverride,
     );
   }
 }
@@ -502,6 +454,7 @@ class _InfoContent extends StatelessWidget {
   final Widget? artwork;
   final double artworkGap;
   final bool desktopTypography;
+  final String? titleOverride;
 
   const _InfoContent({
     required this.song,
@@ -510,6 +463,7 @@ class _InfoContent extends StatelessWidget {
     this.artwork,
     this.artworkGap = 11,
     this.desktopTypography = false,
+    this.titleOverride,
   });
 
   @override
@@ -542,15 +496,20 @@ class _InfoContent extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          song!.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 14,
-            height: desktopTypography ? 1.35 : null,
-            fontWeight: desktopTypography ? FontWeight.w600 : FontWeight.w700,
-            color: scheme.onSurface,
+        ValueListenableBuilder<bool>(
+          valueListenable: MiniPlayerInfoSettings.showLyricsInSubtitle,
+          builder: (context, showLyrics, _) => Text(
+            showLyrics ? (titleOverride ?? song!.title) : song!.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 14,
+              height: desktopTypography ? 1.35 : null,
+              fontWeight: desktopTypography
+                  ? FontWeight.w600
+                  : FontWeight.w700,
+              color: scheme.onSurface,
+            ),
           ),
         ),
         SizedBox(height: desktopTypography ? 3 : 2),
@@ -601,6 +560,7 @@ class _SwipeableInfo extends StatefulWidget {
   final Widget? artwork;
   final double artworkGap;
   final bool desktopTypography;
+  final String? titleOverride;
 
   const _SwipeableInfo({
     required this.song,
@@ -609,6 +569,7 @@ class _SwipeableInfo extends StatefulWidget {
     this.artwork,
     this.artworkGap = 11,
     this.desktopTypography = false,
+    this.titleOverride,
   });
 
   @override
@@ -824,6 +785,7 @@ class _SwipeableInfoState extends State<_SwipeableInfo>
             artwork: widget.artwork,
             artworkGap: widget.artworkGap,
             desktopTypography: widget.desktopTypography,
+            titleOverride: widget.titleOverride,
           ),
         ),
       ),

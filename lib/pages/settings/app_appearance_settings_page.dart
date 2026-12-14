@@ -22,7 +22,6 @@ class _AppAppearanceSettingsPageState extends State<AppAppearanceSettingsPage> {
     AppLayoutSettings.ensureLoaded();
     AppThemeSettings.ensureLoaded();
     AppBackgroundSettings.ensureLoaded();
-    AppGlassSettings.ensureLoaded();
     DesktopMiniPlayerSettings.ensureLoaded();
   }
 
@@ -326,8 +325,7 @@ class _AppAppearanceSettingsPageState extends State<AppAppearanceSettingsPage> {
                   );
                 },
               ),
-              // 流畅模式：低内存 Android 自动开启，关闭液体玻璃/模糊/流光等
-              // 重渲染效果；不改写这些效果自身的开关。
+              // 流畅模式：低内存 Android 自动开启，关闭模糊/流光等重渲染效果。
               ValueListenableBuilder<bool>(
                 valueListenable: AppPerformanceSettings.streamlinedMode,
                 builder: (context, enabled, _) {
@@ -335,7 +333,7 @@ class _AppAppearanceSettingsPageState extends State<AppAppearanceSettingsPage> {
                     title: '流畅模式',
                     subtitle:
                         '${AppPerformanceSettings.statusLabel}。'
-                        '关闭液体玻璃、高斯模糊、背景模糊与动态流光，适合低配设备',
+                        '关闭高斯模糊、背景模糊与动态流光，适合低配设备',
                     value: enabled,
                     onChanged: (value) {
                       AppPerformanceSettings.setStreamlinedMode(value);
@@ -618,129 +616,6 @@ class _AppAppearanceSettingsPageState extends State<AppAppearanceSettingsPage> {
                           },
                         ),
                     ],
-                  );
-                },
-              ),
-              // 液体玻璃：与「高斯模糊」互斥。开启时各界面使用液体玻璃材质
-              // （iOS 26 风格 shader 毛玻璃/高光/折射）并自动关闭高斯模糊；
-              // 关闭后回退为下方「高斯模糊/模糊强度」控制的 BackdropFilter 方案。
-              // TV 模式恒不生效（见 AppGlassSettings.effectiveEnabled）。
-              ListenableBuilder(
-                listenable: Listenable.merge([
-                  AppGlassSettings.liquidGlassEnabled,
-                  AppPerformanceSettings.streamlinedMode,
-                ]),
-                builder: (context, _) {
-                  final glassEnabled =
-                      AppGlassSettings.liquidGlassEnabled.value;
-                  return AppSettingSwitchTile(
-                    title: '液体玻璃',
-                    subtitle: AppPerformanceSettings.streamlinedMode.value
-                        ? '流畅模式下已关闭'
-                        : glassEnabled
-                        ? '导航栏、面板、控件等使用液体玻璃材质，可调节下方模糊强度与厚度'
-                        : '关闭后回退为原有的高斯模糊/实色面板',
-                    value: glassEnabled,
-                    onChanged: (value) {
-                      AppGlassSettings.setLiquidGlassEnabled(value);
-                    },
-                  );
-                },
-              ),
-              // 玻璃参数：仅液体玻璃开启时显示，调节即时生效。
-              ValueListenableBuilder<bool>(
-                valueListenable: AppGlassSettings.liquidGlassEnabled,
-                builder: (context, glassEnabled, _) {
-                  if (!glassEnabled) return const SizedBox.shrink();
-                  return Column(
-                    children: [
-                      const SizedBox(height: 8),
-                      ValueListenableBuilder<double>(
-                        valueListenable: AppGlassSettings.glassBlurStrength,
-                        builder: (context, value, _) {
-                          return AppSettingSlider(
-                            title: '玻璃模糊强度',
-                            description: '0 = 无模糊，16 = 最强模糊',
-                            value: value,
-                            min: 0,
-                            max: 16,
-                            divisions: 16,
-                            valueText: value == 0
-                                ? '关闭'
-                                : value.toStringAsFixed(0),
-                            onChanged: (next) {
-                              AppGlassSettings.setGlassBlur(next);
-                            },
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 4),
-                      ValueListenableBuilder<double>(
-                        valueListenable: AppGlassSettings.glassThickness,
-                        builder: (context, value, _) {
-                          return AppSettingSlider(
-                            title: '玻璃厚度',
-                            description: '影响折射强度与边缘高光',
-                            value: value,
-                            min: 0,
-                            max: 30,
-                            divisions: 30,
-                            valueText: value.toStringAsFixed(0),
-                            onChanged: (next) {
-                              AppGlassSettings.setGlassThickness(next);
-                            },
-                          );
-                        },
-                      ),
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: 8),
-              ListenableBuilder(
-                listenable: Listenable.merge([
-                  AppBackgroundSettings.panelBlurEnabled,
-                  AppPerformanceSettings.streamlinedMode,
-                ]),
-                builder: (context, _) {
-                  final blurEnabled =
-                      AppBackgroundSettings.panelBlurEnabled.value;
-                  return AppSettingSwitchTile(
-                    title: '高斯模糊',
-                    subtitle: AppPerformanceSettings.streamlinedMode.value
-                        ? '流畅模式下已关闭（含背景图模糊）'
-                        : blurEnabled
-                        ? '面板、底部音乐条等使用毛玻璃效果（会关闭液体玻璃）'
-                        : '关闭后所有高斯模糊渲染',
-                    value: blurEnabled,
-                    onChanged: (value) {
-                      AppBackgroundSettings.setPanelBlurEnabled(value);
-                    },
-                  );
-                },
-              ),
-              ValueListenableBuilder<bool>(
-                valueListenable: AppBackgroundSettings.panelBlurEnabled,
-                builder: (context, blurEnabled, _) {
-                  // 关闭「高斯模糊」→ 隐藏下方「模糊强度」滑块（避免显示无效的
-                  // 「已关闭」控件，对齐转码设置页的联动隐藏逻辑）。
-                  if (!blurEnabled) return const SizedBox.shrink();
-                  return ValueListenableBuilder<double>(
-                    valueListenable: AppBackgroundSettings.panelBlurStrength,
-                    builder: (context, value, _) {
-                      return AppSettingSlider(
-                        title: '模糊强度',
-                        description: '0 = 无模糊，32 = 最强模糊',
-                        value: value,
-                        min: 0,
-                        max: 32,
-                        divisions: 32,
-                        valueText: value == 0 ? '关闭' : value.toStringAsFixed(0),
-                        onChanged: (next) {
-                          AppBackgroundSettings.setPanelBlur(next);
-                        },
-                      );
-                    },
                   );
                 },
               ),

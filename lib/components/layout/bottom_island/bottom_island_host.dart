@@ -9,6 +9,7 @@ import '../../../pages/player/widgets/player_background.dart';
 import '../../../pages/player/widgets/player_bottom_panel.dart';
 import '../../common/artwork_widget.dart';
 import '../../player/sleeve_artwork.dart';
+import '../../player/mini_player/mini_player_bar.dart';
 import '../../feedback/app_toast.dart';
 import '../modern_navigation_bar.dart';
 import 'bottom_island_layout.dart';
@@ -367,63 +368,52 @@ class _MiniPlayer extends StatelessWidget {
                 ),
               )
             : ArtworkWidget(song: song, size: size, borderRadius: 0));
-    final artist = song?.artistDisplayName.trim() ?? '';
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Semantics(
-          onLongPressHint: '播放队列',
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onVerticalDragEnd: (details) {
+        // 上滑打开完整播放页；水平滑动仍交给 MiniPlayerInfo 切歌。
+        if ((details.primaryVelocity ?? 0) < -250) {
+          onOpen?.call();
+        }
+      },
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Semantics(
+            onLongPressHint: '播放队列',
           child: InkWell(
             key: const ValueKey('island-open-player'),
             splashFactory: NoSplash.splashFactory,
             highlightColor: tokens.textPrimary.withValues(alpha: 0.05),
-            onTap: enabled ? onOpen : null,
+            onTap: null,
             onLongPress: enabled ? onQueue : null,
             child: Padding(
               padding: const EdgeInsets.only(left: AppSpace.page, right: 8),
               child: Row(
                 children: [
-                  _PlayingBuilder(
-                    player: player,
-                    fixed: playing,
-                    builder: (context, isPlaying, _) => SleeveArtwork(
-                      size: size,
-                      playing: enabled && isPlaying,
-                      borderRadius: radius,
-                      tint: coverColor,
-                      cover: cover,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpace.sm),
                   Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          song?.title ?? '未在播放',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppType.subhead.copyWith(
-                            fontWeight: FontWeight.w600,
-                            height: 1.25,
-                            color: enabled
-                                ? tokens.textPrimary
-                                : tokens.textSecondary,
-                          ),
+                    child: MiniPlayerInfo(
+                      song: song,
+                      enableSwipe: true,
+                      player: player ?? PlayerService.instance,
+                      onOpenPlayer: onOpen ?? () {},
+                      titleOverride: song == null
+                          ? '未在播放'
+                          : song.artistDisplayName.trim().isEmpty
+                          ? song.title
+                          : '${song.title} - ${song.artistDisplayName.trim()}',
+                      artworkGap: AppSpace.sm,
+                      artwork: _PlayingBuilder(
+                        player: player,
+                        fixed: playing,
+                        builder: (context, isPlaying, _) => SleeveArtwork(
+                          size: size,
+                          playing: enabled && isPlaying,
+                          borderRadius: radius,
+                          tint: coverColor,
+                          cover: cover,
                         ),
-                        if (artist.isNotEmpty)
-                          Text(
-                            artist,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppType.footnote.copyWith(
-                              height: 1.25,
-                              color: tokens.textSecondary,
-                            ),
-                          ),
-                      ],
+                      ),
                     ),
                   ),
                   _PlayPauseButton(
@@ -443,15 +433,16 @@ class _MiniPlayer extends StatelessWidget {
           ),
         ),
         // 时间线：内容与底栏的分界，同时是进度，两端对齐页面边距。
-        if (enabled)
-          Positioned(
-            left: AppSpace.page,
-            right: AppSpace.page,
-            top: 0,
-            height: 2,
-            child: _ProgressLine(player: player, fixed: progress),
-          ),
-      ],
+          if (enabled)
+            Positioned(
+              left: AppSpace.page,
+              right: AppSpace.page,
+              top: 0,
+              height: 2,
+              child: _ProgressLine(player: player, fixed: progress),
+            ),
+        ],
+      ),
     );
   }
 }

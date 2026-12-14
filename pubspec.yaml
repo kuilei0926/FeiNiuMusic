@@ -79,7 +79,6 @@ dependencies:
   # Windows 桌面端 sqflite 需走 ffi（系统 winsqlite3.dll）。从 dev 提升为
   # 正式依赖：仅 Windows 构建/运行时使用，Android 不受影响。
   sqflite_common_ffi: ^2.4.2
-  liquid_glass_widgets: ^0.30.1
   tray_manager: ^0.5.3
   window_manager: ^0.5.2
   screen_retriever: ^0.2.2
