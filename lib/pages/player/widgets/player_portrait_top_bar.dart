@@ -9,6 +9,7 @@ import 'player_background.dart';
 import '../../settings/player_background_image_settings.dart';
 import '../../../app/theme/player_art.dart';
 import '../../../components/player/player_spectrum.dart';
+import 'cast_button.dart';
 import '../../../components/feedback/app_toast.dart';
 import '../../../app/state/song_state.dart';
 import 'player_typography.dart';
@@ -30,8 +31,8 @@ class PlayerPortraitTopBar extends StatelessWidget {
     this.onClose,
   });
 
-  /// 两侧预留宽度：左侧给桌面端浮层返回按钮，右侧给投屏按钮，标题保持居中。
-  static const double _sideSlot = 56;
+  /// 两侧等宽预留，右侧容纳投屏与更多按钮，标题保持居中。
+  static const double _sideSlot = 88;
 
   double _pageProgress() {
     if (!pageController.hasClients) return 0;
@@ -92,12 +93,32 @@ class PlayerPortraitTopBar extends StatelessWidget {
                 ),
                 SizedBox(
                   width: _sideSlot,
-                  child: Center(
-                    child: IconButton(
-                      tooltip: '切换播放页风格',
-                      onPressed: () => showPlayerStylePicker(context, songSignal: songSignal),
-                      icon: const Icon(Icons.more_horiz_rounded),
-                    ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      CastButton(songSignal: songSignal),
+                      SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: IconButton(
+                          visualDensity: const VisualDensity(
+                            horizontal: -4,
+                            vertical: -4,
+                          ),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 40,
+                            height: 40,
+                          ),
+                          tooltip: '切换播放页风格',
+                          onPressed: () => showPlayerStylePicker(
+                            context,
+                            songSignal: songSignal,
+                          ),
+                          icon: const Icon(Icons.more_horiz_rounded),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
