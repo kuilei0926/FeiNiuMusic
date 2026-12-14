@@ -26,7 +26,6 @@ ThemeData _theme(Brightness brightness) =>
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    AppGlassSettings.liquidGlassEnabled.value = false;
     AppBackgroundSettings.panelBlurEnabled.value = false;
   });
 
