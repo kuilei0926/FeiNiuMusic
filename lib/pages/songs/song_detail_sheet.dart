@@ -16,6 +16,7 @@ import '../../app/state/song_state.dart';
 import '../../components/common/app_list_tile.dart';
 import '../../components/dialog/app_dialog.dart';
 import '../../components/feedback/app_toast.dart';
+import '../library/folders_page.dart';
 import '../library/library_detail_pages.dart';
 import '../library/playlists_page.dart';
 import '../player/widgets/player_bottom_panel.dart';
@@ -57,6 +58,7 @@ class SongDetailSheet extends StatefulWidget {
 
 class _SongDetailSheetState extends State<SongDetailSheet> {
   bool _deleting = false;
+  bool _openingFolder = false;
 
   @override
   void initState() {
@@ -210,6 +212,36 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
     }
   }
 
+  /// 根据曲目 metadata 中的音频绝对路径，复用文件夹页面打开所在目录。
+  Future<void> _openSongFolder() async {
+    if (_openingFolder) return;
+    setState(() => _openingFolder = true);
+    try {
+      final path = await FeiNiuApiClient.instance.getTrackAudioPath(
+        widget.song.id,
+      );
+      if (!mounted) return;
+      final separator = path.lastIndexOf('/');
+      final folderPath = separator <= 0 ? '/' : path.substring(0, separator);
+      final navigator = Navigator.of(context);
+      navigator.pop();
+      await navigator.push(
+        MaterialPageRoute(
+          builder: (_) => FoldersPage(initialPath: folderPath),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      AppToast.show(
+        context,
+        error.toString().replaceFirst('Exception: ', ''),
+        type: ToastType.error,
+      );
+    } finally {
+      if (mounted) setState(() => _openingFolder = false);
+    }
+  }
+
   Future<void> _showDeleteOptions() async {
     if (_deleting) return;
     final operation = await showModalBottomSheet<_SongDeleteOperation>(
@@ -343,6 +375,19 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
                           ),
                         ],
                       ),
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      tooltip: '打开所在文件夹',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: _openingFolder ? null : _openSongFolder,
+                      icon: _openingFolder
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.folder_open_rounded),
                     ),
                   ],
                 ),
