@@ -277,6 +277,8 @@ class LyricStyle {
     }
     if (lineGap != other.lineGap ||
         contentPadding != other.contentPadding ||
+        lineTextAlign != other.lineTextAlign ||
+        contentAlignment != other.contentAlignment ||
         translationLineGap != other.translationLineGap) {
       return RenderComparison.layout;
     }

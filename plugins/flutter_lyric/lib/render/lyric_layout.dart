@@ -227,14 +227,17 @@ class LyricLayout {
       final textPainter = TextPainter(
         textAlign: style.lineTextAlign,
         textDirection: TextDirection.ltr,
+        textWidthBasis: TextWidthBasis.parent,
       );
       final activeTextPainter = TextPainter(
         textAlign: style.lineTextAlign,
         textDirection: TextDirection.ltr,
+        textWidthBasis: TextWidthBasis.parent,
       );
       final translationTextPainter = TextPainter(
         textAlign: style.lineTextAlign,
         textDirection: TextDirection.ltr,
+        textWidthBasis: TextWidthBasis.parent,
       );
       textPainter.text = TextSpan(text: line.text, style: style.textStyle);
       textPainter.layout(maxWidth: maxWidth);

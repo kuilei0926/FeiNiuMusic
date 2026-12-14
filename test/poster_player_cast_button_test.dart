@@ -22,7 +22,7 @@ void main() {
     AppLayoutSettings.resetForTest();
   });
 
-  testWidgets('海报模式在封面右上角显示投屏按钮', (tester) async {
+  testWidgets('海报模式投屏按钮位于右上角更多按钮左侧', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     tester.view.physicalSize = const Size(390, 844);
@@ -34,9 +34,13 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.byIcon(Icons.cast), findsOneWidget);
-    final buttonRect = tester.getRect(find.byIcon(Icons.cast));
-    expect(buttonRect.center.dx, greaterThan(340));
+    final castButton = find.byTooltip('投屏');
+    final moreButton = find.byTooltip('切换播放页风格');
+    expect(castButton, findsOneWidget);
+    expect(moreButton, findsOneWidget);
+    final buttonRect = tester.getRect(castButton);
+    final moreRect = tester.getRect(moreButton);
+    expect(buttonRect.center.dx, lessThan(moreRect.center.dx));
     expect(buttonRect.center.dy, lessThan(80));
     expect(tester.takeException(), isNull);
     debugDefaultTargetPlatformOverride = null;

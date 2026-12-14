@@ -42,6 +42,7 @@ class PlayerBackgroundSettings {
   static const String _prefsHueShift = 'gradient_hue_shift';
   static const String _prefsRoundCover = 'player_round_cover';
   static const String _prefsRotateCover = 'player_rotate_cover';
+  static const String _prefsRotatingRoundCover = 'player_rotating_round_cover';
   static const _prefsImagePath = 'player_background_image_path';
   static const _prefsImageMask = 'player_background_image_mask';
   static const _prefsImageBlur = 'player_background_image_blur';
@@ -60,7 +61,9 @@ class PlayerBackgroundSettings {
   static const double defaultHueShift = 30.0;
 
   static final ValueNotifier<double> hueShift = ValueNotifier(defaultHueShift);
+  /// 默认样式的黑胶封套开关，与旋转封面样式的圆形裁切独立。
   static final ValueNotifier<bool> roundCover = ValueNotifier(true);
+  static final ValueNotifier<bool> rotatingRoundCover = ValueNotifier(true);
   static final ValueNotifier<bool> rotateCover = ValueNotifier(true);
 
   /// 生效的动态流光：流畅模式下关闭，播放页回退为静态底色
@@ -119,8 +122,9 @@ class PlayerBackgroundSettings {
     hueShift.value = prefs.getDouble(_prefsHueShift) ?? defaultHueShift;
     // 默认黑胶唱片样式并旋转。
     roundCover.value = prefs.getBool(_prefsRoundCover) ?? true;
-    rotateCover.value =
-        (prefs.getBool(_prefsRotateCover) ?? true) && roundCover.value;
+    rotatingRoundCover.value =
+        prefs.getBool(_prefsRotatingRoundCover) ?? true;
+    rotateCover.value = prefs.getBool(_prefsRotateCover) ?? true;
   }
 
   static Future<void> setImagePath(String? path) async {
@@ -156,6 +160,7 @@ class PlayerBackgroundSettings {
     saturation.value = 1.2;
     hueShift.value = defaultHueShift;
     roundCover.value = true;
+    rotatingRoundCover.value = true;
     rotateCover.value = true;
     imagePath.value = null;
     imageMaskOpacity.value = 0.4;
@@ -190,15 +195,12 @@ class PlayerBackgroundSettings {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_prefsRoundCover, value);
     roundCover.value = value;
-    // 打开圆形封面时联动开启旋转封面；关闭圆形封面时同时关闭旋转封面
-    // （旋转封面仅对圆形封面有意义）。
-    if (value && !rotateCover.value) {
-      await prefs.setBool(_prefsRotateCover, true);
-      rotateCover.value = true;
-    } else if (!value && rotateCover.value) {
-      await prefs.setBool(_prefsRotateCover, false);
-      rotateCover.value = false;
-    }
+  }
+
+  static Future<void> setRotatingRoundCover(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_prefsRotatingRoundCover, value);
+    rotatingRoundCover.value = value;
   }
 
   static Future<void> setRotateCover(bool value) async {

@@ -13,6 +13,7 @@ import '../../app/router/app_router.dart';
 import '../../app/services/lyrics/lyrics_service.dart';
 import '../../app/services/player_service.dart';
 import '../../app/state/settings_state.dart';
+import '../../components/player/player_spectrum.dart';
 import '../../app/state/song_state.dart';
 import '../../app/theme/app_tokens.dart';
 import '../../app/tv/tv_ui_scale.dart';
@@ -21,8 +22,8 @@ import '../../components/common/artwork_widget.dart';
 import '../../components/player/lyric_preview.dart';
 import '../../components/player/sleeve_artwork.dart';
 import '../../components/player/vinyl_record.dart';
+import '../../components/player/theme_stage.dart';
 import 'lyrics/lyric_view.dart';
-import 'widgets/cast_button.dart';
 import 'widgets/player_audio_spec.dart';
 import 'widgets/player_background.dart';
 import 'widgets/player_bottom_panel.dart';
@@ -58,6 +59,7 @@ class _PlayerPageState extends State<PlayerPage>
   @override
   void initState() {
     super.initState();
+    PlayerStyleSettings.ensureLoaded();
     _applyPlayerOrientations();
     // 播放页路由激活标记：TV 模式据此隐藏侧栏与迷你播放器。
     // 延迟到首帧后设置：initState 在 build 阶段执行，此时直接改
@@ -246,11 +248,16 @@ class _PlayerPageState extends State<PlayerPage>
                             onVerticalDragUpdate: _handleDismissDragUpdate,
                             onVerticalDragEnd: _handleDismissDragEnd,
                             onVerticalDragCancel: _handleDismissDragCancel,
-                            child: isPoster || isLandscapePlayer
+                            child: isLandscapePlayer
                                 ? const SizedBox.shrink()
-                                : PlayerPortraitTopBar(
-                                    songSignal: _player.currentSongSignal,
-                                    pageController: _pageController,
+                                : SafeArea(
+                                    top: true,
+                                    bottom: false,
+                                    child: PlayerPortraitTopBar(
+                                      songSignal: _player.currentSongSignal,
+                                      pageController: _pageController,
+                                      onClose: _closePlayer,
+                                    ),
                                   ),
                           ),
                           Expanded(
@@ -294,11 +301,15 @@ class _PlayerPageState extends State<PlayerPage>
                                                 bottom: bottomInset,
                                               ),
                                               child: const PlayerLyricsView(
+                                                // 独立歌词页使用自己的对齐设置，不跟随播放页歌词位置。
+                                                usePlayerAlignment: false,
                                                 showControls: true,
                                                 fadeEdges: true,
                                               ),
                                             )
                                           : const PlayerLyricsView(
+                                              // 独立歌词页使用自己的对齐设置，不跟随播放页歌词位置。
+                                              usePlayerAlignment: false,
                                               showControls: true,
                                               fadeEdges: true,
                                             ),
@@ -311,6 +322,21 @@ class _PlayerPageState extends State<PlayerPage>
                   },
                 ),
               ),
+              if (isLandscapePlayer)
+                Positioned(
+                  top: 8,
+                  right: 12,
+                  child: SafeArea(
+                    child: IconButton(
+                      tooltip: '切换播放页风格',
+                      style: IconButton.styleFrom(
+                        backgroundColor: Theme.of(context).colorScheme.surface,
+                      ),
+                      onPressed: () => showPlayerStylePicker(context, songSignal: _player.currentSongSignal),
+                      icon: const Icon(Icons.palette_outlined),
+                    ),
+                  ),
+                ),
               ValueListenableBuilder<PlayerStylePreset>(
                 valueListenable: PlayerStyleSettings.stylePreset,
                 builder: (context, stylePreset, _) {
@@ -423,27 +449,77 @@ class _MobilePlayerLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     // 封面占满「面板上方」的全部剩余空间并居中；封面本身会按可用高度收缩
     // （见 _PlayerArtwork），矮屏/大字体机型下也不会把下方控制区挤出屏幕。
+    final isClassic =
+        stylePreset == PlayerStylePreset.classic ||
+        stylePreset == PlayerStylePreset.rotating;
+    final isImmersive = stylePreset == PlayerStylePreset.immersive;
+    final isMagazine = stylePreset == PlayerStylePreset.magazine;
+    final isCenteredStyle = {
+      PlayerStylePreset.vinyl,
+      PlayerStylePreset.cassette,
+      PlayerStylePreset.silk,
+      PlayerStylePreset.planet,
+      PlayerStylePreset.pendolo,
+      PlayerStylePreset.rotating,
+    }.contains(stylePreset);
+
+    Widget artwork = Center(
+      child: isClassic
+          ? _PlayerArtwork(
+              songSignal: player.currentSongSignal,
+              stylePreset: stylePreset,
+            )
+          : _ThemeStageArtwork(player: player, stylePreset: stylePreset),
+    );
+
+    final header = PlayerHeader(
+      songSignal: player.currentSongSignal,
+      stylePreset: stylePreset,
+      showCastButton: false,
+      centered: isImmersive || isCenteredStyle,
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
+    );
+
     return Column(
       children: [
         Expanded(
-          child: Center(
-            child: _PlayerArtwork(
-              songSignal: player.currentSongSignal,
-              stylePreset: stylePreset,
-            ),
-          ),
+          child: isImmersive
+              ? Column(
+                  children: [
+                    header,
+                    Expanded(child: artwork),
+                  ],
+                )
+              : isMagazine
+                  ? Column(
+                      children: [
+                        PlayerHeader(
+                          songSignal: player.currentSongSignal,
+                          stylePreset: stylePreset,
+                          showCastButton: false,
+                          centered: true,
+                          // 保留上游杂志封面的 24px 左右留白；
+                          // 标题仍在留白内使用完整宽度进行位置调整。
+                          padding: const EdgeInsets.fromLTRB(24, 18, 24, 12),
+                        ),
+                        Expanded(
+                          child: Padding(
+                            // 标题独立放在封面上方；封面使用剩余区域的完整尺寸。
+                            padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+                            child: Center(child: artwork),
+                          ),
+                        ),
+                      ],
+                    )
+                  : artwork,
         ),
-        // 标题紧贴控制区：封面 → 歌曲信息 → 进度/控制，视线自上而下一条线。
-        PlayerHeader(
-          songSignal: player.currentSongSignal,
-          stylePreset: stylePreset,
-          showCastButton: false,
-          padding: const EdgeInsets.fromLTRB(32, 20, 24, 4),
-        ),
+        if (!isImmersive && !isMagazine) header,
         PlayerBottomPanel(
           player: player,
           stylePreset: stylePreset,
           onTapLyrics: onTapLyrics,
+          showMiniLyrics: stylePreset != PlayerStylePreset.pendolo,
+          compact: MediaQuery.sizeOf(context).height < 600,
           bottomPanelFocus: bottomPanelFocus,
         ),
       ],
@@ -526,28 +602,47 @@ class _LandscapePlayerLayoutState extends State<_LandscapePlayerLayout> {
     return Padding(
       key: const ValueKey('landscape-player-layout'),
       padding: EdgeInsets.fromLTRB(horizontalPadding, 8, horizontalPadding, 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Column(
         children: [
+          ValueListenableBuilder<bool>(
+            valueListenable: PlayerStyleSettings.topSpectrum,
+            builder: (context, enabled, _) => enabled
+                ? const PlayerSpectrum()
+                : const SizedBox.shrink(),
+          ),
           Expanded(
-            flex: 5,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  flex: 5,
             child: size.height < shortHeightThreshold
                 ? _buildOverlayColumn(context, compact: compact)
                 : _buildStackedColumn(compact: compact),
           ),
           SizedBox(width: gap),
-          const Expanded(flex: 6, child: PlayerLyricsView(fadeEdges: true)),
+                const Expanded(flex: 6, child: PlayerLyricsView(fadeEdges: true, usePlayerAlignment: true)),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
 
   Widget _artwork() {
-    return _PlayerArtwork(
-      key: const ValueKey('landscape-player-artwork'),
-      songSignal: widget.player.currentSongSignal,
-      stylePreset: widget.stylePreset,
-    );
+    return widget.stylePreset == PlayerStylePreset.classic ||
+            widget.stylePreset == PlayerStylePreset.rotating ||
+            widget.stylePreset == PlayerStylePreset.poster
+        ? _PlayerArtwork(
+            key: const ValueKey('landscape-player-artwork'),
+            songSignal: widget.player.currentSongSignal,
+            stylePreset: widget.stylePreset,
+          )
+        : _ThemeStageArtwork(
+            player: widget.player,
+            stylePreset: widget.stylePreset,
+          );
   }
 
   Widget _bottomPanel({required bool compact}) {
@@ -578,6 +673,7 @@ class _LandscapePlayerLayoutState extends State<_LandscapePlayerLayout> {
             PlayerHeader(
               songSignal: widget.player.currentSongSignal,
               stylePreset: widget.stylePreset,
+              centered: widget.stylePreset == PlayerStylePreset.rotating,
             ),
             ConstrainedBox(
               constraints: BoxConstraints(maxHeight: panelMaxHeight),
@@ -660,7 +756,7 @@ class _PosterPlayerLayout extends StatelessWidget {
     // 海报大封面高度：默认等于屏宽，封面完整呈现为正方形；矮屏/大字体
     // 机型下必须给底部控制区留足空间，否则底部内容溢出被裁掉。
     final heroIdeal = mq.size.width.clamp(270.0, 430.0);
-    final heroMax = mq.size.height - 356.0;
+    final heroMax = mq.size.height - 364.0;
     final hero = heroIdeal > heroMax ? heroMax : heroIdeal;
     final headerPad = mq.size.height < 760 ? 12.0 : 18.0;
     final bottomPad = bottomInset > 20 ? bottomInset + 8.0 : 18.0;
@@ -691,23 +787,40 @@ class _PosterPlayerLayout extends StatelessWidget {
                   children: [
                     Skeletonizer(
                       enabled: song == null,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: PlayerTypography.title(scheme),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            artist,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: PlayerTypography.subtitle(scheme),
-                          ),
-                        ],
+                      child: ValueListenableBuilder<double>(
+                        valueListenable: PlayerStyleSettings.titlePosition,
+                        builder: (context, position, _) => LayoutBuilder(
+                          builder: (context, constraints) {
+                                            return Align(
+                              alignment: Alignment(-1 + 2 * position, 0),
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+                                child: IntrinsicWidth(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: position == .5 ? TextAlign.center : TextAlign.left,
+                                    style: PlayerTypography.title(scheme),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    artist,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: position == .5 ? TextAlign.center : TextAlign.left,
+                                    style: PlayerTypography.subtitle(scheme),
+                                  ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                       ),
                     ),
                     // 歌词预览：弹性占满「标题之下、控制区之上」的剩余空间，
@@ -774,7 +887,6 @@ class _PosterArtwork extends StatelessWidget {
   Widget build(BuildContext context) {
     return Watch.builder(
       builder: (context) {
-        final topPad = MediaQuery.paddingOf(context).top;
         // 遮罩深浅跟随状态栏图标亮度（app.dart 按主题设置图标颜色）。
         final isDark = Theme.of(context).brightness == Brightness.dark;
         // 封面就是封套正面：整幅方形、边缘利落，不做磨砂和渐隐。
@@ -799,15 +911,6 @@ class _PosterArtwork extends StatelessWidget {
                     ],
                     stops: const [0.0, 0.45],
                   ),
-                ),
-              ),
-              Positioned(
-                top: topPad + 8,
-                right: 12,
-                child: Material(
-                  color: Colors.transparent,
-                  shape: const CircleBorder(),
-                  child: CastButton(songSignal: songSignal),
                 ),
               ),
             ],
@@ -1156,8 +1259,10 @@ class _PlayerArtwork extends StatelessWidget {
         final isTv = AppLayoutSettings.tvMode.value;
         return ValueListenableBuilder<bool>(
           valueListenable: PlayerBackgroundSettings.roundCover,
-          builder: (context, roundCover, _) => Watch.builder(
-            builder: (context) {
+          builder: (context, roundCover, _) => ValueListenableBuilder<bool>(
+            valueListenable: PlayerBackgroundSettings.rotatingRoundCover,
+            builder: (context, rotatingRoundCover, _) => Watch.builder(
+              builder: (context) {
               final song = songSignal.value;
               final spec = _ArtworkSpec.fromPreset(
                 stylePreset,
@@ -1177,7 +1282,11 @@ class _PlayerArtwork extends StatelessWidget {
                     final size = boxSize < constraints.maxHeight
                         ? boxSize
                         : constraints.maxHeight;
-                    if (roundCover && song != null) {
+                    final rotatingStyle = stylePreset == PlayerStylePreset.rotating;
+                    final useRoundCover = rotatingStyle
+                        ? rotatingRoundCover
+                        : roundCover;
+                    if (useRoundCover && !rotatingStyle && song != null) {
                       // 封套 + 滑出的唱片共占 1 + peekRatio 个封套宽。
                       final sleeve = math.min(
                         size,
@@ -1187,7 +1296,9 @@ class _PlayerArtwork extends StatelessWidget {
                         child: _SleeveRecordArtwork(song: song, size: sleeve),
                       );
                     }
-                    final radius = spec.borderRadius;
+                    final radius = rotatingStyle
+                        ? (useRoundCover ? size / 2 : 0.0)
+                        : spec.borderRadius;
                     final border = BorderRadius.circular(radius);
                     final Widget artwork;
                     if (song == null) {
@@ -1195,6 +1306,8 @@ class _PlayerArtwork extends StatelessWidget {
                     } else {
                       artwork = _RotatingArtwork(
                         song: song,
+                        forceRotation: false,
+                        allowRotation: rotatingStyle && rotatingRoundCover,
                         buildArtwork: (context, onCoverAvailable) =>
                             ArtworkWidget(
                               song: song,
@@ -1231,8 +1344,66 @@ class _PlayerArtwork extends StatelessWidget {
                   },
                 ),
               );
-            },
+              },
+            ),
           ),
+        );
+      },
+    );
+  }
+}
+
+class _ThemeStageArtwork extends StatelessWidget {
+  const _ThemeStageArtwork({
+    required this.player,
+    required this.stylePreset,
+  });
+
+  final PlayerService player;
+  final PlayerStylePreset stylePreset;
+
+  @override
+  Widget build(BuildContext context) {
+    return Watch.builder(
+      builder: (context) {
+        final song = player.currentSongSignal.value;
+        final position = player.positionSignal.value.inMilliseconds;
+        final reportedDuration =
+            player.durationSignal.value?.inMilliseconds ?? 0;
+        final duration = reportedDuration > 0
+            ? reportedDuration
+            : (song?.durationMs ?? 0);
+        final progress = duration > 0
+            ? (position / duration).clamp(0.0, 1.0).toDouble()
+            : 0.0;
+        final lyrics = LyricsService.instance.lyricModelSignal.value?.lines
+                .map((line) => line.text)
+                .where((line) => line.trim().isNotEmpty)
+                .toList(growable: false) ??
+            const <String>[];
+        final active = LyricsService.instance.activeIndexSignal.value
+            .clamp(0, lyrics.isEmpty ? 0 : lyrics.length - 1).toInt();
+        return ThemeStage(
+          style: stylePreset,
+          song: song,
+          playing: player.isPlayingSignal.value,
+          progress: progress,
+          lines: lyrics,
+          active: active,
+          cover: song == null
+              ? const _ArtworkPlaceholder(
+                  border: BorderRadius.all(Radius.circular(18)),
+                  label: '',
+                )
+              : ArtworkWidget(
+                  song: song,
+                  size: 320,
+                  borderRadius: 18,
+                  placeholder: _ArtworkPlaceholder(
+                    border: BorderRadius.circular(18),
+                    label: song.title,
+                  ),
+                ),
         );
       },
     );
@@ -1263,7 +1434,7 @@ class _ArtworkSpec {
           horizontalInset: 0,
           maxSize: isTv ? 640 : (isTablet ? 360 : double.infinity),
         );
-      case PlayerStylePreset.classic:
+      default:
         return _ArtworkSpec(
           borderRadius: 16,
           horizontalInset: 32,
@@ -1397,8 +1568,15 @@ class _RotatingArtwork extends StatefulWidget {
   /// [onCoverAvailableChanged] 由 [ArtworkWidget] 在真实封面解码成功时回调
   /// true，占位 / 加载失败时回调 false。
   final Widget Function(BuildContext, ValueChanged<bool>) buildArtwork;
+  final bool forceRotation;
+  final bool allowRotation;
 
-  const _RotatingArtwork({required this.song, required this.buildArtwork});
+  const _RotatingArtwork({
+    required this.song,
+    required this.buildArtwork,
+    this.forceRotation = false,
+    this.allowRotation = true,
+  });
 
   @override
   State<_RotatingArtwork> createState() => _RotatingArtworkState();
@@ -1431,7 +1609,8 @@ class _RotatingArtworkState extends State<_RotatingArtwork> {
         AppPerformanceSettings.streamlinedMode,
       ]),
       builder: (context, child) {
-        final rotateEnabled = PlayerBackgroundSettings.effectiveRotateCover;
+        final rotateEnabled = widget.allowRotation &&
+            (widget.forceRotation || PlayerBackgroundSettings.effectiveRotateCover);
         return _RotatingCover(
           enabled: rotateEnabled,
           spinning:

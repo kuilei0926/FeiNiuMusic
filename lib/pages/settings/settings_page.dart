@@ -81,15 +81,6 @@ class _SettingsPageState extends State<SettingsPage> {
                       AppRoutes.appAppearanceSettings,
                     ),
                   ),
-                  AppSettingTile(
-                    leading: const Icon(Icons.album_outlined),
-                    title: '播放器外观',
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => Navigator.pushNamed(
-                      context,
-                      AppRoutes.playerAppearanceSettings,
-                    ),
-                  ),
                 ],
               ),
               const SizedBox(height: 16),

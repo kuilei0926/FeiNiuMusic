@@ -28,7 +28,6 @@ class SongDetailSheet extends StatefulWidget {
   final VoidCallback? onDeleted;
   final ValueChanged<String>? onOpenArtist;
   final ValueChanged<String>? onOpenAlbum;
-  final VoidCallback? onOpenPlayerAppearanceSettings;
 
   /// 额外操作项（如「移出最近播放」），渲染在「添加到歌单」之后。
   /// 由调用方决定是否传，避免所有入口都显示。
@@ -48,7 +47,6 @@ class SongDetailSheet extends StatefulWidget {
     this.onDeleted,
     this.onOpenArtist,
     this.onOpenAlbum,
-    this.onOpenPlayerAppearanceSettings,
     this.extraActions,
     this.showPlayerControls = false,
   });
@@ -359,7 +357,7 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
               ],
               AppListTile(
                 leading: const Icon(Icons.queue_play_next),
-                title: '下一首播放',
+                title: '下首播放',
                 onTap: () async {
                   final api = FeiNiuApiClient.instance;
                   final streamUrl = api.baseUrl.isNotEmpty
@@ -374,7 +372,7 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
               ),
               AppListTile(
                 leading: const Icon(Icons.add_to_photos_outlined),
-                title: '添加到歌单',
+                title: '添加歌单',
                 onTap: () async {
                   await showAddToPlaylistDialog(context, songIds: [song.id]);
                   if (!context.mounted) return;
@@ -383,7 +381,7 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
               ),
               AppListTile(
                 leading: const Icon(Icons.edit_outlined),
-                title: '编辑歌曲信息',
+                title: '编辑歌曲',
                 onTap: () async {
                   final nav = Navigator.of(context);
                   nav.pop(); // 关闭详情 sheet
@@ -398,16 +396,6 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
                 },
               ),
               if (widget.extraActions != null) ...widget.extraActions!,
-              if (widget.onOpenPlayerAppearanceSettings != null)
-                AppListTile(
-                  leading: const Icon(Icons.tune_rounded),
-                  title: '播放器界面设置',
-                  onTap: () {
-                    final nav = Navigator.of(context);
-                    nav.pop();
-                    widget.onOpenPlayerAppearanceSettings?.call();
-                  },
-                ),
               AppListTile(
                 leading: Icon(
                   Icons.delete_outline_rounded,
