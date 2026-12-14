@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:feiniu_music/app/state/settings_glass_state.dart';
 import 'package:feiniu_music/app/state/settings_layout_state.dart';
 import 'package:feiniu_music/components/common/app_default_text_style.dart';
 import 'package:feiniu_music/components/layout/modern_navigation_bar.dart';
@@ -42,7 +41,6 @@ void main() {
   });
 
   tearDown(() {
-    AppGlassSettings.liquidGlassEnabled.value = false;
     AppLayoutSettings.resetForTest();
   });
 
@@ -65,9 +63,7 @@ void main() {
     );
   }
 
-  for (final glass in <bool>[false, true]) {
-    testWidgets('外壳层底栏文字不带兜底下划线（玻璃=$glass）', (tester) async {
-      AppGlassSettings.liquidGlassEnabled.value = glass;
+  testWidgets('外壳层底栏文字不带兜底下划线', (tester) async {
 
       await tester.pumpWidget(shellHarness());
       await tester.pump();
@@ -76,8 +72,7 @@ void main() {
         tester,
         '底栏文字不应带下划线（MaterialApp 兜底样式为黄色双下划线）',
       );
-    });
-  }
+  });
 
   testWidgets('底栏组件自身不依赖外部 Material 祖先', (tester) async {
     // 不套 AppDefaultTextStyle：验证组件自己就提供了基准文字样式。
