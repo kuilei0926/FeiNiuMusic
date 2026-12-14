@@ -6,6 +6,7 @@ import 'package:feiniu_music/app/services/player_service.dart';
 import 'package:feiniu_music/app/state/settings_state.dart';
 import 'package:feiniu_music/app/state/song_state.dart';
 import 'package:feiniu_music/components/player/mini_player/mini_player_bar.dart';
+import 'package:feiniu_music/pages/player/player_page.dart';
 
 void main() {
   setUp(() {
@@ -34,14 +35,15 @@ void main() {
     );
   }
 
-  testWidgets('上滑底部播放器打开播放界面', (tester) async {
+  testWidgets('上滑底部播放器跟手展开播放页抽屉', (tester) async {
     var opened = 0;
     await tester.pumpWidget(buildBar(onOpenPlayer: () => opened++));
 
     await tester.drag(find.byType(MiniPlayerBar), const Offset(0, -80));
     await tester.pumpAndSettle();
 
-    expect(opened, 1);
+    expect(opened, 0);
+    expect(find.byType(PlayerPage), findsOneWidget);
   });
 
   testWidgets('下滑底部播放器不打开播放界面', (tester) async {
@@ -52,6 +54,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(opened, 0);
+    expect(find.byType(PlayerPage), findsNothing);
   });
 
   testWidgets('右滑浮现「上一曲」提示', (tester) async {
