@@ -75,6 +75,24 @@ class FeiNiuFolderService {
     );
   }
 
+  /// 从当前有效的文件夹列表缓存中查找曲目音频路径，不触发网络请求。
+  String? findCachedTrackPath(String guid) {
+    if (guid.isEmpty) return null;
+    final now = DateTime.now();
+    for (final cache in [_directoryCache, _flattenCache]) {
+      for (final entry in cache.values) {
+        if (!now.isBefore(entry.expiresAt)) continue;
+        for (final file in entry.data.files) {
+          if (file.tracks.any((track) => track.guid == guid)) {
+            final path = file.path.trim();
+            if (path.isNotEmpty && path != '/') return path;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
   /// 清空文件夹与共享库缓存。
   void clearCache() {
     _directoryCache.clear();

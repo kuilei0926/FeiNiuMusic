@@ -125,6 +125,7 @@ class FeiNiuTrackService {
       isFavorite: track.isFavorite,
       coverId: track.coverId,
       audioSpec: specText,
+      audioPath: track.audioSpec?.path,
       trackNumber: track.trackNo,
       discNumber: track.discNo,
       updatedAt: track.updatedAt,
