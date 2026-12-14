@@ -256,13 +256,33 @@ class MiniPlayerBar extends StatelessWidget {
             ),
           ),
         );
-        if (!vinyl) return bar;
-        return Align(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: bar,
-          ),
+        final playerBar = !vinyl
+            ? bar
+            : Align(
+                heightFactor: 1,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: bar,
+                ),
+              );
+
+        // 上滑整个底部播放器打开完整播放页。纵向手势与内部左右滑切歌分离，
+        // 只有明确向上滑动才触发，避免轻微纵向移动误打开。
+        double verticalDragDistance = 0;
+        return GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onVerticalDragStart: (_) => verticalDragDistance = 0,
+          onVerticalDragUpdate: (details) {
+            verticalDragDistance += details.delta.dy;
+          },
+          onVerticalDragEnd: (details) {
+            final velocity = details.primaryVelocity ?? 0;
+            if (hasSong &&
+                (verticalDragDistance <= -44 || velocity <= -350)) {
+              openPlayer();
+            }
+          },
+          child: playerBar,
         );
       },
     );
