@@ -68,12 +68,17 @@ class PlayerPortraitTopBar extends StatelessWidget {
               children: [
                 SizedBox(
                   width: _sideSlot,
-                  child: Center(
-                    child: IconButton(
-                      tooltip: '收起播放器',
-                      onPressed: onClose,
-                      icon: const Icon(Icons.keyboard_arrow_down_rounded),
-                    ),
+                  child: AnimatedBuilder(
+                    animation: pageController,
+                    builder: (context, _) => _pageProgress() >= 0.5
+                        ? const SizedBox.shrink()
+                        : Center(
+                            child: IconButton(
+                              tooltip: '收起播放器',
+                              onPressed: onClose,
+                              icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                            ),
+                          ),
                   ),
                 ),
                 Expanded(
