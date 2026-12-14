@@ -447,34 +447,6 @@ class FeiNiuApiClient {
     return _officialFolderPayload(data, '获取文件夹内容失败');
   }
 
-  /// 获取歌曲音频文件的 NAS 绝对路径。
-  ///
-  /// 官方接口：GET /track/metadata?guid=<曲目 GUID>。
-  Future<String?> getTrackAudioPath(String guid) async {
-    final response = await _get(
-      '/track/metadata',
-      queryParameters: {'guid': guid},
-    );
-    final code = response['code'];
-    if (code != null && '$code' != '0') {
-      final message = response['msg'] as String?;
-      throw Exception(
-        message == null || message.isEmpty ? '获取歌曲文件路径失败' : message,
-      );
-    }
-    final data = response['data'];
-    final audioSpec = data is Map<String, dynamic>
-        ? data['audioSpec']
-        : null;
-    final path = audioSpec is Map<String, dynamic>
-        ? audioSpec['path'] as String?
-        : null;
-    if (path == null || path.trim().isEmpty) {
-      throw Exception('服务器未返回歌曲文件路径');
-    }
-    return path;
-  }
-
   /// 从音乐库移除曲目，或同时永久删除对应的音频文件。
   ///
   /// 官方接口：`POST /folder-view/delete`。按曲目 GUID 删除时
