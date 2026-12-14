@@ -907,15 +907,6 @@ class _PosterArtwork extends StatelessWidget {
                   ),
                 ),
               ),
-              Positioned(
-                top: (topPad - 4).clamp(0.0, 200.0),
-                right: 12,
-                child: Material(
-                  color: Colors.transparent,
-                  shape: const CircleBorder(),
-                  child: CastButton(songSignal: songSignal),
-                ),
-              ),
             ],
           ),
         );
