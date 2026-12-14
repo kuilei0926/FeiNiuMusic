@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'settings_performance_state.dart';
+
 enum PlayerStylePreset {
   classic,
   poster,
@@ -166,14 +168,18 @@ class PlayerStyleSettings {
     }
   }
 
-  static bool motionEnabled(PlayerStylePreset preset) => switch (preset) {
-    PlayerStylePreset.vinyl => vinylMotion.value,
-    PlayerStylePreset.cassette => cassetteMotion.value,
-    PlayerStylePreset.silk => silkMotion.value,
-    PlayerStylePreset.planet => planetMotion.value,
-    PlayerStylePreset.pendolo => clockMotion.value,
-    _ => true,
-  };
+  /// 流畅模式下临时关闭主题动效，不覆盖用户保存的样式偏好。
+  static bool motionEnabled(PlayerStylePreset preset) {
+    if (AppPerformanceSettings.streamlinedMode.value) return false;
+    return switch (preset) {
+      PlayerStylePreset.vinyl => vinylMotion.value,
+      PlayerStylePreset.cassette => cassetteMotion.value,
+      PlayerStylePreset.silk => silkMotion.value,
+      PlayerStylePreset.planet => planetMotion.value,
+      PlayerStylePreset.pendolo => clockMotion.value,
+      _ => true,
+    };
+  }
 
   static Future<void> setVinylMotion(bool value) => _setBool(_prefsVinylMotion, vinylMotion, value);
   static Future<void> setCassetteMotion(bool value) => _setBool(_prefsCassetteMotion, cassetteMotion, value);

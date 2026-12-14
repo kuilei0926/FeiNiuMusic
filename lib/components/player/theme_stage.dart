@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../../app/state/settings_player_style_state.dart';
+import '../../app/state/settings_performance_state.dart';
 import '../../app/theme/player_art.dart';
 import '../../app/theme/tokens.dart';
 import '../../app/state/song_state.dart';
@@ -61,6 +62,7 @@ class _ThemeStageState extends State<ThemeStage>
       PlayerStyleSettings.silkMotion,
       PlayerStyleSettings.planetMotion,
       PlayerStyleSettings.clockMotion,
+      AppPerformanceSettings.streamlinedMode,
     ]) {
       notifier.addListener(_handleMotionChanged);
     }
@@ -98,6 +100,7 @@ class _ThemeStageState extends State<ThemeStage>
       PlayerStyleSettings.silkMotion,
       PlayerStyleSettings.planetMotion,
       PlayerStyleSettings.clockMotion,
+      AppPerformanceSettings.streamlinedMode,
     ]) {
       notifier.removeListener(_handleMotionChanged);
     }
@@ -186,13 +189,13 @@ class _ThemeStageState extends State<ThemeStage>
                               assetName: widget.particleAssetName!,
                               side: side,
                               playbackProgress: widget.progress,
-                              isPlaying: widget.playing && PlayerStyleSettings.planetMotion.value,
+                              isPlaying: widget.playing && PlayerStyleSettings.motionEnabled(PlayerStylePreset.planet),
                             )
                           : ParticleCover(
                               song: widget.song,
                               side: side,
                               playbackProgress: widget.progress,
-                              isPlaying: widget.playing && PlayerStyleSettings.planetMotion.value,
+                              isPlaying: widget.playing && PlayerStyleSettings.motionEnabled(PlayerStylePreset.planet),
                             );
                       return Center(
                         child: SizedBox.square(
