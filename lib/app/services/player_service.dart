@@ -2755,61 +2755,7 @@ class PlayerService with WidgetsBindingObserver {
   Future<void> playNext(SongEntity song) async {
     final uri = (song.uri ?? '').trim();
     if (uri.isEmpty) return;
-
-    final oldQueue = queue.value;
-    final idx = currentIndex.value;
-    final current = currentSong.value;
-    if (oldQueue.isEmpty || current == null || idx < 0) {
-      await playQueue([song], 0);
-      return;
-    }
-
-    final insertAt = (idx + 1).clamp(0, oldQueue.length);
-    var nextQueue = List<SongEntity>.from(oldQueue);
-    nextQueue.insert(insertAt, song);
-
-    // 队列长度上限：插入后超长则裁掉尾部，走全量重建（原地 insertAudioSource
-    // 无法同步裁剪已被裁掉的尾部源）
-    final capped = _capQueue(nextQueue, idx);
-    if (capped != null) {
-      nextQueue = capped.$1;
-      final wasPlaying = isPlaying.value;
-      final pos = position.value;
-      await _reloadQueue(
-        nextQueue,
-        idx,
-        play: wasPlaying,
-        initialPosition: pos,
-      );
-      return;
-    }
-
-    // 插入的歌曲可能路由到另一引擎：更新逻辑队列 + 引擎路由，
-    // 重建当前 run 即可（同 run 内增量插入由 loadQueue 处理）。
-    _applyLogicalQueue(nextQueue, idx);
-    _applyEngineKinds(await _computeEngineKinds(nextQueue));
-    try {
-      final wasPlaying = isPlaying.value;
-      final pos = position.value;
-      await _activateLogicalIndex(idx, initialPosition: pos);
-      if (wasPlaying && !_activeEngine.playing) {
-        await _activeEngine.play();
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('PlayerService.playNext activate failed: $e');
-      }
-      // 重建失败（罕见）回退全量 _reloadQueue，保证队列一致
-      final wasPlaying = isPlaying.value;
-      final pos = position.value;
-      await _reloadQueue(
-        nextQueue,
-        idx,
-        play: wasPlaying,
-        initialPosition: pos,
-      );
-      return;
-    }
+    await _insertNextSongs([song], logLabel: 'playNext');
   }
 
   Future<void> insertNext(List<SongEntity> songs) async {
@@ -2818,60 +2764,161 @@ class PlayerService with WidgetsBindingObserver {
         .where((s) => !_isDefinitelyNonAudio(s))
         .toList();
     if (toInsert.isEmpty) return;
+    await _insertNextSongs(toInsert, logLabel: 'insertNext');
+  }
 
-    final oldQueue = queue.value;
-    final idx = currentIndex.value;
-    final current = currentSong.value;
-    if (oldQueue.isEmpty || current == null || idx < 0) {
-      await playQueue(toInsert, 0);
-      return;
-    }
+  /// 在当前歌曲后插入队列。当前引擎 run 可增量插入时只更新原生队列，
+  /// 不重新 loadQueue，避免 just_audio / media_kit 重开当前音源造成卡顿。
+  ///
+  /// 插入项若属于其它引擎或独立转码 run，只更新逻辑队列；播放到该项时
+  /// 再由 _advanceToLogicalIndex 正常切换引擎/加载对应 run。
+  Future<void> _insertNextSongs(
+    List<SongEntity> songs, {
+    required String logLabel,
+  }) async {
+    final prev = _loadQueueLock;
+    final completer = Completer<void>();
+    _loadQueueLock = completer.future;
 
-    final insertAt = (idx + 1).clamp(0, oldQueue.length);
-    var nextQueue = List<SongEntity>.from(oldQueue);
-    nextQueue.insertAll(insertAt, toInsert);
+    List<SongEntity>? fallbackQueue;
+    var fallbackIndex = 0;
+    var shouldStartPlayback = false;
+    var fallbackReason = '';
 
-    // 队列长度上限：插入后超长则裁掉尾部，走全量重建
-    final capped = _capQueue(nextQueue, idx);
-    if (capped != null) {
-      nextQueue = capped.$1;
-      final wasPlaying = isPlaying.value;
-      final pos = position.value;
-      await _reloadQueue(
-        nextQueue,
-        idx,
-        play: wasPlaying,
-        initialPosition: pos,
-      );
-      return;
-    }
-
-    // 插入的歌曲可能路由到另一引擎：更新逻辑队列 + 引擎路由，
-    // 重建当前 run 即可。
-    _applyLogicalQueue(nextQueue, idx);
-    _applyEngineKinds(await _computeEngineKinds(nextQueue));
     try {
-      final wasPlaying = isPlaying.value;
-      final pos = position.value;
-      await _activateLogicalIndex(idx, initialPosition: pos);
-      if (wasPlaying && !_activeEngine.playing) {
-        await _activeEngine.play();
+      await prev;
+
+      final oldQueue = queue.value;
+      final idx = currentIndex.value;
+      final current = currentSong.value;
+      if (oldQueue.isEmpty || current == null || idx < 0) {
+        shouldStartPlayback = true;
+      } else {
+        final insertAt = (idx + 1).clamp(0, oldQueue.length);
+        var nextQueue = List<SongEntity>.from(oldQueue)
+          ..insertAll(insertAt, songs);
+
+        // 队列上限需要裁剪尾部时，先走既有完整重建路径，避免原生队列残留
+        // 被裁掉的条目；普通插入路径不会重载当前音源。
+        final capped = _capQueue(nextQueue, idx);
+        if (capped != null) {
+          fallbackQueue = capped.$1;
+          fallbackIndex = capped.$2;
+          fallbackReason = 'queue cap requires rebuild';
+        } else {
+          final computed = await _computeEngineKinds(nextQueue);
+          final currentBounds = _runBounds(
+            idx,
+            kinds: computed.kinds,
+            transcodeFlags: computed.transcodeFlags,
+          );
+
+          // 插入列表从第一首开始，只有连续属于当前引擎、且不是转码单例的
+          // 前缀才需要写入当前原生 run；后续不同引擎项留给边界切换加载。
+          var activePrefixLength = 0;
+          if (!computed.transcodeFlags[idx]) {
+            while (activePrefixLength < songs.length) {
+              final logicalIndex = insertAt + activePrefixLength;
+              if (logicalIndex >= computed.kinds.length ||
+                  computed.kinds[logicalIndex] != currentBounds.kind ||
+                  computed.transcodeFlags[logicalIndex]) {
+                break;
+              }
+              activePrefixLength++;
+            }
+          }
+
+          final expectedActiveRunLength =
+              currentBounds.end - currentBounds.start + 1;
+          final currentLocalIndex = idx - currentBounds.start;
+          // 允许当前原生队列还包含原先位于当前歌曲之后、但因跨引擎插入
+          // 已不属于当前 run 的条目；这些尾部条目会在增量插入后原地移除。
+          final canUpdateActiveRun =
+              _activeEngine.kind == currentBounds.kind &&
+              _activeRunStart == currentBounds.start &&
+              _activeEngine.hasLoadedSource &&
+              _activeEngine.currentIndex == currentLocalIndex &&
+              _activeEngine.sequenceLength > currentLocalIndex;
+
+          _applyLogicalQueue(nextQueue, idx);
+          _applyEngineKinds(computed);
+
+          if (!canUpdateActiveRun) {
+            fallbackQueue = nextQueue;
+            fallbackIndex = idx;
+            fallbackReason = 'active engine queue is out of sync';
+          } else {
+            try {
+              if (activePrefixLength > 0) {
+                final items = await Future.wait(
+                  List.generate(activePrefixLength, (i) {
+                    return _resolveEngineItem(
+                      songs[i],
+                      currentBounds.kind,
+                      waitForLocal: false,
+                    );
+                  }),
+                );
+                await _activeEngine.insertItems(
+                  insertAt - currentBounds.start,
+                  items,
+                );
+              }
+
+              // 跨引擎插入会缩短当前 run。删除旧原生队列中已移出当前 run
+              // 的尾部项，避免引擎自动播放越过逻辑队列的引擎边界。
+              while (_activeEngine.sequenceLength > expectedActiveRunLength) {
+                await _activeEngine.removeItem(
+                  _activeEngine.sequenceLength - 1,
+                );
+              }
+              if (_activeEngine.sequenceLength != expectedActiveRunLength) {
+                throw StateError(
+                  'active engine queue length mismatch: '
+                  'expected=${expectedActiveRunLength} '
+                  'actual=${_activeEngine.sequenceLength}',
+                );
+              }
+            } catch (e) {
+              fallbackQueue = nextQueue;
+              fallbackIndex = idx;
+              fallbackReason = 'incremental insert failed: $e';
+            }
+          }
+        }
       }
     } catch (e) {
       if (kDebugMode) {
-        debugPrint('PlayerService.insertNext activate failed: $e');
+        debugPrint('PlayerService.$logLabel queue insert failed: $e');
       }
-      // 重建失败（罕见）回退全量 _reloadQueue，保证队列一致
+      fallbackQueue ??= queue.value;
+      fallbackIndex = currentIndex.value < 0 ? 0 : currentIndex.value;
+      fallbackReason = 'queue insert failed: $e';
+    } finally {
+      if (!completer.isCompleted) completer.complete();
+    }
+
+    if (shouldStartPlayback) {
+      await playQueue(songs, 0);
+      return;
+    }
+
+    if (fallbackQueue != null) {
       final wasPlaying = isPlaying.value;
       final pos = position.value;
+      if (kDebugMode) {
+        debugPrint('PlayerService.$logLabel fallback: $fallbackReason');
+      }
       await _reloadQueue(
-        nextQueue,
-        idx,
+        fallbackQueue,
+        fallbackIndex,
         play: wasPlaying,
         initialPosition: pos,
       );
       return;
     }
+
+    _schedulePersistPlaybackState();
   }
 
   /// 漫游随机播放：roam-start 获取随机曲目 → playQueue 播放 → 切换随机模式
