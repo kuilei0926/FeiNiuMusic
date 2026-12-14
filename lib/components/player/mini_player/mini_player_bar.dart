@@ -1071,6 +1071,7 @@ class MiniPlayerDragDrawerState extends State<MiniPlayerDragDrawer>
   late final AnimationController _controller;
   OverlayEntry? _entry;
   double _dragStartProgress = 0;
+  double _dragOffset = 0;
 
   @override
   void initState() {
@@ -1162,6 +1163,7 @@ class MiniPlayerDragDrawerState extends State<MiniPlayerDragDrawer>
     if (!widget.enabled) return;
     _controller.stop();
     _dragStartProgress = _controller.value;
+    _dragOffset = 0;
   }
 
   void _handleDragUpdate(DragUpdateDetails details) {
@@ -1174,10 +1176,13 @@ class MiniPlayerDragDrawerState extends State<MiniPlayerDragDrawer>
       if (_entry == null) return;
       _controller.stop();
       _dragStartProgress = 0;
+      _dragOffset = details.delta.dy;
+    } else {
+      _dragOffset += details.delta.dy;
     }
     final height = MediaQuery.sizeOf(context).height;
     _controller.value =
-        (_dragStartProgress - details.delta.dy / height).clamp(0.0, 1.0);
+        (_dragStartProgress - _dragOffset / height).clamp(0.0, 1.0);
   }
 
   void _handleDragEnd(DragEndDetails details) {
