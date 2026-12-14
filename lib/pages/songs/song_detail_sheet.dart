@@ -372,7 +372,7 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
               ),
               AppListTile(
                 leading: const Icon(Icons.add_to_photos_outlined),
-                title: '添加歌单',
+                title: '加到歌单',
                 onTap: () async {
                   await showAddToPlaylistDialog(context, songIds: [song.id]);
                   if (!context.mounted) return;
