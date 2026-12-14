@@ -58,7 +58,8 @@ class _VolumeSettingsPageState extends State<VolumeSettingsPage> {
           ValueListenableBuilder<bool>(
             valueListenable: AppVolumeScheduleSettings.enabled,
             builder: (context, enabled, _) {
-              return Column(
+              return AppSettingSection(
+                title: '定时音量',
                 children: [
                   AppSettingSwitchTile(
                     title: '定时音量',
@@ -66,10 +67,7 @@ class _VolumeSettingsPageState extends State<VolumeSettingsPage> {
                     value: enabled,
                     onChanged: AppVolumeScheduleSettings.setEnabled,
                   ),
-                  const SizedBox(height: 16),
-                  // 关闭「定时音量」→ 隐藏下方「时间段」区块（避免显示无效的
-                  // 时间段管理，对齐转码/高斯模糊设置页的联动隐藏逻辑）。
-                  if (enabled) _buildPeriodSection(context) else const SizedBox.shrink(),
+                  if (enabled) _buildPeriodSection(context),
                 ],
               );
             },
