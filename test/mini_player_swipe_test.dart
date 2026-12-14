@@ -39,8 +39,9 @@ void main() {
     var opened = 0;
     await tester.pumpWidget(buildBar(onOpenPlayer: () => opened++));
 
-    await tester.drag(find.byType(MiniPlayerBar), const Offset(0, -80));
-    await tester.pumpAndSettle();
+    // 80px 在测试屏幕高度下不足以达到抽屉吸附阈值；使用超过阈值的拖动距离。
+    await tester.drag(find.byType(MiniPlayerBar), const Offset(0, -160));
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(opened, 0);
     expect(find.byType(PlayerPage), findsOneWidget);
@@ -51,7 +52,8 @@ void main() {
     await tester.pumpWidget(buildBar(onOpenPlayer: () => opened++));
 
     await tester.drag(find.byType(MiniPlayerBar), const Offset(0, 80));
-    await tester.pumpAndSettle();
+    // 不使用 pumpAndSettle：播放器子组件可能存在持续动画。
+    await tester.pump(const Duration(milliseconds: 300));
 
     expect(opened, 0);
     expect(find.byType(PlayerPage), findsNothing);
