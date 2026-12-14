@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
-
 import '../../app/router/app_router.dart';
+import '../../app/services/external_url_service.dart';
 import '../../app/services/lyrics/lyric_companion_service.dart';
 import '../../app/services/song_match/backend_match_client.dart';
 import '../../app/services/song_match/match_source_state.dart';
@@ -67,11 +66,8 @@ class _MetadataMatchSettingsPageState extends State<MetadataMatchSettingsPage> {
     });
   }
 
-  Future<void> _openCompanionRepo() async {
-    final uri = Uri.parse(_companionRepoUrl);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
+  Future<void> _openCompanionRepo() {
+    return ExternalUrlService.open(context, _companionRepoUrl);
   }
 
   @override
