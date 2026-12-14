@@ -495,8 +495,17 @@ class _PlayerCustomSettings extends StatelessWidget {
               PlayerStylePreset.planet,
               PlayerStylePreset.pendolo,
               PlayerStylePreset.rotating,
+              PlayerStylePreset.classic,
             }.contains(preset)) ...[
               Text('主题动效', style: Theme.of(context).textTheme.titleSmall),
+              if (preset == PlayerStylePreset.classic)
+                _switch(
+                  context,
+                  title: '黑胶唱片',
+                  subtitle: '封面做成唱片封套，播放时唱片从侧面滑出',
+                  value: PlayerBackgroundSettings.roundCover,
+                  onChanged: PlayerBackgroundSettings.setRoundCover,
+                ),
               if (preset == PlayerStylePreset.vinyl)
                 _switch(context, title: '黑胶唱机动效', subtitle: '控制唱片旋转与唱臂动画', value: PlayerStyleSettings.vinylMotion, onChanged: PlayerStyleSettings.setVinylMotion),
               if (preset == PlayerStylePreset.cassette)
@@ -566,8 +575,6 @@ class _PlayerCustomSettings extends StatelessWidget {
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => Navigator.pushNamed(context, AppRoutes.gradientSettings),
               ),
-            if (preset == PlayerStylePreset.classic)
-              _switch(context, title: '黑胶唱片', subtitle: '封面做成唱片封套，播放时唱片从侧面滑出', value: PlayerBackgroundSettings.roundCover, onChanged: PlayerBackgroundSettings.setRoundCover),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: Row(
