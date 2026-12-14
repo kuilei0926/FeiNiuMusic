@@ -68,12 +68,17 @@ class PlayerPortraitTopBar extends StatelessWidget {
               children: [
                 SizedBox(
                   width: _sideSlot,
-                  child: Center(
-                    child: IconButton(
-                      tooltip: '收起播放器',
-                      onPressed: onClose,
-                      icon: const Icon(Icons.keyboard_arrow_down_rounded),
-                    ),
+                  child: AnimatedBuilder(
+                    animation: pageController,
+                    builder: (context, _) => _pageProgress() >= 0.5
+                        ? const SizedBox.shrink()
+                        : Center(
+                            child: IconButton(
+                              tooltip: '收起播放器',
+                              onPressed: onClose,
+                              icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                            ),
+                          ),
                   ),
                 ),
                 Expanded(
@@ -97,26 +102,31 @@ class PlayerPortraitTopBar extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       CastButton(songSignal: songSignal),
-                      SizedBox(
-                        width: 40,
-                        height: 40,
-                        child: IconButton(
-                          visualDensity: const VisualDensity(
-                            horizontal: -4,
-                            vertical: -4,
-                          ),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints.tightFor(
-                            width: 40,
-                            height: 40,
-                          ),
-                          tooltip: '切换播放页风格',
-                          onPressed: () => showPlayerStylePicker(
-                            context,
-                            songSignal: songSignal,
-                          ),
-                          icon: const Icon(Icons.more_horiz_rounded),
-                        ),
+                      AnimatedBuilder(
+                        animation: pageController,
+                        builder: (context, _) => _pageProgress() >= 0.5
+                            ? const SizedBox(width: 40, height: 40)
+                            : SizedBox(
+                                width: 40,
+                                height: 40,
+                                child: IconButton(
+                                  visualDensity: const VisualDensity(
+                                    horizontal: -4,
+                                    vertical: -4,
+                                  ),
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints.tightFor(
+                                    width: 40,
+                                    height: 40,
+                                  ),
+                                  tooltip: '切换播放页风格',
+                                  onPressed: () => showPlayerStylePicker(
+                                    context,
+                                    songSignal: songSignal,
+                                  ),
+                                  icon: const Icon(Icons.more_horiz_rounded),
+                                ),
+                              ),
                       ),
                     ],
                   ),
@@ -153,16 +163,17 @@ class _CompactTitle extends StatelessWidget {
               : '未知歌手';
           final position = PlayerStyleSettings.titlePosition.value;
           return LayoutBuilder(
-            builder: (context, constraints) => Align(
-              alignment: Alignment(-1 + 2 * position, 0),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: constraints.maxWidth),
-                child: IntrinsicWidth(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
+            builder: (context, constraints) => SizedBox(
+              width: constraints.maxWidth,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: Alignment(-1 + 2 * position, 0),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+                      child: Text(
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -173,18 +184,16 @@ class _CompactTitle extends StatelessWidget {
                           scheme,
                         ).copyWith(fontSize: 15, fontWeight: FontWeight.w600),
                       ),
-                      Text(
-                        artist,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: position == 0.5
-                            ? TextAlign.center
-                            : TextAlign.left,
-                        style: PlayerTypography.subtitle(scheme).copyWith(fontSize: 12),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
+                  Text(
+                    artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: PlayerTypography.subtitle(scheme).copyWith(fontSize: 12),
+                  ),
+                ],
               ),
             ),
           );
