@@ -28,7 +28,6 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     AppLayoutSettings.resetForTest();
-    AppGlassSettings.liquidGlassEnabled.value = false;
     AppBackgroundSettings.panelBlurEnabled.value = false;
     final player = PlayerService.instance;
     player.currentSong.value = _song;
