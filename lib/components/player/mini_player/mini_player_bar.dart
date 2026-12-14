@@ -36,6 +36,9 @@ class MiniPlayerBar extends StatelessWidget {
   final Widget? trailing;
   final bool vinyl;
 
+  @visibleForTesting
+  final WidgetBuilder? drawerPageBuilder;
+
   MiniPlayerBar({
     super.key,
     PlayerService? player,
@@ -48,6 +51,7 @@ class MiniPlayerBar extends StatelessWidget {
     this.enableSwipe = true,
     this.trailing,
     this.vinyl = false,
+    this.drawerPageBuilder,
   }) : player = player ?? PlayerService.instance;
 
   @override
@@ -266,22 +270,10 @@ class MiniPlayerBar extends StatelessWidget {
                 ),
               );
 
-        // 上滑整个底部播放器打开完整播放页。纵向手势与内部左右滑切歌分离，
-        // 只有明确向上滑动才触发，避免轻微纵向移动误打开。
-        double verticalDragDistance = 0;
-        return GestureDetector(
-          behavior: HitTestBehavior.translucent,
-          onVerticalDragStart: (_) => verticalDragDistance = 0,
-          onVerticalDragUpdate: (details) {
-            verticalDragDistance += details.delta.dy;
-          },
-          onVerticalDragEnd: (details) {
-            final velocity = details.primaryVelocity ?? 0;
-            if (hasSong &&
-                (verticalDragDistance <= -44 || velocity <= -350)) {
-              openPlayer();
-            }
-          },
+        // 上滑时以手指位移驱动播放页抽屉；点击仍沿用原有路由打开方式。
+        return MiniPlayerDragDrawer(
+          enabled: hasSong,
+          pageBuilder: drawerPageBuilder,
           child: playerBar,
         );
       },
@@ -1052,6 +1044,182 @@ class MiniPlayerQueueButton extends StatelessWidget {
         constraints: const BoxConstraints(),
         onPressed: onPressed,
       ),
+    );
+  }
+}
+
+
+/// 迷你播放器上滑展开的交互式全屏抽屉。
+/// 页面位置直接绑定拖动进度，松手后吸附展开或回弹，不使用普通路由转场。
+class MiniPlayerDragDrawer extends StatefulWidget {
+  final bool enabled;
+  final Widget child;
+  final WidgetBuilder? pageBuilder;
+
+  const MiniPlayerDragDrawer({
+    required this.enabled,
+    required this.child,
+    this.pageBuilder,
+  });
+
+  @override
+  State<MiniPlayerDragDrawer> createState() => MiniPlayerDragDrawerState();
+}
+
+class MiniPlayerDragDrawerState extends State<MiniPlayerDragDrawer>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  OverlayEntry? _entry;
+  double _dragStartProgress = 0;
+  double _dragOffset = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      value: 0,
+      duration: const Duration(milliseconds: 260),
+      reverseDuration: const Duration(milliseconds: 220),
+    );
+    _controller.addStatusListener(_handleStatus);
+  }
+
+  void _handleStatus(AnimationStatus status) {
+    if (status == AnimationStatus.dismissed) _removeOverlay();
+  }
+
+  void _insertOverlay() {
+    if (_entry != null || !widget.enabled) return;
+    _entry = OverlayEntry(
+      builder: (overlayContext) {
+        final height = MediaQuery.sizeOf(overlayContext).height;
+        return AnimatedBuilder(
+          animation: _controller,
+          builder: (context, _) {
+            final progress = _controller.value.clamp(0.0, 1.0);
+            return Positioned.fill(
+              child: Transform.translate(
+                offset: Offset(0, height * (1 - progress)),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(24 * (1 - progress)),
+                  ),
+                  child: Material(
+                    color: Theme.of(context).scaffoldBackgroundColor,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onVerticalDragStart: (_) {
+                        _controller.stop();
+                        _dragStartProgress = _controller.value;
+                      },
+                      onVerticalDragUpdate: (details) {
+                        final next = _dragStartProgress -
+                            details.delta.dy / height;
+                        _controller.value = next.clamp(0.0, 1.0);
+                      },
+                      onVerticalDragEnd: (details) {
+                        final velocity = details.primaryVelocity ?? 0;
+                        if (velocity > 650 || _controller.value < 0.78) {
+                          _closeDrawer();
+                        } else {
+                          _controller.animateTo(
+                            1,
+                            duration: const Duration(milliseconds: 180),
+                            curve: Curves.easeOutCubic,
+                          );
+                        }
+                      },
+                      child: widget.pageBuilder?.call(context) ??
+                          PlayerPage(onClose: _closeDrawer),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+    Overlay.of(context, rootOverlay: true).insert(_entry!);
+  }
+
+  void _removeOverlay() {
+    _entry?.remove();
+    _entry?.dispose();
+    _entry = null;
+  }
+
+  void _closeDrawer() {
+    if (_entry == null) return;
+    _controller.animateBack(
+      0,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeInCubic,
+    );
+  }
+
+  void _handleDragStart(DragStartDetails details) {
+    if (!widget.enabled) return;
+    _controller.stop();
+    _dragStartProgress = _controller.value;
+    _dragOffset = 0;
+  }
+
+  void _handleDragUpdate(DragUpdateDetails details) {
+    if (!widget.enabled) return;
+    // A downward gesture on the collapsed mini player must not create the
+    // player overlay. Wait until the gesture actually moves upward.
+    if (_entry == null) {
+      if (details.delta.dy >= 0) return;
+      _insertOverlay();
+      if (_entry == null) return;
+      _controller.stop();
+      _dragStartProgress = 0;
+      _dragOffset = details.delta.dy;
+    } else {
+      _dragOffset += details.delta.dy;
+    }
+    final height = MediaQuery.sizeOf(context).height;
+    _controller.value =
+        (_dragStartProgress - _dragOffset / height).clamp(0.0, 1.0);
+  }
+
+  void _handleDragEnd(DragEndDetails details) {
+    if (!widget.enabled || _entry == null) return;
+    final velocity = details.primaryVelocity ?? 0;
+    if (velocity < -500 || _controller.value > 0.18) {
+      _controller.animateTo(
+        1,
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      _closeDrawer();
+    }
+  }
+
+  void _handleDragCancel() {
+    if (_entry != null) _closeDrawer();
+  }
+
+  @override
+  void dispose() {
+    _controller.removeStatusListener(_handleStatus);
+    _removeOverlay();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onVerticalDragStart: _handleDragStart,
+      onVerticalDragUpdate: _handleDragUpdate,
+      onVerticalDragEnd: _handleDragEnd,
+      onVerticalDragCancel: _handleDragCancel,
+      child: widget.child,
     );
   }
 }

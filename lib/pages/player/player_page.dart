@@ -34,7 +34,9 @@ import 'widgets/player_typography.dart';
 import 'tv_player_focus_scope.dart';
 
 class PlayerPage extends StatefulWidget {
-  const PlayerPage({super.key});
+  final VoidCallback? onClose;
+
+  const PlayerPage({super.key, this.onClose});
 
   @override
   State<PlayerPage> createState() => _PlayerPageState();
@@ -129,6 +131,11 @@ class _PlayerPageState extends State<PlayerPage>
   }
 
   void _closePlayer() {
+    final onClose = widget.onClose;
+    if (onClose != null) {
+      onClose();
+      return;
+    }
     final navigator = Navigator.of(context);
     if (navigator.canPop()) {
       navigator.pop();
@@ -189,7 +196,7 @@ class _PlayerPageState extends State<PlayerPage>
     final isLandscapePlayer =
         isTv || MediaQuery.orientationOf(context) == Orientation.landscape;
     final Widget page = PopScope(
-      canPop: Navigator.of(context).canPop(),
+      canPop: widget.onClose == null ? Navigator.of(context).canPop() : false,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) _closePlayer();
       },
