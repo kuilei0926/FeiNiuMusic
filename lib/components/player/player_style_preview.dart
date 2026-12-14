@@ -582,8 +582,8 @@ class PlayerStylePreview extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: const PlayerArt.vinylDisc,
-          border: Border.all(color: const PlayerArt.vinylRim, width: 1),
+          color: PlayerArt.vinylDisc,
+          border: Border.all(color: PlayerArt.vinylRim, width: 1),
           boxShadow: const [
             BoxShadow(color: PlayerArt.vinylShadow, blurRadius: 5, offset: Offset(1, 2)),
           ],
@@ -594,8 +594,8 @@ class PlayerStylePreview extends StatelessWidget {
             height: size * 0.34,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: const PlayerArt.vinylLabel,
-              border: Border.all(color: const PlayerArt.vinylLabelRim, width: 2),
+              color: PlayerArt.vinylLabel,
+              border: Border.all(color: PlayerArt.vinylLabelRim, width: 2),
             ),
             child: Center(
               child: Container(
