@@ -262,13 +262,6 @@ class _SettingsPageState extends State<SettingsPage> {
                     onTap: () =>
                         Navigator.pushNamed(context, AppRoutes.backupRestore),
                   ),
-                  AppSettingTile(
-                    leading: const Icon(Icons.info_outline_rounded),
-                    title: '版本信息',
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () =>
-                        Navigator.pushNamed(context, AppRoutes.versionInfo),
-                  ),
                   // 权限管理仅 Android 有对应系统权限，桌面端隐藏入口。
                   if (Platform.isAndroid)
                     AppSettingTile(
@@ -286,6 +279,13 @@ class _SettingsPageState extends State<SettingsPage> {
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () =>
                         Navigator.pushNamed(context, AppRoutes.cacheSettings),
+                  ),
+                  AppSettingTile(
+                    leading: const Icon(Icons.info_outline_rounded),
+                    title: '版本信息',
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () =>
+                        Navigator.pushNamed(context, AppRoutes.versionInfo),
                   ),
                 ],
               ),
