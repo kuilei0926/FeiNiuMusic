@@ -24,7 +24,6 @@ import '../../components/player/sleeve_artwork.dart';
 import '../../components/player/vinyl_record.dart';
 import '../../components/player/theme_stage.dart';
 import 'lyrics/lyric_view.dart';
-import 'widgets/cast_button.dart';
 import 'widgets/player_audio_spec.dart';
 import 'widgets/player_background.dart';
 import 'widgets/player_bottom_panel.dart';
