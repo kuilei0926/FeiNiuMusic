@@ -608,25 +608,7 @@ class _PlayerAppearancePage extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-        // 海报歌词为整幅大封面，圆形封面开关无意义，选中海报时隐藏
-        ValueListenableBuilder<PlayerStylePreset>(
-          valueListenable: PlayerStyleSettings.stylePreset,
-          builder: (context, preset, _) {
-            if (preset == PlayerStylePreset.poster) {
-              return const SizedBox.shrink();
-            }
-            return ValueListenableBuilder<bool>(
-              valueListenable: PlayerBackgroundSettings.roundCover,
-              builder: (context, enabled, _) => AppSettingSwitchTile(
-                title: '黑胶唱片',
-                subtitle: '封面做成唱片封套，播放时唱片从侧面滑出',
-                value: enabled,
-                onChanged: (value) =>
-                    PlayerBackgroundSettings.setRoundCover(value),
-              ),
-            );
-          },
-        ),
+
       ],
     );
   }
@@ -641,28 +623,37 @@ class _PlayerStyleSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 每张卡片等宽（Spacer 占位）+ 尾部留 10px 间距，保证两个预览图
-    // 宽度一致 → AspectRatio 高度一致，避免 classic/poster 卡片大小不一。
-    // TV/平板大屏：两卡并排 + 遥控器导航，限制整体宽度防止预览占满横屏。
+    // 所有播放页风格统一展示预览卡片；手机两列，TV/平板四列。
     final isLarge = AppLayoutSettings.effectiveTabletMode;
-    final row = Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: PlayerStylePreset.values.map((preset) {
-        final isSelected = preset == selected;
-        return Expanded(
-          child: Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: _styleCard(context, preset, isSelected, onChanged),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = isLarge
+            ? constraints.maxWidth.clamp(0.0, 860.0)
+            : constraints.maxWidth;
+        final columns = isLarge ? 4 : 2;
+        const spacing = 12.0;
+        final itemWidth = (maxWidth - spacing * (columns - 1)) / columns;
+        return Center(
+          child: SizedBox(
+            width: maxWidth,
+            child: Wrap(
+              spacing: spacing,
+              runSpacing: 18,
+              children: PlayerStylePreset.values.map((preset) {
+                return SizedBox(
+                  width: itemWidth,
+                  child: _styleCard(
+                    context,
+                    preset,
+                    preset == selected,
+                    onChanged,
+                  ),
+                );
+              }).toList(),
+            ),
           ),
         );
-      }).toList(),
-    );
-    if (!isLarge) return row;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 860),
-        child: row,
-      ),
+      },
     );
   }
 }

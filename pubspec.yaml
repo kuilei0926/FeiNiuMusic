@@ -119,6 +119,7 @@ flutter:
   assets:
     - assets/icon/app_icon.png
     - assets/icon/app_icon.ico
+    - assets/player/tape.webp
     - assets/preview/style_preview_cover.jpg
     - assets/preview/genre_bg.png
 

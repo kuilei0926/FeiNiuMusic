@@ -15,7 +15,6 @@ import '../../pages/settings/notification_settings_page.dart';
 import '../../pages/settings/permission_settings_page.dart';
 import '../../pages/settings/app_appearance_settings_page.dart';
 import '../../pages/settings/player_controls_settings_page.dart';
-import '../../pages/settings/player_appearance_settings_page.dart';
 import '../../pages/settings/cache_settings_page.dart';
 import '../../pages/settings/fn_connect_settings_page.dart';
 import '../../pages/settings/listening_stats_page.dart';
@@ -60,7 +59,6 @@ class AppRoutes {
   static const notificationSettings = '/settings/notifications';
   static const permissionSettings = '/settings/permissions';
   static const playerControlsSettings = '/settings/player-controls';
-  static const playerAppearanceSettings = '/settings/player-appearance';
   static const cacheSettings = '/settings/cache';
   static const listeningStats = '/settings/listening-stats';
   static const listeningReport = '/settings/listening-report';
@@ -106,8 +104,6 @@ class AppRouter {
     AppRoutes.notificationSettings: (_) => const NotificationSettingsPage(),
     AppRoutes.permissionSettings: (_) => const PermissionSettingsPage(),
     AppRoutes.playerControlsSettings: (_) => const PlayerControlsSettingsPage(),
-    AppRoutes.playerAppearanceSettings: (_) =>
-        const PlayerAppearanceSettingsPage(),
     AppRoutes.cacheSettings: (_) => const CacheSettingsPage(),
     AppRoutes.listeningStats: (_) => const ListeningStatsPage(),
     AppRoutes.listeningReport: (_) => const ListeningReportPage(),

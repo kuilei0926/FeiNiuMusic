@@ -17,6 +17,8 @@ class JustAudioEngine implements PlayerEngine {
 
   final AudioPlayer _player;
 
+  Stream<int?> get androidAudioSessionIds => _player.androidAudioSessionIdStream;
+
   @override
   EngineKind get kind => EngineKind.justAudio;
 

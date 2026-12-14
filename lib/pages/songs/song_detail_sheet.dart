@@ -28,7 +28,6 @@ class SongDetailSheet extends StatefulWidget {
   final VoidCallback? onDeleted;
   final ValueChanged<String>? onOpenArtist;
   final ValueChanged<String>? onOpenAlbum;
-  final VoidCallback? onOpenPlayerAppearanceSettings;
 
   /// 额外操作项（如「移出最近播放」），渲染在「添加到歌单」之后。
   /// 由调用方决定是否传，避免所有入口都显示。
@@ -48,7 +47,6 @@ class SongDetailSheet extends StatefulWidget {
     this.onDeleted,
     this.onOpenArtist,
     this.onOpenAlbum,
-    this.onOpenPlayerAppearanceSettings,
     this.extraActions,
     this.showPlayerControls = false,
   });
@@ -373,16 +371,6 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
                 },
               ),
               if (widget.extraActions != null) ...widget.extraActions!,
-              if (widget.onOpenPlayerAppearanceSettings != null)
-                AppListTile(
-                  leading: const Icon(Icons.tune_rounded),
-                  title: '播放器界面设置',
-                  onTap: () {
-                    final nav = Navigator.of(context);
-                    nav.pop();
-                    widget.onOpenPlayerAppearanceSettings?.call();
-                  },
-                ),
               AppListTile(
                 leading: Icon(
                   Icons.delete_outline_rounded,

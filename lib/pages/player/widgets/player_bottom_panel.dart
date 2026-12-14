@@ -6,7 +6,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:signals_flutter/signals_flutter.dart' hide computed;
 
 import '../../../app/router/app_page_route.dart';
-import '../../../app/router/app_router.dart';
 import '../../../app/services/lyrics/lyrics_service.dart';
 import '../../../app/services/player_service.dart';
 import '../../../app/state/settings_state.dart';
@@ -100,12 +99,20 @@ class _MiniLyricsPreviewState extends State<_MiniLyricsPreview>
     super.initState();
     _loadPrefs();
     LyricsService.instance.viewSettingsTick.addListener(_onSettingsTick);
+    // 播放页迷你歌词跟随当前播放器样式的独立对齐设置。
+    _alignment.value = PlayerStyleSettings.lyricAlignment.value;
+    PlayerStyleSettings.lyricAlignment.addListener(_onPlayerLyricAlignmentChanged);
   }
 
   @override
   void dispose() {
     LyricsService.instance.viewSettingsTick.removeListener(_onSettingsTick);
+    PlayerStyleSettings.lyricAlignment.removeListener(_onPlayerLyricAlignmentChanged);
     super.dispose();
+  }
+
+  void _onPlayerLyricAlignmentChanged() {
+    _alignment.value = PlayerStyleSettings.lyricAlignment.value;
   }
 
   void _onSettingsTick() {
@@ -117,7 +124,8 @@ class _MiniLyricsPreviewState extends State<_MiniLyricsPreview>
     if (!mounted) return;
     _enabled.value = prefs.getBool(_prefsMiniEnabled) ?? true;
     _showTranslation.value = prefs.getBool(_prefsShowTranslation) ?? true;
-    _alignment.value = prefs.getString(_prefsMiniAlignment) ?? 'left';
+    // 旧版迷你歌词独立对齐值不再覆盖播放器样式的对齐设置。
+    _alignment.value = PlayerStyleSettings.lyricAlignment.value;
   }
 
   @override
@@ -138,7 +146,7 @@ class _MiniLyricsPreviewState extends State<_MiniLyricsPreview>
         final alignment = _alignment.value;
         final previewHeight = switch (widget.stylePreset) {
           PlayerStylePreset.poster => 118.0,
-          PlayerStylePreset.classic => 110.0,
+          _ => 110.0,
         };
         final textAlign = alignment == 'left'
             ? TextAlign.left
@@ -157,7 +165,7 @@ class _MiniLyricsPreviewState extends State<_MiniLyricsPreview>
               behavior: HitTestBehavior.opaque,
               onTap: widget.onTap,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 32),
+                padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: SizedBox(
                   height: previewHeight,
                   width: double.infinity,
@@ -402,7 +410,7 @@ class PlayerControls extends StatelessWidget {
         ? 56.0
         : switch (stylePreset) {
             PlayerStylePreset.poster => 76.0,
-            PlayerStylePreset.classic => 72.0,
+            _ => 72.0,
           };
     final mainIconSize = mainButtonSize * 0.85;
     final skipIconSize = compact ? 32.0 : 40.0;
@@ -594,9 +602,6 @@ class BottomActions extends StatelessWidget {
         song: song,
         // 播放器右下角「⋯」打开：显示音量/倍速/解码器等播放控制
         showPlayerControls: true,
-        onOpenPlayerAppearanceSettings: () {
-          Navigator.of(context).pushNamed(AppRoutes.playerAppearanceSettings);
-        },
         onOpenArtist: (artistName) {
           Navigator.of(context).push(
             buildAppPageRoute(
@@ -1545,9 +1550,6 @@ void showPosterSongDetailSheet(BuildContext context, PlayerService player) {
       song: song,
       // 海报模式底部「更多」：显示播放控制
       showPlayerControls: true,
-      onOpenPlayerAppearanceSettings: () {
-        Navigator.of(context).pushNamed(AppRoutes.playerAppearanceSettings);
-      },
       onOpenArtist: (artistName) {
         Navigator.of(context).push(
           buildAppPageRoute(

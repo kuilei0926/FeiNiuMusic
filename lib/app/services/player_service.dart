@@ -301,6 +301,12 @@ class PlayerService with WidgetsBindingObserver {
 
   bool get hasLoadedAudioSource => _activeEngine.hasLoadedSource;
 
+  /// media_kit 不暴露独立 AudioSession ID，使用 Android Visualizer 的输出混音会话 0。
+  Stream<int?> get androidAudioSessionIds =>
+      _activeEngine.kind == EngineKind.justAudio
+          ? _justAudioEngine.androidAudioSessionIds
+          : Stream<int?>.value(0);
+
   /// 明确非音频的扩展名（小写）。恢复队列 / 加入队列时，uri 或 format 命中
   /// 即过滤掉——从源头避免把 .txt 等不可播文件带进播放器（否则启动恢复队列
   /// 时 mpv 无法解码 → 误报 completed → 无限循环切歌）。

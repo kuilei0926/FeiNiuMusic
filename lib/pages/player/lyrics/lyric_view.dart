@@ -25,11 +25,13 @@ class PlayerLyricsView extends StatefulWidget {
   /// 歌词在区域内上下滚动出界时会被硬截断，开启后上下边缘叠加线性渐隐，
   /// 让歌词淡出而非被直接裁掉。
   final bool fadeEdges;
+  final bool usePlayerAlignment;
 
   const PlayerLyricsView({
     super.key,
     this.showControls = false,
     this.fadeEdges = false,
+    this.usePlayerAlignment = false,
   });
 
   @override
@@ -75,6 +77,8 @@ class _PlayerLyricsViewState extends State<PlayerLyricsView> with SignalsMixin {
   @override
   void initState() {
     super.initState();
+    PlayerStyleSettings.lyricAlignment.addListener(_onPlayerLyricAlignmentChanged);
+    PlayerStyleSettings.stylePreset.addListener(_onPlayerLyricAlignmentChanged);
     _loadPrefs();
     final controller = LyricsService.instance.controller;
     controller.selectedIndexNotifier.addListener(_onSelectionIndexChange);
@@ -95,8 +99,14 @@ class _PlayerLyricsViewState extends State<PlayerLyricsView> with SignalsMixin {
     );
   }
 
+  void _onPlayerLyricAlignmentChanged() {
+    if (mounted && widget.usePlayerAlignment) setState(() {});
+  }
+
   @override
   void dispose() {
+    PlayerStyleSettings.lyricAlignment.removeListener(_onPlayerLyricAlignmentChanged);
+    PlayerStyleSettings.stylePreset.removeListener(_onPlayerLyricAlignmentChanged);
     final controller = LyricsService.instance.controller;
     controller.selectedIndexNotifier.removeListener(_onSelectionIndexChange);
     controller.isSelectingNotifier.removeListener(_onSelectingChange);
@@ -186,25 +196,33 @@ class _PlayerLyricsViewState extends State<PlayerLyricsView> with SignalsMixin {
   }
 
   TextAlign _lineTextAlign() {
-    switch (_alignment.value) {
-      case 'left':
-        return TextAlign.left;
-      case 'right':
-        return TextAlign.right;
-      default:
-        return TextAlign.center;
+    if (widget.usePlayerAlignment) {
+      return switch (PlayerStyleSettings.lyricAlignment.value) {
+        'left' => TextAlign.left,
+        'right' => TextAlign.right,
+        _ => TextAlign.center,
+      };
     }
+    return switch (_alignment.value) {
+      'left' => TextAlign.left,
+      'right' => TextAlign.right,
+      _ => TextAlign.center,
+    };
   }
 
   CrossAxisAlignment _contentAlignment() {
-    switch (_alignment.value) {
-      case 'left':
-        return CrossAxisAlignment.start;
-      case 'right':
-        return CrossAxisAlignment.end;
-      default:
-        return CrossAxisAlignment.center;
+    if (widget.usePlayerAlignment) {
+      return switch (PlayerStyleSettings.lyricAlignment.value) {
+        'left' => CrossAxisAlignment.start,
+        'right' => CrossAxisAlignment.end,
+        _ => CrossAxisAlignment.center,
+      };
     }
+    return switch (_alignment.value) {
+      'left' => CrossAxisAlignment.start,
+      'right' => CrossAxisAlignment.end,
+      _ => CrossAxisAlignment.center,
+    };
   }
 
   void _openLyricsSettingsSheet() {
@@ -720,6 +738,11 @@ class _PlayerLyricsViewState extends State<PlayerLyricsView> with SignalsMixin {
                     return Stack(
                       children: [
                         fl.LyricView(
+                          // 样式切换或对齐方式变化时重建歌词布局，避免旧的
+                          // TextPainter/Layout 缓存继续沿用上一个样式的位置。
+                          key: ValueKey(
+                            '${PlayerStyleSettings.stylePreset.value}-${PlayerStyleSettings.lyricAlignment.value}',
+                          ),
                           controller: lyrics.controller,
                           style: style,
                         ),

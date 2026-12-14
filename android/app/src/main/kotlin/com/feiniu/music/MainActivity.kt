@@ -20,6 +20,7 @@ import android.view.KeyEvent
 import androidx.core.app.NotificationCompat
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 import io.github.proify.lyricon.lyric.model.LyricWord
 import io.github.proify.lyricon.lyric.model.RichLyricLine
@@ -70,6 +71,10 @@ class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         CrashRecorder.install(this)
         super.configureFlutterEngine(flutterEngine)
+        EventChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.feiniu.music/player_spectrum"
+        ).setStreamHandler(PlaybackSpectrum())
         if (!flutterEngine.plugins.has(CastNetworkPlugin::class.java)) {
             flutterEngine.plugins.add(CastNetworkPlugin())
         }
