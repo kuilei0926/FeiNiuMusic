@@ -15,6 +15,12 @@ abstract final class PlayerArt {
   }
 
   static const dialShade = Color(0xff090b10);
+  static const previewPlaceholder = Color(0xFF333333);
+  static const vinylDisc = Color(0xFF171717);
+  static const vinylRim = Color(0xFF444444);
+  static const vinylLabel = Color(0xFFB9A16A);
+  static const vinylLabelRim = Color(0xFF292929);
+  static const vinylShadow = Color(0x61000000);
   static const dialPeriod = Duration(seconds: 48);
   static const dialText = TextStyle(
     fontFamily: 'serif',
