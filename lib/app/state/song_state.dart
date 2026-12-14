@@ -16,6 +16,7 @@ class SongEntity {
   final bool isFavorite;
   final String? coverId;
   final String? audioSpec;
+  final String? audioPath; // NAS 音频文件绝对路径，仅保留在内存中
   final int? trackNumber;
   final int? discNumber;
   final int? updatedAt; // 服务端 updatedAt 时间戳，用于 CDN 缓存刷新
@@ -39,6 +40,7 @@ class SongEntity {
     this.isFavorite = false,
     this.coverId,
     this.audioSpec,
+    this.audioPath,
     this.trackNumber,
     this.discNumber,
     this.updatedAt,
@@ -254,6 +256,7 @@ class SongEntity {
     bool? isFavorite,
     String? coverId,
     String? audioSpec,
+    String? audioPath,
     int? trackNumber,
     int? discNumber,
     int? updatedAt,
@@ -277,6 +280,7 @@ class SongEntity {
       isFavorite: isFavorite ?? this.isFavorite,
       coverId: coverId ?? this.coverId,
       audioSpec: audioSpec ?? this.audioSpec,
+      audioPath: audioPath ?? this.audioPath,
       trackNumber: trackNumber ?? this.trackNumber,
       discNumber: discNumber ?? this.discNumber,
       updatedAt: updatedAt ?? this.updatedAt,
