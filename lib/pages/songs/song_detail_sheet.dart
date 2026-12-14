@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../../app/router/app_page_route.dart';
 import '../../app/services/feiniu/api_client.dart';
 import '../../app/services/feiniu/track_service.dart';
+import '../../app/services/feiniu/folder_service.dart';
 import '../../app/services/feiniu/transcode_service.dart';
 import '../../app/services/player/player_engine.dart';
 import '../../app/services/player_service.dart';
@@ -212,14 +213,22 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
     }
   }
 
-  /// 根据曲目 metadata 中的音频绝对路径，复用文件夹页面打开所在目录。
+  /// 优先使用歌曲对象和文件夹列表中的已有路径，未命中时再请求 metadata。
   Future<void> _openSongFolder() async {
     if (_openingFolder) return;
     setState(() => _openingFolder = true);
     try {
-      final path = await FeiNiuApiClient.instance.getTrackAudioPath(
-        widget.song.id,
-      );
+      var path = widget.song.audioPath;
+      path ??= FeiNiuFolderService.instance.findCachedTrackPath(widget.song.id);
+      if (path == null || path.trim().isEmpty) {
+        final metadata = await FeiNiuApiClient.instance.getTrackMetadata(
+          widget.song.id,
+        );
+        path = metadata?.audioSpec?.path;
+      }
+      if (path == null || path.trim().isEmpty) {
+        throw Exception('未找到歌曲文件路径');
+      }
       if (!mounted) return;
       final separator = path.lastIndexOf('/');
       final folderPath = separator <= 0 ? '/' : path.substring(0, separator);
