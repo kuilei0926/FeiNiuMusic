@@ -1,20 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
-
 import '../../app/services/app_update_service.dart';
+import '../../app/services/external_url_service.dart';
 import '../feedback/app_toast.dart';
 
-Future<void> _openUrl(BuildContext context, String url) async {
-  final uri = Uri.parse(url);
-  if (await canLaunchUrl(uri)) {
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
-  } else if (context.mounted) {
-    await Clipboard.setData(ClipboardData(text: url));
-    if (context.mounted) {
-      AppToast.show(context, '无法打开浏览器，地址已复制');
-    }
-  }
+Future<void> _openUrl(BuildContext context, String url) {
+  return ExternalUrlService.open(context, url);
 }
 
 /// Polished "update available" prompt. Shown for both manual checks and the
