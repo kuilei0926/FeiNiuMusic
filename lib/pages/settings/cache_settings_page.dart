@@ -269,7 +269,7 @@ class _CacheSettingsPageState extends State<CacheSettingsPage>
                   subtitle: _loading.value
                       ? '计算中...'
                       : '已缓存: ${_formatSize(_streamCacheSize.value)} / '
-                            '上限 ${_formatGb(AppCacheSettings.cacheLimitMb.value)}',
+                            '上限 ${AppCacheSettings.cacheLimitMb.value == 0 ? '无上限' : _formatGb(AppCacheSettings.cacheLimitMb.value)}',
                   trailing: const Icon(Icons.audiotrack_outlined),
                   onTap: _loading.value ? null : _clearStreamCache,
                 ),
@@ -280,17 +280,31 @@ class _CacheSettingsPageState extends State<CacheSettingsPage>
               children: [
                 ValueListenableBuilder<int>(
                   valueListenable: AppCacheSettings.cacheLimitMb,
-                  builder: (_, limitMb, _) => AppSettingSlider(
-                    title: '缓存上限',
-                    value: limitMb.toDouble(),
-                    min: 256,
-                    max: 5120,
-                    divisions: 19,
-                    valueText: _formatGb(limitMb),
-                    description: '超出上限时自动清理最旧的缓存。默认 1GB。',
-                    onChanged: (v) =>
-                        AppCacheSettings.setCacheLimitMb(v.round()),
-                  ),
+                  builder: (_, limitMb, _) {
+                    // 最右侧额外一档代表无上限，前 20 档保持原有 256MB–5GB 范围。
+                    final sliderValue = limitMb == 0
+                        ? 20.0
+                        : ((limitMb - 256) / (5120 - 256) * 19)
+                            .clamp(0.0, 19.0);
+                    return AppSettingSlider(
+                      title: '缓存上限',
+                      value: sliderValue,
+                      min: 0,
+                      max: 20,
+                      divisions: 20,
+                      valueText: limitMb == 0 ? '无上限' : _formatGb(limitMb),
+                      description: '超出上限时自动清理最旧的缓存；滑到最右侧为无上限。默认 1GB。',
+                      onChanged: (v) {
+                        final index = v.round();
+                        if (index >= 20) {
+                          AppCacheSettings.setCacheLimitMb(0);
+                        } else {
+                          final mb = 256 + ((5120 - 256) * index / 19).round();
+                          AppCacheSettings.setCacheLimitMb(mb);
+                        }
+                      },
+                    );
+                  },
                 ),
                 ValueListenableBuilder<bool>(
                   valueListenable: AppCacheSettings.precacheNextSong,
