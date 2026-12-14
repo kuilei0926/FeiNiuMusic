@@ -59,7 +59,7 @@ class _VolumeSettingsPageState extends State<VolumeSettingsPage> {
             valueListenable: AppVolumeScheduleSettings.enabled,
             builder: (context, enabled, _) {
               return AppSettingSection(
-                title: '定时音量',
+                title: null,
                 children: [
                   AppSettingSwitchTile(
                     title: '定时音量',
