@@ -524,18 +524,24 @@ class MediaKitEngine implements PlayerEngine {
   }
 
   @override
-  Future<void> insertItem(int index, EngineItem item) async {
-    final p = _player;
-    if (p == null) return;
-    await p.add((item as MediaKitItem).media);
-  }
+  Future<void> insertItem(int index, EngineItem item) =>
+      insertItems(index, [item]);
 
   @override
   Future<void> insertItems(int index, List<EngineItem> items) async {
     final p = _player;
-    if (p == null) return;
+    if (p == null || items.isEmpty) return;
+
+    // media_kit 的公开 API 只有 add，没有 insert。先追加，再通过 move
+    // 移到目标位置；不会重新 open playlist，也不会中断当前媒体播放。
+    final startIndex = p.state.playlist.medias.length;
     for (final item in items) {
       await p.add((item as MediaKitItem).media);
+    }
+    if (index < startIndex) {
+      for (var i = 0; i < items.length; i++) {
+        await p.move(startIndex, index + i);
+      }
     }
   }
 
