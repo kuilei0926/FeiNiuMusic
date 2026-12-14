@@ -68,7 +68,7 @@ void main() {
     await tester.pumpWidget(scene(log));
     await tester.pump();
     final open = find.byKey(const ValueKey('island-open-player'));
-    await tester.tap(find.text(_song.title));
+    await tester.tap(find.text('${_song.title} - ${_song.artistDisplayName}'));
     await tester.pumpAndSettle();
     expect(find.text('full-player-destination'), findsOneWidget);
     expect(
