@@ -34,8 +34,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
-    final castButton = find.widgetWithTooltip(IconButton, '投屏');
-    final moreButton = find.widgetWithTooltip(IconButton, '切换播放页风格');
+    final castButton = find.byTooltip('投屏');
+    final moreButton = find.byTooltip('切换播放页风格');
     expect(castButton, findsOneWidget);
     expect(moreButton, findsOneWidget);
     final buttonRect = tester.getRect(castButton);
