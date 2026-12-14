@@ -27,6 +27,7 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     AppBackgroundSettings.panelBlurEnabled.value = false;
+    MiniPlayerInfoSettings.showLyricsInSubtitle.value = false;
   });
 
   Widget scene({
@@ -203,8 +204,8 @@ void main() {
         onPlay: () => played++,
       ),
     );
-    expect(find.text('未在播放'), findsOneWidget);
-    await tester.tap(find.text('未在播放'));
+    expect(find.text('未选择歌曲'), findsOneWidget);
+    await tester.tap(find.text('未选择歌曲'));
     await tester.tap(find.byKey(const ValueKey('island-play-pause')));
     expect(opened, 0);
     expect(played, 0);

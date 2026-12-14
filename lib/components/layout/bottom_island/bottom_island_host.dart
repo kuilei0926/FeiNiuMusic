@@ -372,7 +372,7 @@ class _MiniPlayer extends StatelessWidget {
       behavior: HitTestBehavior.translucent,
       onVerticalDragEnd: (details) {
         // 上滑打开完整播放页；水平滑动仍交给 MiniPlayerInfo 切歌。
-        if ((details.primaryVelocity ?? 0) < -250) {
+        if (enabled && (details.primaryVelocity ?? 0) < -250) {
           onOpen?.call();
         }
       },
@@ -396,7 +396,7 @@ class _MiniPlayer extends StatelessWidget {
                       song: song,
                       enableSwipe: true,
                       player: player ?? PlayerService.instance,
-                      onOpenPlayer: onOpen ?? () {},
+                      onOpenPlayer: enabled ? (onOpen ?? () {}) : () {},
                       titleOverride: song == null
                           ? '未在播放'
                           : song.artistDisplayName.trim().isEmpty
