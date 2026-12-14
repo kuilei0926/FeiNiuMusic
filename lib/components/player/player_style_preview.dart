@@ -560,7 +560,7 @@ class PlayerStylePreview extends StatelessWidget {
         size: size,
         borderRadius: radius,
         placeholder: const ColoredBox(
-          color: Color(0xFF333333),
+          color: PlayerArt.previewPlaceholder,
           child: Center(child: Icon(Icons.music_note_rounded)),
         ),
       );
@@ -569,7 +569,7 @@ class PlayerStylePreview extends StatelessWidget {
       _coverAsset,
       fit: BoxFit.cover,
       errorBuilder: (context, error, stackTrace) => const ColoredBox(
-        color: Color(0xFF333333),
+        color: PlayerArt.previewPlaceholder,
         child: Center(child: Icon(Icons.music_note_rounded)),
       ),
     );
@@ -582,10 +582,10 @@ class PlayerStylePreview extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: const Color(0xFF171717),
-          border: Border.all(color: const Color(0xFF444444), width: 1),
+          color: const PlayerArt.vinylDisc,
+          border: Border.all(color: const PlayerArt.vinylRim, width: 1),
           boxShadow: const [
-            BoxShadow(color: Colors.black38, blurRadius: 5, offset: Offset(1, 2)),
+            BoxShadow(color: PlayerArt.vinylShadow, blurRadius: 5, offset: Offset(1, 2)),
           ],
         ),
         child: Center(
@@ -594,15 +594,15 @@ class PlayerStylePreview extends StatelessWidget {
             height: size * 0.34,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: const Color(0xFFB9A16A),
-              border: Border.all(color: const Color(0xFF292929), width: 2),
+              color: const PlayerArt.vinylLabel,
+              border: Border.all(color: const PlayerArt.vinylLabelRim, width: 2),
             ),
             child: Center(
               child: Container(
                 width: size * 0.055,
                 height: size * 0.055,
                 decoration: const BoxDecoration(
-                  color: Color(0xFF171717),
+                  color: PlayerArt.vinylDisc,
                   shape: BoxShape.circle,
                 ),
               ),
