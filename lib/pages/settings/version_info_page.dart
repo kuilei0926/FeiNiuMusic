@@ -3,9 +3,8 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
-
 import '../../app/services/app_update_service.dart';
+import '../../app/services/external_url_service.dart';
 import '../../app/services/debug_log_service.dart';
 import '../../app/state/settings_state.dart';
 import '../../components/dialog/app_update_dialog.dart';
@@ -84,16 +83,8 @@ class _VersionInfoPageState extends State<VersionInfoPage> {
     AppToast.show(context, '日志已复制');
   }
 
-  Future<void> _openProjectUrl() async {
-    final uri = Uri.parse(_projectUrl);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else if (mounted) {
-      await Clipboard.setData(ClipboardData(text: _projectUrl));
-      if (mounted) {
-        AppToast.show(context, '无法打开浏览器，地址已复制');
-      }
-    }
+  Future<void> _openProjectUrl() {
+    return ExternalUrlService.open(context, _projectUrl);
   }
 
   Future<void> _exportLogs() async {
