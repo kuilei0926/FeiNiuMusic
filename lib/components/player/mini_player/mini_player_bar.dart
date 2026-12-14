@@ -269,7 +269,6 @@ class MiniPlayerBar extends StatelessWidget {
         // 上滑时以手指位移驱动播放页抽屉；点击仍沿用原有路由打开方式。
         return _MiniPlayerDragDrawer(
           enabled: hasSong,
-          onTap: openPlayer,
           child: playerBar,
         );
       },
@@ -1049,12 +1048,10 @@ class MiniPlayerQueueButton extends StatelessWidget {
 /// 页面位置直接绑定拖动进度，松手后吸附展开或回弹，不使用普通路由转场。
 class _MiniPlayerDragDrawer extends StatefulWidget {
   final bool enabled;
-  final VoidCallback onTap;
   final Widget child;
 
   const _MiniPlayerDragDrawer({
     required this.enabled,
-    required this.onTap,
     required this.child,
   });
 
@@ -1197,7 +1194,6 @@ class _MiniPlayerDragDrawerState extends State<_MiniPlayerDragDrawer>
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
-      onTap: widget.onTap,
       onVerticalDragStart: _handleDragStart,
       onVerticalDragUpdate: _handleDragUpdate,
       onVerticalDragEnd: _handleDragEnd,
