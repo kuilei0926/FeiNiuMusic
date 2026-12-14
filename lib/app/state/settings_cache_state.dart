@@ -12,7 +12,7 @@ class AppCacheSettings {
   static const String _prefsLegacyCacheLimitGb = 'audio_cache_limit_gb';
   static const String _prefsPrecacheNextSong = 'audio_precache_next_song';
 
-  /// 缓存上限（MB）。默认 1024（1GB），最小 256（0.25GB），最大 5120（5GB）。
+  /// 缓存上限（MB）。0 表示无上限；默认 1024（1GB），范围 256MB–5GB。
   static final ValueNotifier<int> cacheLimitMb = ValueNotifier(1024);
 
   /// 当前歌曲缓存完成后自动缓存下一首
@@ -35,7 +35,7 @@ class AppCacheSettings {
         await prefs.remove(_prefsLegacyCacheLimitGb);
       }
     }
-    cacheLimitMb.value = mb.clamp(256, 5120);
+    cacheLimitMb.value = mb == 0 ? 0 : mb.clamp(256, 5120);
 
     precacheNextSong.value =
         prefs.getBool(_prefsPrecacheNextSong) ?? true;
@@ -43,7 +43,7 @@ class AppCacheSettings {
 
   /// 设置缓存上限（MB）。超限淘汰由 StreamCacheService 监听 [cacheLimitMb] 处理。
   static Future<void> setCacheLimitMb(int mb) async {
-    final value = mb.clamp(256, 5120);
+    final value = mb <= 0 ? 0 : mb.clamp(256, 5120);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_prefsCacheLimitMb, value);
     cacheLimitMb.value = value;
