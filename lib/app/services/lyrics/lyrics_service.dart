@@ -180,6 +180,10 @@ class LyricsService {
   void _onPositionChanged() {
     final pos = _player.position.value;
     controller.setProgress(pos);
+    // 播放进度是系统媒体控件歌词的唯一实时驱动源。
+    // 不依赖 activeIndexNotifiter 是否发出通知，避免新播放器界面下
+    // 同一歌词行/逐字进度更新时系统媒体 Metadata 没有同步。
+    _updateCurrentLineText(controller.activeIndexNotifiter.value);
     _scheduleLyriconPosition(pos);
   }
 

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'settings_glass_state.dart';
 import 'settings_performance_state.dart';
 
 class AppBackgroundSettings {
@@ -31,7 +30,7 @@ class AppBackgroundSettings {
   /// 面板高斯模糊强度（0 = 无模糊，32 = 最大模糊）
   static final ValueNotifier<double> panelBlurStrength = ValueNotifier(20);
 
-  /// 高斯模糊总开关。关闭后 [panelBlurStrength] 视为 0，各处不渲染模糊。
+  /// 面板高斯模糊总开关。关闭后 [panelBlurStrength] 视为 0，各处不渲染模糊。
   static final ValueNotifier<bool> panelBlurEnabled = ValueNotifier(true);
 
   /// 生效的高斯模糊强度：总开关关闭或流畅模式时恒为 0。
@@ -142,10 +141,6 @@ class AppBackgroundSettings {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_prefsPanelBlurEnabled, enabled);
     panelBlurEnabled.value = enabled;
-    // 与液体玻璃互斥：开启高斯模糊时关闭液体玻璃。
-    if (enabled) {
-      await AppGlassSettings.setLiquidGlassEnabled(false);
-    }
   }
 }
 

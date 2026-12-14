@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:feiniu_music/app/state/settings_state.dart';
+import 'package:feiniu_music/app/services/lyrics/lyrics_service.dart';
 import 'package:feiniu_music/app/state/song_state.dart';
 import 'package:feiniu_music/app/theme/app_tokens.dart';
 import 'package:feiniu_music/components/layout/bottom_island/bottom_island_host.dart';
@@ -168,6 +169,27 @@ void main() {
       expect(background, 1);
     },
   );
+
+  testWidgets('lyrics setting shows title and artist above the current lyric', (
+    tester,
+  ) async {
+    await MiniPlayerInfoSettings.setShowLyricsInSubtitle(true);
+    LyricsService.instance.currentLineText.value = '正在播放的歌词';
+    await tester.pumpWidget(
+      scene(layout: BottomIslandLayout.resolve(width: 390)),
+    );
+
+    expect(find.text('${_song.title} - 测试歌手'), findsOneWidget);
+    expect(find.text('正在播放的歌词'), findsOneWidget);
+    expect(find.text('测试歌手'), findsNothing);
+
+    await MiniPlayerInfoSettings.setShowLyricsInSubtitle(false);
+    await tester.pump();
+
+    expect(find.text(_song.title), findsOneWidget);
+    expect(find.text('测试歌手'), findsOneWidget);
+    expect(find.text('正在播放的歌词'), findsNothing);
+  });
 
   testWidgets('nothing playing shows a quiet placeholder with inert controls', (
     tester,

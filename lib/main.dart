@@ -6,12 +6,10 @@ import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
-import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app.dart';
 import 'app/build_flavor.dart';
-import 'app/theme/app_glass_theme.dart';
 import 'app/services/audio/stream_cache_service.dart';
 import 'app/services/android_platform_service.dart';
 import 'app/services/backup/backup_service.dart';
@@ -227,8 +225,6 @@ Future<void> main(List<String> args) async {
   }());
   await LyricCompanionSettings.ensureLoaded();
   await AppBackgroundSettings.ensureLoaded();
-  // 液体玻璃设置需在首帧前加载：首帧即尊重持久化的关闭态，避免闪一帧玻璃。
-  await AppGlassSettings.ensureLoaded();
   await AppFnConnectionSettings.ensureLoaded();
   // 已保存账号列表初始化：迁移/校正当前账号，并注册 401 token 同步回调。
   // 需在 AuthService.init（恢复激活槽位）与 AppFnConnectionSettings.ensureLoaded
@@ -270,35 +266,7 @@ Future<void> main(List<String> args) async {
 }
 
 Future<void> _runFullApp() async {
-  // 液体玻璃：预热 shader（非阻塞异步磁盘 I/O，0.30.x 保证 runApp 前零 GPU
-  // 调用，首帧不卡顿）。开关只决定渲染哪个组件分支，此处始终初始化。
-  await LiquidGlassWidgets.initialize();
-  // 用 LiquidGlassWidgets.wrap 包裹整个 App：
-  // - brightnessResolver: Theme.maybeBrightnessOf —— MaterialApp 必须传，
-  //   否则暗色模式下玻璃阴影/描边会消失；
-  // - theme: 全局玻璃主题。监听主题种子色 + 玻璃可调参数（模糊/厚度），
-  //   变化时重建 wrap（GlassTheme 是 InheritedWidget，重建安全、树形不变）；
-  // - adaptiveQuality: 自动按设备性能封顶质量。
-  runApp(
-    ListenableBuilder(
-      listenable: Listenable.merge([
-        AppThemeSettings.themeSeedColor,
-        AppGlassSettings.glassBlurStrength,
-        AppGlassSettings.glassThickness,
-      ]),
-      builder: (context, _) => LiquidGlassWidgets.wrap(
-        child: const FeiNiuMusicApp(),
-        brightnessResolver: Theme.maybeBrightnessOf,
-        theme: appGlassTheme(
-          AppThemeSettings.themeSeedColor.value ?? const Color(0xFF3B82F6),
-        ),
-        // 关闭自适应质量：GlassAdaptiveScope（experimental）会在滚动触发帧耗时
-        // 波动时频繁降级/恢复质量，整屏玻璃表面随之重建 → 滚动时黑屏闪烁。
-        // 固定为 theme 中显式指定的稳定质量（见 appGlassTheme quality）。
-        adaptiveQuality: false,
-      ),
-    ),
-  );
+  runApp(const FeiNiuMusicApp());
 }
 
 /// 进程级 SSL 证书校验覆盖
