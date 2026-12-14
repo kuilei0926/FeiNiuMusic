@@ -99,7 +99,7 @@ class _PlayerControlsSettingsPageState
                 builder: (context, limit, _) {
                   // 低队列数量时提供更细的调节粒度，数量越大步进越大：
                   // 10–100 每次 10 首，100–500 每次 25 首，500–1000 每次 50 首。
-                  const queueLimits = <int>[
+                  final queueLimits = <int>[
                     ...List<int>.generate(10, (index) => (index + 1) * 10),
                     ...List<int>.generate(16, (index) => 125 + index * 25),
                     ...List<int>.generate(10, (index) => 550 + index * 50),
@@ -122,7 +122,10 @@ class _PlayerControlsSettingsPageState
                     divisions: queueLimits.length - 1,
                     valueText: '$limit 首',
                     onChanged: (value) {
-                      final index = value.round().clamp(0, queueLimits.length - 1);
+                      final index = value.round().clamp(
+                        0,
+                        queueLimits.length - 1,
+                      );
                       AppPlaybackQueueSettings.setMaxQueueLength(
                         queueLimits[index],
                       );
