@@ -267,7 +267,7 @@ class MiniPlayerBar extends StatelessWidget {
               );
 
         // 上滑时以手指位移驱动播放页抽屉；点击仍沿用原有路由打开方式。
-        return _MiniPlayerDragDrawer(
+        return MiniPlayerDragDrawer(
           enabled: hasSong,
           child: playerBar,
         );
@@ -1046,20 +1046,20 @@ class MiniPlayerQueueButton extends StatelessWidget {
 
 /// 迷你播放器上滑展开的交互式全屏抽屉。
 /// 页面位置直接绑定拖动进度，松手后吸附展开或回弹，不使用普通路由转场。
-class _MiniPlayerDragDrawer extends StatefulWidget {
+class MiniPlayerDragDrawer extends StatefulWidget {
   final bool enabled;
   final Widget child;
 
-  const _MiniPlayerDragDrawer({
+  const MiniPlayerDragDrawer({
     required this.enabled,
     required this.child,
   });
 
   @override
-  State<_MiniPlayerDragDrawer> createState() => _MiniPlayerDragDrawerState();
+  State<MiniPlayerDragDrawer> createState() => MiniPlayerDragDrawerState();
 }
 
-class _MiniPlayerDragDrawerState extends State<_MiniPlayerDragDrawer>
+class MiniPlayerDragDrawerState extends State<MiniPlayerDragDrawer>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   OverlayEntry? _entry;
