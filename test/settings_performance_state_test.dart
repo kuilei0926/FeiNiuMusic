@@ -105,7 +105,6 @@ void main() {
       AppBackgroundSettings.panelBlurEnabled.value = true;
       AppBackgroundSettings.panelBlurStrength.value = 20;
       AppBackgroundSettings.backgroundBlurSigma.value = 16;
-      AppGlassSettings.liquidGlassEnabled.value = true;
       AppLayoutSettings.tvMode.value = false;
       PlayerBackgroundSettings.dynamicGradientEnabled.value = true;
       PlayerBackgroundSettings.rotateCover.value = true;
@@ -117,26 +116,15 @@ void main() {
       AppPerformanceSettings.streamlinedMode.value = true;
       expect(AppBackgroundSettings.effectivePanelBlurValue.value, 0);
       expect(AppBackgroundSettings.effectiveBackgroundBlurSigma, 0);
-      expect(AppGlassSettings.effectiveEnabled, isFalse);
       expect(PlayerBackgroundSettings.effectiveDynamicGradient, isFalse);
       expect(PlayerBackgroundSettings.effectiveRotateCover, isFalse);
       expect(AppBackgroundSettings.panelBlurEnabled.value, isTrue);
-      expect(AppGlassSettings.liquidGlassEnabled.value, isTrue);
 
       AppPerformanceSettings.streamlinedMode.value = false;
       expect(AppBackgroundSettings.effectivePanelBlurValue.value, 20);
       expect(AppBackgroundSettings.effectiveBackgroundBlurSigma, 16);
-      expect(AppGlassSettings.effectiveEnabled, isTrue);
       expect(PlayerBackgroundSettings.effectiveDynamicGradient, isTrue);
     });
 
-    test('玻璃 effectiveChanges 在流畅模式切换时通知', () {
-      var calls = 0;
-      void listener() => calls++;
-      AppGlassSettings.effectiveChanges.addListener(listener);
-      AppPerformanceSettings.streamlinedMode.value = true;
-      AppGlassSettings.effectiveChanges.removeListener(listener);
-      expect(calls, 1);
-    });
   });
 }

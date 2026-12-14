@@ -81,7 +81,6 @@ void main() {
   });
 
   testWidgets('高斯模糊层不被缓存，避免桌面窗口变换时播放栏重影', (tester) async {
-    AppGlassSettings.liquidGlassEnabled.value = false;
     AppBackgroundSettings.panelBlurEnabled.value = true;
     AppBackgroundSettings.panelBlurStrength.value = 20;
 

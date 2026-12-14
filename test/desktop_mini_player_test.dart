@@ -276,7 +276,6 @@ void main() {
       tester.view.physicalSize = const Size(1200, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      AppGlassSettings.liquidGlassEnabled.value = false;
       AppBackgroundSettings.panelBlurEnabled.value = true;
       var pageTaps = 0;
       await tester.pumpWidget(
