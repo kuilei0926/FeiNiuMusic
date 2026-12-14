@@ -513,6 +513,7 @@ class _MobilePlayerLayout extends StatelessWidget {
           stylePreset: stylePreset,
           onTapLyrics: onTapLyrics,
           showMiniLyrics: stylePreset != PlayerStylePreset.pendolo,
+          compact: MediaQuery.sizeOf(context).height < 600,
           bottomPanelFocus: bottomPanelFocus,
         ),
       ],
@@ -749,7 +750,7 @@ class _PosterPlayerLayout extends StatelessWidget {
     // 海报大封面高度：默认等于屏宽，封面完整呈现为正方形；矮屏/大字体
     // 机型下必须给底部控制区留足空间，否则底部内容溢出被裁掉。
     final heroIdeal = mq.size.width.clamp(270.0, 430.0);
-    final heroMax = mq.size.height - 356.0;
+    final heroMax = mq.size.height - 364.0;
     final hero = heroIdeal > heroMax ? heroMax : heroIdeal;
     final headerPad = mq.size.height < 760 ? 12.0 : 18.0;
     final bottomPad = bottomInset > 20 ? bottomInset + 8.0 : 18.0;
