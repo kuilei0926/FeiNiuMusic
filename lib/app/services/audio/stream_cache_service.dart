@@ -51,8 +51,8 @@ class StreamCacheService {
     AppCacheSettings.cacheLimitMb.addListener(_onLimitChanged);
   }
 
-  /// 缓存是否开启（本方案缓存始终开启，默认 1GB 上限；`> 0` 即为开启）
-  bool get isEnabled => AppCacheSettings.cacheLimitMb.value > 0;
+  /// 缓存始终开启；上限为 0 时仅关闭自动淘汰，不关闭缓存。
+  bool get isEnabled => true;
 
   Future<Directory> _ensureDir() async {
     await _resolveDir();
@@ -507,7 +507,7 @@ class StreamCacheService {
 
   /// 上限淘汰：总量超限时删最旧完整文件直到 ≤ 上限。
   Future<void> evictIfNeeded({Set<String>? protectedSongIds}) async {
-    if (!isEnabled) return;
+    if (!isEnabled || AppCacheSettings.cacheLimitMb.value <= 0) return;
     final dir = _dir;
     // 目录未初始化（从未下载过）无需扫描/淘汰
     if (dir == null) return;
