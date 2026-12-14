@@ -137,31 +137,56 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
       selectedName = await showModalBottomSheet<String>(
         context: context,
         backgroundColor: Colors.transparent,
-        builder: (context) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(4, 4, 4, 12),
-                  child: Text(
-                    '选择歌手',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
-                  ),
-                ),
-                ...names.map(
-                  (name) => ListTile(
-                    leading: const Icon(Icons.person_outline_rounded),
-                    title: Text(name),
-                    onTap: () => Navigator.of(context).pop(name),
-                  ),
-                ),
-              ],
+        builder: (context) {
+          final theme = Theme.of(context);
+          return Container(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: theme.scaffoldBackgroundColor,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(24),
+              ),
             ),
-          ),
-        ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
+                      child: Text(
+                        '选择歌手',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                    ...names.map(
+                      (name) => ListTile(
+                        leading: Icon(
+                          Icons.person_outline_rounded,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        title: Text(
+                          name,
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurface,
+                          ),
+                        ),
+                        onTap: () => Navigator.of(context).pop(name),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       );
     }
     if (selectedName == null || !mounted) return;
