@@ -567,55 +567,15 @@ class _DialLyrics extends StatelessWidget {
     required TextStyle style,
   }) {
     if (value.isEmpty) return const SizedBox.shrink();
-    final characters = value.characters.toList();
-    // 一列放不下时自动拆成两列竖排；超过两列容量时只在末尾省略，
-    // 不再因为 maxLines 把后半句整个挤掉。
-    final capacity = math.max(2, limit * 2);
-    final visible = characters.length > capacity
-        ? [...characters.take(capacity - 1), '…']
-        : characters;
-    if (visible.length <= limit) {
-      return Text(
-        visible.join('\n'),
-        textAlign: TextAlign.center,
-        maxLines: limit,
-        overflow: TextOverflow.ellipsis,
-        style: style,
-      );
-    }
-    final midpoint = (visible.length / 2).ceil();
-    var splitAt = midpoint;
-    const punctuation = '，。！？；、,.!?;';
-    final searchStart = math.max(1, (midpoint * .65).floor());
-    final searchEnd = math.min(visible.length - 1, (midpoint * 1.35).ceil());
-    for (var i = searchStart; i <= searchEnd; i++) {
-      if (punctuation.contains(visible[i])) {
-        splitAt = i + 1;
-        break;
-      }
-    }
-    final first = visible.take(splitAt).toList();
-    final second = visible.skip(splitAt).toList();
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          first.join('\n'),
-          textAlign: TextAlign.center,
-          maxLines: limit,
-          overflow: TextOverflow.ellipsis,
-          style: style,
-        ),
-        const SizedBox(width: 4),
-        Text(
-          second.join('\n'),
-          textAlign: TextAlign.center,
-          maxLines: limit,
-          overflow: TextOverflow.ellipsis,
-          style: style,
-        ),
-      ],
+    // 时针样式的歌词保持正常横排；宽度不足时由 Text 自然换到下一行，
+    // 超出可用高度时再在末尾省略，避免拆成左右两列竖排。
+    return Text(
+      value,
+      textAlign: TextAlign.center,
+      softWrap: true,
+      maxLines: math.max(1, limit),
+      overflow: TextOverflow.ellipsis,
+      style: style,
     );
   }
 
