@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_lyric/core/lyric_model.dart';
 
 import '../../app/state/settings_player_style_state.dart';
 import '../../app/state/settings_performance_state.dart';
@@ -19,6 +20,8 @@ class ThemeStage extends StatefulWidget {
     this.progress = 0,
     this.lines = const [],
     this.active = 0,
+    this.lyricLines = const [],
+    this.position = Duration.zero,
     this.song,
     this.particleAssetName,
   });
@@ -28,6 +31,8 @@ class ThemeStage extends StatefulWidget {
   final double progress;
   final List<String> lines;
   final int active;
+  final List<LyricLine> lyricLines;
+  final Duration position;
   final SongEntity? song;
   final String? particleAssetName;
 
@@ -149,6 +154,8 @@ class _ThemeStageState extends State<ThemeStage>
                       : _DialLyrics(
                           lines: widget.lines,
                           active: widget.active,
+                          lyricLines: widget.lyricLines,
+                          position: widget.position,
                           animate: widget.playing,
                         ),
                 ),
@@ -556,10 +563,14 @@ class _DialLyrics extends StatelessWidget {
   const _DialLyrics({
     required this.lines,
     required this.active,
+    required this.lyricLines,
+    required this.position,
     required this.animate,
   });
   final List<String> lines;
   final int active;
+  final List<LyricLine> lyricLines;
+  final Duration position;
   final bool animate;
   Widget _verticalLyric(
     String value, {
@@ -568,57 +579,39 @@ class _DialLyrics extends StatelessWidget {
   }) {
     if (value.isEmpty) return const SizedBox.shrink();
     final characters = value.characters.toList();
-    // 一列放不下时自动拆成两列竖排；超过两列容量时只在末尾省略，
-    // 不再因为 maxLines 把后半句整个挤掉。
-    final capacity = math.max(2, limit * 2);
-    final visible = characters.length > capacity
-        ? [...characters.take(capacity - 1), '…']
-        : characters;
-    if (visible.length <= limit) {
+    if (characters.length <= limit) {
       return Text(
-        visible.join('\n'),
+        characters.join('\n'),
         textAlign: TextAlign.center,
-        maxLines: limit,
-        overflow: TextOverflow.ellipsis,
+        maxLines: math.max(1, limit),
+        overflow: TextOverflow.visible,
         style: style,
       );
     }
-    final midpoint = (visible.length / 2).ceil();
-    var splitAt = midpoint;
-    const punctuation = '，。！？；、,.!?;';
-    final searchStart = math.max(1, (midpoint * .65).floor());
-    final searchEnd = math.min(visible.length - 1, (midpoint * 1.35).ceil());
-    for (var i = searchStart; i <= searchEnd; i++) {
-      if (punctuation.contains(visible[i])) {
-        splitAt = i + 1;
-        break;
-      }
-    }
-    final first = visible.take(splitAt).toList();
-    final second = visible.skip(splitAt).toList();
+    // 普通歌词维持两竖排，不占用后续指针位置。
+    final splitAt = (characters.length / 2).ceil();
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          first.join('\n'),
+          characters.take(splitAt).join('\n'),
           textAlign: TextAlign.center,
-          maxLines: limit,
-          overflow: TextOverflow.ellipsis,
+          maxLines: math.max(1, limit),
+          overflow: TextOverflow.visible,
           style: style,
         ),
         const SizedBox(width: 4),
         Text(
-          second.join('\n'),
+          characters.skip(splitAt).join('\n'),
           textAlign: TextAlign.center,
-          maxLines: limit,
-          overflow: TextOverflow.ellipsis,
+          maxLines: math.max(1, limit),
+          overflow: TextOverflow.visible,
           style: style,
         ),
       ],
     );
   }
-
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
@@ -627,6 +620,8 @@ class _DialLyrics extends StatelessWidget {
           1.3;
       final limit = ((box.maxHeight - AppSpacing.lg) / extent).floor();
       final current = lines[active].trim();
+      final karaokeLine = active < lyricLines.length ? lyricLines[active] : null;
+      final words = karaokeLine?.words;
       final tint = Theme.of(context).colorScheme.primary;
       final emphasis = PlayerArt.dialText.on(
         Color.lerp(tint, Theme.of(context).colorScheme.onSurface, .45)!,
@@ -634,7 +629,8 @@ class _DialLyrics extends StatelessWidget {
       final duration = animate && !MediaQuery.disableAnimationsOf(context)
           ? AppMotion.slow
           : Duration.zero;
-      if (limit < 4 || box.maxWidth < extent * 7) {
+      if ((limit < 4 || box.maxWidth < extent * 7) &&
+          (words == null || words.isEmpty)) {
         return Center(
           child: Padding(
             padding: AppSpacing.page,
@@ -649,15 +645,132 @@ class _DialLyrics extends StatelessWidget {
           ),
         );
       }
+      // 逐字歌词按字级时间戳断句；播放到哪一段，哪一段就移动到指针位置。
+      if (words != null && words.isNotEmpty) {
+        final chunks = <List<LyricWord>>[];
+        final chunkLimit = math.max(1, limit);
+        var chunk = <LyricWord>[];
+        var count = 0;
+        for (final word in words) {
+          final length = word.text.characters.length;
+          if (chunk.isNotEmpty && count + length > chunkLimit) {
+            chunks.add(chunk);
+            chunk = <LyricWord>[];
+            count = 0;
+          }
+          chunk.add(word);
+          count += length;
+        }
+        if (chunk.isNotEmpty) chunks.add(chunk);
+        var activeChunk = 0;
+        for (var i = 0; i < chunks.length; i++) {
+          if (position.compareTo(chunks[i].first.start) >= 0) activeChunk = i;
+        }
+        final entries = <({int position, String text, bool highlighted})>[];
+        // 当前逐字歌词拆分后，前后位置继续补充相邻整句，避免只剩当前句或出现空位。
+        if (activeChunk == 0 && active > 0) {
+          final previous = lines[active - 1].trim();
+          if (previous.isNotEmpty) {
+            entries.add((
+              position: -1,
+              text: previous,
+              highlighted: false,
+            ));
+          }
+        }
+        for (var i = 0; i < chunks.length; i++) {
+          entries.add((
+            position: i - activeChunk,
+            text: chunks[i].map((word) => word.text).join(),
+            highlighted: i == activeChunk,
+          ));
+        }
+        if (activeChunk == chunks.length - 1 && active + 1 < lines.length) {
+          final following = lines[active + 1].trim();
+          if (following.isNotEmpty) {
+            entries.add((
+              position: 1,
+              text: following,
+              highlighted: false,
+            ));
+          }
+        }
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            for (final entry in entries)
+              TweenAnimationBuilder<double>(
+                key: ValueKey('${active}:${entry.position}:${entry.text}'),
+                duration: duration,
+                curve: AppMotion.curve,
+                tween: Tween(end: entry.position.toDouble()),
+                builder: (context, distance, child) => Transform.translate(
+                  offset: Offset(distance * box.maxWidth * .19, 0),
+                  child: Transform.rotate(
+                    angle: -distance * .24,
+                    alignment: Alignment.topCenter,
+                    child: child,
+                  ),
+                ),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: Padding(
+                    padding: AppSpacing.vSm,
+                    child: _verticalLyric(
+                      entry.text,
+                      limit: limit,
+                      style: entry.highlighted
+                          ? emphasis
+                          : PlayerArt.dialSecondary.on(
+                              tint.withValues(alpha: .62),
+                            ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      }
+      // 普通歌词只占当前指针，超长内容由 _verticalLyric 分成两竖排。
+      final currentChunks = <String>[current];
+      final previous = active > 0 ? lines[active - 1].trim() : '';
+      final followingChunks = <String>[];
+      for (var sourceIndex = active + 1;
+          sourceIndex < lines.length && followingChunks.length < 4;
+          sourceIndex++) {
+        followingChunks.add(lines[sourceIndex].trim());
+      }
+      final entries = <({int position, String text, bool highlighted})>[];
+      if (previous.isNotEmpty) {
+        entries.add((
+          position: -1,
+          text: previous,
+          highlighted: false,
+        ));
+      }
+      for (var i = 0; i < currentChunks.length; i++) {
+        entries.add((
+          position: i,
+          text: currentChunks[i],
+          highlighted: true,
+        ));
+      }
+      for (var i = 0; i < followingChunks.length; i++) {
+        entries.add((
+          position: currentChunks.length + i,
+          text: followingChunks[i],
+          highlighted: false,
+        ));
+      }
       return Stack(
         fit: StackFit.expand,
         children: [
-          for (var index = active - 1; index <= active + 1; index++)
+          for (final entry in entries)
             TweenAnimationBuilder<double>(
-              key: ValueKey(index),
+              key: ValueKey('${active}:${entry.position}:${entry.text}'),
               duration: duration,
               curve: AppMotion.curve,
-              tween: Tween(end: (index - active).toDouble()),
+              tween: Tween(end: entry.position.toDouble()),
               builder: (context, distance, child) => Transform.translate(
                 offset: Offset(distance * box.maxWidth * .19, 0),
                 child: Transform.rotate(
@@ -671,16 +784,14 @@ class _DialLyrics extends StatelessWidget {
                 child: Padding(
                   padding: AppSpacing.vSm,
                   child: _verticalLyric(
-                index >= 0 && index < lines.length
-                    ? lines[index].trim()
-                    : '',
-                limit: limit,
-                style: active == index
-                    ? emphasis
-                    : PlayerArt.dialSecondary.on(
-                        tint.withValues(alpha: .62),
-                      ),
-              ),
+                    entry.text,
+                    limit: limit,
+                    style: entry.highlighted
+                        ? emphasis
+                        : PlayerArt.dialSecondary.on(
+                            tint.withValues(alpha: .62),
+                          ),
+                  ),
                 ),
               ),
             ),
