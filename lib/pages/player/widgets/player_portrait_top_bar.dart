@@ -148,61 +148,46 @@ class _CompactTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return ListenableBuilder(
-      listenable: Listenable.merge([
-        PlayerStyleSettings.titlePosition,
-      ]),
-      builder: (context, _) => Watch.builder(
-        builder: (context) {
-          final song = songSignal.value;
-          final title = song?.title.trim().isNotEmpty == true
-              ? song!.title.trim()
-              : '未知歌曲';
-          final artist = song?.artistDisplayName.isNotEmpty == true
-              ? song!.artistDisplayName
-              : '未知歌手';
-          final position = PlayerStyleSettings.titlePosition.value;
-          return LayoutBuilder(
-            builder: (context, constraints) => SizedBox(
-              width: constraints.maxWidth,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Align(
-                    alignment: Alignment(-1 + 2 * position, 0),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: constraints.maxWidth),
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: position == 0.5
-                            ? TextAlign.center
-                            : TextAlign.left,
-                        style: PlayerTypography.title(
-                          scheme,
-                        ).copyWith(fontSize: 15, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ),
-                  Text(
-                    artist,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: PlayerTypography.subtitle(scheme).copyWith(fontSize: 12),
-                  ),
-                ],
-              ),
+    return Watch.builder(
+      builder: (context) {
+        final song = songSignal.value;
+        final title = song?.title.trim().isNotEmpty == true
+            ? song!.title.trim()
+            : '未知歌曲';
+        final artist = song?.artistDisplayName.isNotEmpty == true
+            ? song!.artistDisplayName
+            : '未知歌手';
+        return LayoutBuilder(
+          builder: (context, constraints) => SizedBox(
+            width: constraints.maxWidth,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: PlayerTypography.title(
+                    scheme,
+                  ).copyWith(fontSize: 15, fontWeight: FontWeight.w600),
+                ),
+                Text(
+                  artist,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: PlayerTypography.subtitle(scheme).copyWith(fontSize: 12),
+                ),
+              ],
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }
-
 
 Future<void> showPlayerStylePicker(
   BuildContext context, {
