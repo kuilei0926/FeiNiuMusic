@@ -84,6 +84,7 @@ class PlayerStyleSettings {
   static const String _prefsTitlePosition = 'player_title_position';
   static const String _prefsLyricPosition = 'player_lyric_position';
   static const String _prefsLyricAlignment = 'player_lyric_alignment';
+  static const String _prefsMiniLyricsEnabled = 'mini_lyrics_enabled';
 
   static final ValueNotifier<bool> vinylMotion = ValueNotifier(true);
   static final ValueNotifier<bool> cassetteMotion = ValueNotifier(true);
@@ -91,6 +92,7 @@ class PlayerStyleSettings {
   static final ValueNotifier<bool> planetMotion = ValueNotifier(true);
   static final ValueNotifier<bool> clockMotion = ValueNotifier(true);
   static final ValueNotifier<bool> topSpectrum = ValueNotifier(false);
+  static final ValueNotifier<bool> miniLyricsEnabled = ValueNotifier(true);
   static final ValueNotifier<double> titlePosition = ValueNotifier(0.0);
   static final ValueNotifier<String> lyricAlignment = ValueNotifier('left');
   static final ValueNotifier<String> artistAlignment = ValueNotifier('left');
@@ -125,7 +127,8 @@ class PlayerStyleSettings {
         PlayerStylePreset.silk ||
         PlayerStylePreset.planet ||
         PlayerStylePreset.pendolo ||
-        PlayerStylePreset.rotating => 'center',
+        PlayerStylePreset.rotating ||
+        PlayerStylePreset.classic => 'center',
         _ => 'left',
       };
 
@@ -187,6 +190,8 @@ class PlayerStyleSettings {
   static Future<void> setPlanetMotion(bool value) => _setBool(_prefsPlanetMotion, planetMotion, value);
   static Future<void> setClockMotion(bool value) => _setBool(_prefsClockMotion, clockMotion, value);
   static Future<void> setTopSpectrum(bool value) => _setBool(_prefsSpectrum, topSpectrum, value);
+  static Future<void> setMiniLyricsEnabled(bool value) =>
+      _setBool(_prefsMiniLyricsEnabled, miniLyricsEnabled, value);
   static Future<void> setTitlePosition(double value) async {
     final normalized = value.clamp(0.0, 1.0).toDouble();
     titlePosition.value = normalized;
@@ -218,6 +223,9 @@ class PlayerStyleSettings {
         : null;
     final alignment = prefs.getString(alignmentKey) ??
         legacyAlignment ??
+        (preset == PlayerStylePreset.classic
+            ? prefs.getString('mini_lyrics_alignment')
+            : null) ??
         _legacyLyricAlignment(
           legacyLyricPosition,
           _defaultLyricAlignment(preset),
@@ -318,6 +326,7 @@ class PlayerStyleSettings {
     planetMotion.value = prefs.getBool(_prefsPlanetMotion) ?? true;
     clockMotion.value = prefs.getBool(_prefsClockMotion) ?? true;
     topSpectrum.value = prefs.getBool(_prefsSpectrum) ?? false;
+    miniLyricsEnabled.value = prefs.getBool(_prefsMiniLyricsEnabled) ?? true;
     // 旧版本的位置配置只迁移到默认样式，其他样式使用独立默认值。
     await _loadPositionsForPreset(prefs, stylePreset.value);
   }

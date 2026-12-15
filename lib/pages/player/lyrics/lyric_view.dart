@@ -25,13 +25,11 @@ class PlayerLyricsView extends StatefulWidget {
   /// 歌词在区域内上下滚动出界时会被硬截断，开启后上下边缘叠加线性渐隐，
   /// 让歌词淡出而非被直接裁掉。
   final bool fadeEdges;
-  final bool usePlayerAlignment;
 
   const PlayerLyricsView({
     super.key,
     this.showControls = false,
     this.fadeEdges = false,
-    this.usePlayerAlignment = false,
   });
 
   @override
@@ -52,15 +50,11 @@ class _PlayerLyricsViewState extends State<PlayerLyricsView> with SignalsMixin {
   static const String _prefsInactiveColor = 'lyrics_view_inactive_color';
   static const String _prefsActiveColor = 'lyrics_view_active_color';
   static const String _prefsHighlightColor = 'lyrics_view_highlight_color';
-  static const String _prefsMiniEnabled = 'mini_lyrics_enabled';
-  static const String _prefsMiniAlignment = 'mini_lyrics_alignment';
 
   late final _showTranslation = createSignal(true);
   late final _dragLyrics = createSignal(true);
   late final _dragSeek = createSignal(true);
   late final _forceKaraoke = createSignal(false);
-  late final _miniEnabled = createSignal(true);
-  late final _miniAlignment = createSignal('left');
   late final _fontSize = createSignal(16.0);
   late final _activeFontSize = createSignal(20.0);
   late final _fontFamily = createSignal('');
@@ -77,8 +71,6 @@ class _PlayerLyricsViewState extends State<PlayerLyricsView> with SignalsMixin {
   @override
   void initState() {
     super.initState();
-    PlayerStyleSettings.lyricAlignment.addListener(_onPlayerLyricAlignmentChanged);
-    PlayerStyleSettings.stylePreset.addListener(_onPlayerLyricAlignmentChanged);
     _loadPrefs();
     final controller = LyricsService.instance.controller;
     controller.selectedIndexNotifier.addListener(_onSelectionIndexChange);
@@ -99,14 +91,8 @@ class _PlayerLyricsViewState extends State<PlayerLyricsView> with SignalsMixin {
     );
   }
 
-  void _onPlayerLyricAlignmentChanged() {
-    if (mounted && widget.usePlayerAlignment) setState(() {});
-  }
-
   @override
   void dispose() {
-    PlayerStyleSettings.lyricAlignment.removeListener(_onPlayerLyricAlignmentChanged);
-    PlayerStyleSettings.stylePreset.removeListener(_onPlayerLyricAlignmentChanged);
     final controller = LyricsService.instance.controller;
     controller.selectedIndexNotifier.removeListener(_onSelectionIndexChange);
     controller.isSelectingNotifier.removeListener(_onSelectingChange);
@@ -138,8 +124,6 @@ class _PlayerLyricsViewState extends State<PlayerLyricsView> with SignalsMixin {
     _dragLyrics.value = prefs.getBool(_prefsDragLyrics) ?? legacyDrag ?? true;
     _dragSeek.value = prefs.getBool(_prefsDragSeek) ?? legacyDrag ?? true;
     _forceKaraoke.value = prefs.getBool(_prefsForceKaraoke) ?? false;
-    _miniEnabled.value = prefs.getBool(_prefsMiniEnabled) ?? true;
-    _miniAlignment.value = prefs.getString(_prefsMiniAlignment) ?? 'left';
     _fontSize.value = prefs.getDouble(_prefsFontSize) ?? 16;
     _activeFontSize.value = prefs.getDouble(_prefsActiveFontSize) ?? 20;
     _fontFamily.value = prefs.getString(_prefsFontFamily) ?? '';
@@ -195,35 +179,17 @@ class _PlayerLyricsViewState extends State<PlayerLyricsView> with SignalsMixin {
     );
   }
 
-  TextAlign _lineTextAlign() {
-    if (widget.usePlayerAlignment) {
-      return switch (PlayerStyleSettings.lyricAlignment.value) {
-        'left' => TextAlign.left,
-        'right' => TextAlign.right,
-        _ => TextAlign.center,
-      };
-    }
-    return switch (_alignment.value) {
-      'left' => TextAlign.left,
-      'right' => TextAlign.right,
-      _ => TextAlign.center,
-    };
-  }
+  TextAlign _lineTextAlign() => switch (_alignment.value) {
+    'left' => TextAlign.left,
+    'right' => TextAlign.right,
+    _ => TextAlign.center,
+  };
 
-  CrossAxisAlignment _contentAlignment() {
-    if (widget.usePlayerAlignment) {
-      return switch (PlayerStyleSettings.lyricAlignment.value) {
-        'left' => CrossAxisAlignment.start,
-        'right' => CrossAxisAlignment.end,
-        _ => CrossAxisAlignment.center,
-      };
-    }
-    return switch (_alignment.value) {
-      'left' => CrossAxisAlignment.start,
-      'right' => CrossAxisAlignment.end,
-      _ => CrossAxisAlignment.center,
-    };
-  }
+  CrossAxisAlignment _contentAlignment() => switch (_alignment.value) {
+    'left' => CrossAxisAlignment.start,
+    'right' => CrossAxisAlignment.end,
+    _ => CrossAxisAlignment.center,
+  };
 
   void _openLyricsSettingsSheet() {
     showModalBottomSheet<void>(
@@ -250,8 +216,6 @@ class _PlayerLyricsViewState extends State<PlayerLyricsView> with SignalsMixin {
                 final dragLyrics = _dragLyrics.value;
                 final dragSeek = _dragSeek.value;
                 final forceKaraoke = _forceKaraoke.value;
-                final miniEnabled = _miniEnabled.value;
-                final miniAlignment = _miniAlignment.value;
                 final inactiveColorValue = _inactiveColorValue.value;
                 final activeColorValue = _activeColorValue.value;
                 final highlightColorValue = _highlightColorValue.value;
@@ -485,59 +449,6 @@ class _PlayerLyricsViewState extends State<PlayerLyricsView> with SignalsMixin {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
-                        AppSettingSection(
-                          title: '三行歌词',
-                          showDividers: false,
-                          children: [
-                            AppSettingSwitchTile(
-                              title: '显示三行歌词',
-                              value: miniEnabled,
-                              onChanged: (v) {
-                                _miniEnabled.value = v;
-                                _setPrefBool(_prefsMiniEnabled, v);
-                              },
-                            ),
-                            if (miniEnabled)
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  16,
-                                  4,
-                                  16,
-                                  12,
-                                ),
-                                child: SizedBox(
-                                  width: double.infinity,
-                                  child: SegmentedButton<String>(
-                                    segments: const [
-                                      ButtonSegment(
-                                        value: 'left',
-                                        label: Text('居左'),
-                                        icon: Icon(Icons.format_align_left),
-                                      ),
-                                      ButtonSegment(
-                                        value: 'center',
-                                        label: Text('居中'),
-                                        icon: Icon(Icons.format_align_center),
-                                      ),
-                                      ButtonSegment(
-                                        value: 'right',
-                                        label: Text('居右'),
-                                        icon: Icon(Icons.format_align_right),
-                                      ),
-                                    ],
-                                    selected: {miniAlignment},
-                                    onSelectionChanged: (selection) {
-                                      final v = selection.first;
-                                      _miniAlignment.value = v;
-                                      _setPrefString(_prefsMiniAlignment, v);
-                                    },
-                                    showSelectedIcon: false,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
                       ],
                     ),
                   ),
@@ -738,11 +649,8 @@ class _PlayerLyricsViewState extends State<PlayerLyricsView> with SignalsMixin {
                     return Stack(
                       children: [
                         fl.LyricView(
-                          // 样式切换或对齐方式变化时重建歌词布局，避免旧的
-                          // TextPainter/Layout 缓存继续沿用上一个样式的位置。
-                          key: ValueKey(
-                            '${PlayerStyleSettings.stylePreset.value}-${PlayerStyleSettings.lyricAlignment.value}',
-                          ),
+                          // 仅在右侧歌词页自己的对齐设置变化时重建布局。
+                          key: ValueKey(_alignment.value),
                           controller: lyrics.controller,
                           style: style,
                         ),

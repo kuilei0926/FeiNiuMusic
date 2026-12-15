@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/player_art.dart';
 
 import '../../app/state/settings_state.dart';
+import '../../app/state/settings_player_style_state.dart';
 import '../../app/state/song_state.dart';
 import '../common/artwork_widget.dart';
 import '../../pages/player/widgets/player_background.dart';
@@ -306,7 +307,7 @@ class PlayerStylePreview extends StatelessWidget {
       cover: _coverArtwork(size: PlayerArt.maxStage),
     );
 
-    Widget lyricsPreview({bool centered = true}) => Padding(
+    Widget lyricsPreview({bool centered = true, TextAlign? textAlign}) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -317,6 +318,7 @@ class PlayerStylePreview extends StatelessWidget {
             '有一束光 那瞬间',
             size: 8,
             centered: centered,
+            textAlign: textAlign,
             stretch: true,
           ),
           const SizedBox(height: 3),
@@ -326,6 +328,7 @@ class PlayerStylePreview extends StatelessWidget {
             active: true,
             size: 10,
             centered: centered,
+            textAlign: textAlign,
             stretch: true,
           ),
           const SizedBox(height: 3),
@@ -334,6 +337,7 @@ class PlayerStylePreview extends StatelessWidget {
             '你的视线 是谅解',
             size: 8,
             centered: centered,
+            textAlign: textAlign,
             stretch: true,
           ),
         ],
@@ -450,7 +454,20 @@ class PlayerStylePreview extends StatelessWidget {
           ],
           if (!pendolo) ...[
             const SizedBox(height: 3),
-            lyricsPreview(centered: !magazine),
+            if (magazine)
+              ValueListenableBuilder<String>(
+                valueListenable: PlayerStyleSettings.lyricAlignment,
+                builder: (context, alignment, _) => lyricsPreview(
+                  centered: alignment == 'center',
+                  textAlign: switch (alignment) {
+                    'left' => TextAlign.left,
+                    'right' => TextAlign.right,
+                    _ => TextAlign.center,
+                  },
+                ),
+              )
+            else
+              lyricsPreview(),
           ],
           const Spacer(),
           _progress(context, times: true),
@@ -657,7 +674,7 @@ class PlayerStylePreview extends StatelessWidget {
       text,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      textAlign: centered ? TextAlign.center : TextAlign.left,
+      textAlign: textAlign ?? (centered ? TextAlign.center : TextAlign.left),
       style: TextStyle(
         fontSize: size,
         height: 1.1,
@@ -677,6 +694,7 @@ class PlayerStylePreview extends StatelessWidget {
     String text, {
     bool active = false,
     bool centered = false,
+    TextAlign? textAlign,
     bool stretch = false,
     required double size,
   }) {
