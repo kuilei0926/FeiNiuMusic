@@ -612,7 +612,7 @@ class _AlbumTrayFace extends StatelessWidget {
     return Opacity(
       opacity: opacity,
       child: DecoratedBox(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: colors.surface,
           border: Border.fromBorderSide(BorderSide(color: colors.outline, width: 1.2)),
         ),
@@ -640,7 +640,7 @@ class _AlbumTrayFace extends StatelessWidget {
                       shape: BoxShape.circle,
                       color: colors.surfaceContainerHighest,
                       border: Border.all(color: colors.outline, width: 2),
-                      boxShadow: const [
+                      boxShadow: [
                         BoxShadow(color: colors.shadow, blurRadius: 5, spreadRadius: 1),
                         BoxShadow(color: colors.outline, blurRadius: 1, spreadRadius: -1),
                       ],
@@ -653,7 +653,7 @@ class _AlbumTrayFace extends StatelessWidget {
                     child: Container(
                       width: size * .07,
                       height: size * .14,
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         color: colors.surface,
                         borderRadius: BorderRadius.horizontal(left: Radius.circular(8)),
                       ),
@@ -694,7 +694,7 @@ class _AlbumDisc extends StatelessWidget {
             shape: BoxShape.circle,
             color: colors.surface,
             border: Border.all(color: colors.outline, width: 1),
-            boxShadow: const [
+            boxShadow: [
               BoxShadow(color: colors.shadow, blurRadius: 7, offset: Offset(2, 3)),
             ],
           ),
@@ -716,7 +716,7 @@ class _AlbumDisc extends StatelessWidget {
                     color: tint.withValues(alpha: .94),
                     border: Border.all(color: colors.outline, width: 1),
                   ),
-                  child: const Center(
+                  child: Center(
                     child: Text('SIDE A', style: TextStyle(
                       color: colors.onSurface, fontSize: 7,
                       letterSpacing: 1.4, fontWeight: FontWeight.w600,
@@ -727,7 +727,7 @@ class _AlbumDisc extends StatelessWidget {
                 Container(
                   width: size * .035,
                   height: size * .035,
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: colors.surfaceContainerHighest,
                     border: Border.fromBorderSide(BorderSide(color: colors.outline, width: .7)),
