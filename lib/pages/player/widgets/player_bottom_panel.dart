@@ -86,9 +86,7 @@ class _MiniLyricsPreview extends StatefulWidget {
 
 class _MiniLyricsPreviewState extends State<_MiniLyricsPreview>
     with SignalsMixin {
-  static const String _prefsMiniEnabled = 'mini_lyrics_enabled';
   static const String _prefsShowTranslation = 'lyrics_view_show_translation';
-  static const String _prefsMiniAlignment = 'mini_lyrics_alignment';
 
   late final _enabled = createSignal(true);
   late final _showTranslation = createSignal(true);
@@ -98,6 +96,8 @@ class _MiniLyricsPreviewState extends State<_MiniLyricsPreview>
   void initState() {
     super.initState();
     _loadPrefs();
+    _enabled.value = PlayerStyleSettings.miniLyricsEnabled.value;
+    PlayerStyleSettings.miniLyricsEnabled.addListener(_onMiniLyricsEnabledChanged);
     LyricsService.instance.viewSettingsTick.addListener(_onSettingsTick);
     // 播放页迷你歌词跟随当前播放器样式的独立对齐设置。
     _alignment.value = PlayerStyleSettings.lyricAlignment.value;
@@ -107,8 +107,13 @@ class _MiniLyricsPreviewState extends State<_MiniLyricsPreview>
   @override
   void dispose() {
     LyricsService.instance.viewSettingsTick.removeListener(_onSettingsTick);
+    PlayerStyleSettings.miniLyricsEnabled.removeListener(_onMiniLyricsEnabledChanged);
     PlayerStyleSettings.lyricAlignment.removeListener(_onPlayerLyricAlignmentChanged);
     super.dispose();
+  }
+
+  void _onMiniLyricsEnabledChanged() {
+    _enabled.value = PlayerStyleSettings.miniLyricsEnabled.value;
   }
 
   void _onPlayerLyricAlignmentChanged() {
@@ -122,7 +127,6 @@ class _MiniLyricsPreviewState extends State<_MiniLyricsPreview>
   Future<void> _loadPrefs() async {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
-    _enabled.value = prefs.getBool(_prefsMiniEnabled) ?? true;
     _showTranslation.value = prefs.getBool(_prefsShowTranslation) ?? true;
     // 旧版迷你歌词独立对齐值不再覆盖播放器样式的对齐设置。
     _alignment.value = PlayerStyleSettings.lyricAlignment.value;
@@ -143,11 +147,8 @@ class _MiniLyricsPreviewState extends State<_MiniLyricsPreview>
         final snap = lyrics.snapshotSignal.value;
         final model = lyrics.lyricModelSignal.value;
         final lines = model?.lines ?? const <LyricLine>[];
-        // 杂志风格的歌词固定左对齐，与封面下方的预览布局保持一致；
-        // 其他播放风格仍沿用用户在歌词设置中选择的对齐方式。
-        final alignment = widget.stylePreset == PlayerStylePreset.magazine
-            ? 'left'
-            : _alignment.value;
+        // 所有播放风格（包括杂志）统一使用用户设置的歌词对齐方式。
+        final alignment = _alignment.value;
         final previewHeight = switch (widget.stylePreset) {
           PlayerStylePreset.poster => 118.0,
           _ => 110.0,

@@ -430,7 +430,7 @@ class _PlayerCustomSettings extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('歌词对齐方式'),
+            const Text('歌词位置'),
             const SizedBox(height: 8),
             SizedBox(
               width: double.infinity,
@@ -495,6 +495,7 @@ class _PlayerCustomSettings extends StatelessWidget {
         PlayerStyleSettings.planetMotion,
         PlayerStyleSettings.clockMotion,
         PlayerStyleSettings.topSpectrum,
+        PlayerStyleSettings.miniLyricsEnabled,
         PlayerBackgroundSettings.dynamicGradientEnabled,
         PlayerBackgroundSettings.roundCover,
         PlayerBackgroundSettings.rotatingRoundCover,
@@ -580,6 +581,13 @@ class _PlayerCustomSettings extends StatelessWidget {
             Text('文字位置', style: Theme.of(context).textTheme.titleSmall),
             _positionTile(context, title: '歌名 / 歌手', value: PlayerStyleSettings.titlePosition, onChanged: PlayerStyleSettings.setTitlePosition),
             _artistAlignmentTile(context),
+            _switch(
+              context,
+              title: '三行歌词',
+              subtitle: '在封面页显示当前歌词及上下两行',
+              value: PlayerStyleSettings.miniLyricsEnabled,
+              onChanged: PlayerStyleSettings.setMiniLyricsEnabled,
+            ),
             _lyricAlignmentTile(context),
             const Divider(height: 24),
             Text('播放页外观', style: Theme.of(context).textTheme.titleSmall),

@@ -44,8 +44,10 @@ class PlayerHeader extends StatelessWidget {
         final titleStyle = isMagazine
             ? PlayerArt.editorial.copyWith(fontSize: 32, letterSpacing: 1.2)
             : PlayerTypography.title(scheme);
-        final titleBlock = LayoutBuilder(
-          builder: (context, constraints) {
+        final titleBlock = Transform.translate(
+          offset: Offset(0, isMagazine ? -10 : 0),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
             final position = PlayerStyleSettings.titlePosition.value;
             final textAlign = position == 0.5 ? TextAlign.center : TextAlign.left;
             final artistTextAlign = switch (PlayerStyleSettings.artistAlignment.value) {
@@ -99,7 +101,8 @@ class PlayerHeader extends StatelessWidget {
                 ),
               ),
             );
-          },
+            },
+          ),
         );
         final actions = Row(
           mainAxisSize: MainAxisSize.min,

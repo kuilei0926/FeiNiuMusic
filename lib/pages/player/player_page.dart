@@ -301,15 +301,11 @@ class _PlayerPageState extends State<PlayerPage>
                                                 bottom: bottomInset,
                                               ),
                                               child: const PlayerLyricsView(
-                                                // 独立歌词页使用自己的对齐设置，不跟随播放页歌词位置。
-                                                usePlayerAlignment: false,
                                                 showControls: true,
                                                 fadeEdges: true,
                                               ),
                                             )
                                           : const PlayerLyricsView(
-                                              // 独立歌词页使用自己的对齐设置，不跟随播放页歌词位置。
-                                              usePlayerAlignment: false,
                                               showControls: true,
                                               fadeEdges: true,
                                             ),
@@ -621,7 +617,7 @@ class _LandscapePlayerLayoutState extends State<_LandscapePlayerLayout> {
                 : _buildStackedColumn(compact: compact),
           ),
           SizedBox(width: gap),
-                const Expanded(flex: 6, child: PlayerLyricsView(fadeEdges: true, usePlayerAlignment: true)),
+                const Expanded(flex: 6, child: PlayerLyricsView(fadeEdges: true)),
               ],
             ),
           ),
