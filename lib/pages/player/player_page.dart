@@ -1375,11 +1375,14 @@ class _ThemeStageArtwork extends StatelessWidget {
         final progress = duration > 0
             ? (position / duration).clamp(0.0, 1.0).toDouble()
             : 0.0;
-        final lyrics = LyricsService.instance.lyricModelSignal.value?.lines
+        final lyricModel = LyricsService.instance.lyricModelSignal.value;
+        final lyricLines = (lyricModel?.lines ?? const <LyricLine>[])
+            .where((line) => line.text.trim().isNotEmpty)
+            .toList(growable: false);
+        final lyrics = lyricLines
                 .map((line) => line.text)
                 .where((line) => line.trim().isNotEmpty)
-                .toList(growable: false) ??
-            const <String>[];
+                .toList(growable: false);
         final active = LyricsService.instance.activeIndexSignal.value
             .clamp(0, lyrics.isEmpty ? 0 : lyrics.length - 1).toInt();
         return ThemeStage(
@@ -1389,6 +1392,8 @@ class _ThemeStageArtwork extends StatelessWidget {
           progress: progress,
           lines: lyrics,
           active: active,
+          lyricLines: lyricLines,
+          position: player.positionSignal.value,
           cover: song == null
               ? _ArtworkPlaceholder(
                   border: coverBorder,
