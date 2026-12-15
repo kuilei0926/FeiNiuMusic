@@ -42,14 +42,14 @@ class LibraryDetailHeader extends StatelessWidget {
         AppSpace.lg,
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           artwork,
           SizedBox(height: artworkTitleSpacing),
           Text(
             title,
             maxLines: 2,
-            textAlign: TextAlign.center,
+            textAlign: TextAlign.left,
             overflow: TextOverflow.ellipsis,
             style: AppType.title.copyWith(
               color: tokens.textPrimary,
@@ -61,7 +61,7 @@ class LibraryDetailHeader extends StatelessWidget {
             Text(
               subtitle,
               maxLines: 1,
-              textAlign: TextAlign.center,
+              textAlign: TextAlign.left,
               overflow: TextOverflow.ellipsis,
               style: AppType.subhead.copyWith(color: tokens.textSecondary),
             ),
@@ -71,7 +71,7 @@ class LibraryDetailHeader extends StatelessWidget {
             Text(
               meta,
               maxLines: 1,
-              textAlign: TextAlign.center,
+              textAlign: TextAlign.left,
               overflow: TextOverflow.ellipsis,
               style: AppType.caption.copyWith(
                 color: tokens.textTertiary,
@@ -646,7 +646,13 @@ class _AlbumTrayFace extends StatelessWidget {
                       ],
                     ),
                   ),
-                  _AlbumDisc(size: size, cover: cover, tint: tint, rotation: 0),
+                  _AlbumDisc(
+                    key: const ValueKey('sleeve-record'),
+                    size: size,
+                    cover: cover,
+                    tint: tint,
+                    rotation: 0,
+                  ),
                   Positioned(
                     right: size * .025,
                     top: size * .43,
