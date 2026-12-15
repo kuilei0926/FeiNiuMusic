@@ -7,7 +7,7 @@ import '../../app/state/settings_performance_state.dart';
 import '../../app/theme/app_tokens.dart';
 import '../../pages/player/widgets/player_background.dart';
 
-/// 专辑 / 歌手 / 歌单详情页头部：左对齐的一件实物，下面是它的标签。
+/// 专辑 / 歌手 / 歌单详情页头部：封面与标题信息整体居中。
 ///
 /// 实物是封套唱片或一摞唱片；标签是标题、副标题和一行刻印式的规格
 /// （数量、年份，等宽数字）。没有底色、没有卡片，和列表共用页边距。
@@ -42,14 +42,14 @@ class LibraryDetailHeader extends StatelessWidget {
         AppSpace.lg,
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          artwork,
+          Center(child: artwork),
           SizedBox(height: artworkTitleSpacing),
           Text(
             title,
             maxLines: 2,
-            textAlign: TextAlign.left,
+            textAlign: TextAlign.center,
             overflow: TextOverflow.ellipsis,
             style: AppType.title.copyWith(
               color: tokens.textPrimary,
