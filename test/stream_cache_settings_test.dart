@@ -45,18 +45,18 @@ void main() {
       expect(AppCacheSettings.precacheNextSong.value, true);
     });
 
-    test('setCacheLimitMb clamps to [256, 5120]', () async {
+    test('setCacheLimitMb clamps to [1024, 20480] in 1GB steps', () async {
       SharedPreferences.setMockInitialValues({});
       await AppCacheSettings.ensureLoaded();
 
-      await AppCacheSettings.setCacheLimitMb(9999);
-      expect(AppCacheSettings.cacheLimitMb.value, 5120);
+      await AppCacheSettings.setCacheLimitMb(99999);
+      expect(AppCacheSettings.cacheLimitMb.value, 20480);
 
       await AppCacheSettings.setCacheLimitMb(10);
-      expect(AppCacheSettings.cacheLimitMb.value, 256);
+      expect(AppCacheSettings.cacheLimitMb.value, 1024);
 
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getInt('audio_cache_limit_mb'), 256);
+      expect(prefs.getInt('audio_cache_limit_mb'), 1024);
     });
 
     test('persistence round-trip', () async {
