@@ -969,6 +969,7 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage>
   late final _loadingMore = createSignal(false);
   late final _songs = createSignal<List<SongEntity>>([]);
   late final _originalSongs = createSignal<List<SongEntity>>([]);
+  late final _playlist = createSignal<FeiNiuPlaylist?>(null);
   late final _showCovers = createSignal(true);
   late final _isSequentialPlay = createSignal(false);
   late final _multiSelect = createSignal(false);
@@ -1093,6 +1094,15 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage>
   Future<void> _load() async {
     _loading.value = true;
     try {
+      // 歌单封面属于歌单元数据，不能使用首歌曲封面代替。
+      try {
+        final playlists = await _service.getPlaylistList();
+        _playlist.value = playlists
+            .where((playlist) => playlist.guid == widget.playlistId)
+            .firstOrNull;
+      } catch (e) {
+        debugPrint('[PlaylistDetailPage] load playlist cover error: $e');
+      }
       final pageData = await _api.getPlaylistTracks(
         playlistGUID: widget.playlistId,
         page: 1,
@@ -1320,11 +1330,24 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage>
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   LibraryDetailHeader(
-                                    artwork: RecordStack(
-                                      songs: _songs.value,
-                                      size: 120,
-                                      placeholderIcon:
-                                          Icons.queue_music_rounded,
+                                    artwork: Center(
+                                      child: _PlaylistCover(
+                                        coverId: _playlist.value?.coverId,
+                                        updatedAt: _playlist.value?.updatedAt,
+                                        size: 120,
+                                        borderRadius: 12,
+                                        playlistName: widget.playlistName,
+                                        placeholder: Container(
+                                          color: Theme.of(context).cardColor,
+                                          alignment: Alignment.center,
+                                          child: Icon(
+                                            Icons.queue_music_rounded,
+                                            size: 42,
+                                            color: Theme.of(context)
+                                                .colorScheme.primary,
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                     title: widget.playlistName,
                                     meta: '$playbackTotal 首',

@@ -387,10 +387,16 @@ class _AlbumsPageState extends State<AlbumsPage>
   void _showSortSheet() {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) {
-        return SortSheet(
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * .85,
+          ),
+          child: SortSheet(
           title: '专辑排序',
+          scrollable: true,
           options: const [
             SortOption(key: 'newTrackAddedAt', label: '更新日期', icon: Icons.update),
             SortOption(key: 'releaseYear', label: '发行年份', icon: Icons.calendar_today),
@@ -476,6 +482,7 @@ class _AlbumsPageState extends State<AlbumsPage>
                 ],
               );
             },
+          ),
           ),
         );
       },
