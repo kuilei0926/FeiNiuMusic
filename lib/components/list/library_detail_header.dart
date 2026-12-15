@@ -533,58 +533,91 @@ class _AlbumInnerLeftFace extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        border: Border.fromBorderSide(BorderSide(color: tokens.separator, width: 1.2)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 16, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('ALBUM NOTES', style: TextStyle(
-              color: tokens.textTertiary, fontSize: 8, letterSpacing: 2.2,
-              fontWeight: FontWeight.w600,
-            )),
-            const SizedBox(height: 12),
-            Container(height: 1, width: 34, color: tint.withValues(alpha: .8)),
-            const SizedBox(height: 10),
-            Text('SIDE A', style: TextStyle(
-              color: tokens.textPrimary, fontSize: 8, letterSpacing: 1.5,
-              fontWeight: FontWeight.w600,
-            )),
-            const SizedBox(height: 6),
-            // 曲目区域使用剩余高度并允许内部滚动，歌曲较多时不再撑破封套边界。
-            Expanded(
-              child: ListView.builder(
-                padding: EdgeInsets.zero,
-                itemCount: trackTitles.length,
-                itemBuilder: (context, index) => Padding(
-                  padding: const EdgeInsets.only(bottom: 5),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 22,
-                        child: Text((index + 1).toString().padLeft(2, '0'),
-                          style: TextStyle(color: tokens.textTertiary, fontSize: 7)),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact =
+            constraints.maxWidth < 150 || constraints.maxHeight < 150;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: tokens.surface,
+            border: Border.fromBorderSide(
+              BorderSide(color: tokens.separator, width: 1.2),
+            ),
+          ),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              compact ? 5 : 20,
+              compact ? 4 : 18,
+              compact ? 5 : 16,
+              compact ? 4 : 14,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (!compact)
+                  Text('ALBUM NOTES', style: TextStyle(
+                    color: tokens.textTertiary, fontSize: 8, letterSpacing: 2.2,
+                    fontWeight: FontWeight.w600,
+                  )),
+                if (!compact) const SizedBox(height: 12),
+                Container(
+                  height: 1,
+                  width: compact ? 14 : 34,
+                  color: tint.withValues(alpha: .8),
+                ),
+                SizedBox(height: compact ? 3 : 10),
+                Text('SIDE A', style: TextStyle(
+                  color: tokens.textPrimary,
+                  fontSize: compact ? 6 : 8,
+                  letterSpacing: compact ? .5 : 1.5,
+                  fontWeight: FontWeight.w600,
+                )),
+                SizedBox(height: compact ? 2 : 6),
+                Expanded(
+                  child: ListView.builder(
+                    padding: EdgeInsets.zero,
+                    itemCount: trackTitles.length,
+                    itemBuilder: (context, index) => Padding(
+                      padding: EdgeInsets.only(bottom: compact ? 1 : 5),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: compact ? 12 : 22,
+                            child: Text(
+                              (index + 1).toString().padLeft(2, '0'),
+                              style: TextStyle(
+                                color: tokens.textTertiary,
+                                fontSize: compact ? 5 : 7,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              trackTitles[index],
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: tokens.textPrimary,
+                                fontSize: compact ? 5 : 8,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      Expanded(child: Text(trackTitles[index],
-                        maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: tokens.textPrimary, fontSize: 8))),
-                    ],
+                    ),
                   ),
                 ),
-              ),
+                Container(height: 1, color: tokens.separator),
+                SizedBox(height: compact ? 2 : 7),
+                if (!compact)
+                  Text('STEREO  ·  33 RPM', style: TextStyle(
+                    color: tokens.textTertiary, fontSize: 7, letterSpacing: 1.3,
+                  )),
+              ],
             ),
-            Container(height: 1, color: tokens.separator),
-            const SizedBox(height: 7),
-            Text('STEREO  ·  33 RPM', style: TextStyle(
-              color: tokens.textTertiary, fontSize: 7, letterSpacing: 1.3,
-            )),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
