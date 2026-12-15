@@ -98,37 +98,40 @@ class PlayerPortraitTopBar extends StatelessWidget {
                 ),
                 SizedBox(
                   width: _sideSlot,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      CastButton(songSignal: songSignal),
-                      AnimatedBuilder(
-                        animation: pageController,
-                        builder: (context, _) => _pageProgress() >= 0.5
-                            ? const SizedBox(width: 40, height: 40)
-                            : SizedBox(
-                                width: 40,
-                                height: 40,
-                                child: IconButton(
-                                  visualDensity: const VisualDensity(
-                                    horizontal: -4,
-                                    vertical: -4,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        CastButton(songSignal: songSignal),
+                        AnimatedBuilder(
+                          animation: pageController,
+                          builder: (context, _) => _pageProgress() >= 0.5
+                              ? const SizedBox(width: 40, height: 40)
+                              : SizedBox(
+                                  width: 40,
+                                  height: 40,
+                                  child: IconButton(
+                                    visualDensity: const VisualDensity(
+                                      horizontal: -4,
+                                      vertical: -4,
+                                    ),
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints.tightFor(
+                                      width: 40,
+                                      height: 40,
+                                    ),
+                                    tooltip: '切换播放页风格',
+                                    onPressed: () => showPlayerStylePicker(
+                                      context,
+                                      songSignal: songSignal,
+                                    ),
+                                    icon: const Icon(Icons.more_horiz_rounded),
                                   ),
-                                  padding: EdgeInsets.zero,
-                                  constraints: const BoxConstraints.tightFor(
-                                    width: 40,
-                                    height: 40,
-                                  ),
-                                  tooltip: '切换播放页风格',
-                                  onPressed: () => showPlayerStylePicker(
-                                    context,
-                                    songSignal: songSignal,
-                                  ),
-                                  icon: const Icon(Icons.more_horiz_rounded),
                                 ),
-                              ),
-                      ),
-                    ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],

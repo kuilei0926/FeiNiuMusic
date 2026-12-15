@@ -14,6 +14,8 @@ class LibraryDetailHeader extends StatelessWidget {
   final String title;
   final String? subtitle;
   final String? meta;
+  final double artworkTitleSpacing;
+  final double topPadding;
 
   const LibraryDetailHeader({
     super.key,
@@ -21,6 +23,8 @@ class LibraryDetailHeader extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.meta,
+    this.artworkTitleSpacing = AppSpace.lg,
+    this.topPadding = AppSpace.md,
   });
 
   @override
@@ -29,9 +33,9 @@ class LibraryDetailHeader extends StatelessWidget {
     final subtitle = this.subtitle;
     final meta = this.meta;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppSpace.page,
-        AppSpace.md,
+        topPadding,
         AppSpace.page,
         AppSpace.lg,
       ),
@@ -39,7 +43,7 @@ class LibraryDetailHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           artwork,
-          const SizedBox(height: AppSpace.lg),
+          SizedBox(height: artworkTitleSpacing),
           Text(
             title,
             maxLines: 2,
