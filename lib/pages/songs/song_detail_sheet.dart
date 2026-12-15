@@ -476,20 +476,13 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
               ),
               if (widget.extraActions != null) ...widget.extraActions!,
               AppListTile(
-                leading: Icon(
-                  Icons.delete_outline_rounded,
-                  color: theme.colorScheme.error,
-                ),
+                leading: const Icon(Icons.delete_outline_rounded),
                 title: '删除音乐',
-                titleColor: theme.colorScheme.error,
                 trailing: _deleting
-                    ? SizedBox(
+                    ? const SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: theme.colorScheme.error,
-                        ),
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : null,
                 onTap: _deleting ? null : _showDeleteOptions,
