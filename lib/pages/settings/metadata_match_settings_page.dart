@@ -247,7 +247,6 @@ class _MetadataMatchSettingsPageState extends State<MetadataMatchSettingsPage> {
   /// 批量刷新所有歌曲信息。
   Future<void> _refreshAllSongs() async {
     await _runRefresh(
-      '歌曲信息刷新',
       () => BackendMatchClient.instance.refreshAllSongs(
         sources: MatchSourceState.instance.enabledIdsInOrder,
         wants: const ['title', 'artist', 'album', 'cover', 'lyrics'],
@@ -268,7 +267,6 @@ class _MetadataMatchSettingsPageState extends State<MetadataMatchSettingsPage> {
   /// 批量刷新所有歌手图片。
   Future<void> _refreshArtistCovers() async {
     await _runRefresh(
-      '歌手图片刷新',
       () => BackendMatchClient.instance.refreshArtistCovers(
         sources: MatchSourceState.instance.enabledIdsInOrder,
       ),
@@ -278,16 +276,14 @@ class _MetadataMatchSettingsPageState extends State<MetadataMatchSettingsPage> {
   /// 批量刷新所有专辑图片。
   Future<void> _refreshAlbumCovers() async {
     await _runRefresh(
-      '专辑图片刷新',
       () => BackendMatchClient.instance.refreshAlbumCovers(
         sources: MatchSourceState.instance.enabledIdsInOrder,
       ),
     );
   }
 
-  /// 执行批量刷新并展示结果（后端长时间处理，无超时提示）。
+  /// 提交批量刷新请求，并提示用户等待服务端执行。
   Future<void> _runRefresh(
-    String label,
     Future<RefreshBatchResult> Function() call,
   ) async {
     if (!BackendMatchClient.instance.available) {
@@ -296,17 +292,16 @@ class _MetadataMatchSettingsPageState extends State<MetadataMatchSettingsPage> {
       return;
     }
     try {
-      final result = await call();
+      await call();
       if (!mounted) return;
       AppToast.show(
         context,
-        '$label完成：成功 ${result.success}，失败 ${result.failed}'
-        '（共 ${result.total}）',
-        type: result.failed > 0 ? ToastType.error : ToastType.success,
+        '批量操作已提交到服务器，请耐心等待执行完成。',
+        type: ToastType.success,
       );
     } catch (e) {
       if (!mounted) return;
-      AppToast.show(context, '$label失败：$e', type: ToastType.error);
+      AppToast.show(context, '批量操作提交失败：$e', type: ToastType.error);
     }
   }
 
