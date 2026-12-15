@@ -978,124 +978,139 @@ class _GenreDetailPageState extends State<GenreDetailPage>
           }
 
           final songs = _songs.value;
-          if (songs.isEmpty) {
-            return Center(
-              child: Text(
-                '暂无歌曲',
-                style: TextStyle(color: scheme.onSurfaceVariant),
-              ),
-            );
-          }
 
           return RefreshIndicator(
             onRefresh: () => _load(forceRefresh: true),
-            child: Column(
-              children: [
-                Container(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  alignment: Alignment.centerLeft,
-                  child: LoadMoreCountText(
-                    text: '共 ${_songs.value.length} 首',
-                    style: TextStyle(
-                      color: scheme.onSurfaceVariant,
-                      fontSize: 13,
+            child: ListView.builder(
+              controller: _scrollController,
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 160),
+              itemCount: songs.length + 2 + (songs.isEmpty ? 1 : 0) +
+                  (_loadingMore.value ? 1 : 0),
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return LibraryDetailHeader(
+                    artwork: SizedBox(
+                      width: 120,
+                      height: 120,
+                      child: _GenreCover(
+                        coverId: songs.isNotEmpty ? songs.first.coverId : null,
+                        borderRadius: 16,
+                        genreName: widget.genre.name,
+                        placeholder: const SizedBox.shrink(),
+                      ),
                     ),
-                    onTap: (_hasMore && _total > 0)
-                        ? _showLoadMoreDialog
-                        : null,
-                  ),
-                ),
-                Expanded(
-                  child: ListView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 160),
-                    itemCount: songs.length + (_loadingMore.value ? 1 : 0),
-                    itemBuilder: (context, index) {
-                      if (index >= songs.length) {
-                        return const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(8),
-                            child: SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
+                    title: widget.genre.name,
+                    meta: '$_total 首歌曲',
+                  );
+                }
+                if (index == 1) {
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(0, 0, 0, 8),
+                    child: LoadMoreCountText(
+                      text: '共 ${songs.length} 首',
+                      style: TextStyle(
+                        color: scheme.onSurfaceVariant,
+                        fontSize: 13,
+                      ),
+                      onTap: (_hasMore && _total > 0)
+                          ? _showLoadMoreDialog
+                          : null,
+                    ),
+                  );
+                }
+                if (songs.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 48),
+                    child: Center(
+                      child: Text(
+                        '暂无歌曲',
+                        style: TextStyle(color: scheme.onSurfaceVariant),
+                      ),
+                    ),
+                  );
+                }
+                final songIndex = index - 2;
+                if (songIndex >= songs.length) {
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(8),
+                      child: SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  );
+                }
+                final song = songs[songIndex];
+                final selected = isSongSelected(song.id);
+                return InkWell(
+                  onTap: () => isMultiSelecting
+                      ? toggleSongSelection(song.id)
+                      : _playSong(songIndex),
+                  onLongPress: isMultiSelecting
+                      ? null
+                      : () {
+                          showModalBottomSheet<void>(
+                            context: context,
+                            backgroundColor: Colors.transparent,
+                            isScrollControlled: true,
+                            builder: (_) => SongDetailSheet(song: song),
+                          );
+                        },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
+                      children: [
+                        if (isMultiSelecting) ...[
+                          Icon(
+                            selected
+                                ? Icons.check_circle
+                                : Icons.circle_outlined,
+                            size: 20,
+                            color: selected
+                                ? scheme.primary
+                                : Theme.of(context).disabledColor,
                           ),
-                        );
-                      }
-                      final song = songs[index];
-                      final selected = isSongSelected(song.id);
-                      return InkWell(
-                        onTap: () => isMultiSelecting
-                            ? toggleSongSelection(song.id)
-                            : _playSong(index),
-                        onLongPress: isMultiSelecting
-                            ? null
-                            : () {
-                                showModalBottomSheet<void>(
-                                  context: context,
-                                  backgroundColor: Colors.transparent,
-                                  isScrollControlled: true,
-                                  builder: (_) => SongDetailSheet(song: song),
-                                );
-                              },
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Row(
+                          const SizedBox(width: 12),
+                        ],
+                        ArtworkWidget(
+                          song: song,
+                          size: 48,
+                          borderRadius: 8,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (isMultiSelecting) ...[
-                                Icon(
-                                  selected
-                                      ? Icons.check_circle
-                                      : Icons.circle_outlined,
-                                  size: 20,
-                                  color: selected
-                                      ? scheme.primary
-                                      : Theme.of(context).disabledColor,
+                              Text(
+                                song.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
                                 ),
-                                const SizedBox(width: 12),
-                              ],
-                              ArtworkWidget(
-                                song: song,
-                                size: 48,
-                                borderRadius: 8,
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      song.title,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      song.artistDisplayName,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: scheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ],
+                              const SizedBox(height: 2),
+                              Text(
+                                song.artistDisplayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: scheme.onSurfaceVariant,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      );
-                    },
+                      ],
+                    ),
                   ),
-                ),
-                if (isMultiSelecting) buildMultiSelectBar(),
-              ],
+                );
+              },
             ),
           );
         },
