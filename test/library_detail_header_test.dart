@@ -23,7 +23,7 @@ void main() {
     home: Scaffold(body: child),
   );
 
-  testWidgets('header is a left-aligned object with its label underneath', (
+  testWidgets('header artwork and labels are centered', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -38,8 +38,8 @@ void main() {
     );
     final art = tester.getRect(find.byKey(const ValueKey('art')));
     final title = tester.getRect(find.text('江南醉'));
-    expect(art.left, closeTo(AppSpace.page + 1, 1));
-    expect(title.left, AppSpace.page);
+    expect(art.center.dx, tester.view.physicalSize.width / tester.view.devicePixelRatio / 2);
+    expect(title.center.dx, tester.view.physicalSize.width / tester.view.devicePixelRatio / 2);
     expect(title.top, greaterThan(art.bottom));
     expect(find.text('12首 · 2019'), findsOneWidget);
     // 空副标题不占一行。
