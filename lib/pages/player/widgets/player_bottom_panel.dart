@@ -143,7 +143,11 @@ class _MiniLyricsPreviewState extends State<_MiniLyricsPreview>
         final snap = lyrics.snapshotSignal.value;
         final model = lyrics.lyricModelSignal.value;
         final lines = model?.lines ?? const <LyricLine>[];
-        final alignment = _alignment.value;
+        // 杂志风格的歌词固定左对齐，与封面下方的预览布局保持一致；
+        // 其他播放风格仍沿用用户在歌词设置中选择的对齐方式。
+        final alignment = widget.stylePreset == PlayerStylePreset.magazine
+            ? 'left'
+            : _alignment.value;
         final previewHeight = switch (widget.stylePreset) {
           PlayerStylePreset.poster => 118.0,
           _ => 110.0,

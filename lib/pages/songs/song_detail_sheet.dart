@@ -167,12 +167,37 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
                         ),
                       ),
                     ),
-                    ...names.map(
-                      (name) => ListTile(
-                        leading: Icon(
+                    ...names.map((name) {
+                      final coverId = widget.song.artistCoverIdForName(name);
+                      final fallback = CircleAvatar(
+                        radius: 22,
+                        backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                        child: Icon(
                           Icons.person_outline_rounded,
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
+                      );
+                      final avatar = coverId == null || coverId.isEmpty
+                          ? fallback
+                          : ClipOval(
+                              child: SizedBox(
+                                width: 44,
+                                height: 44,
+                                child: CachedNetworkImage(
+                                  imageUrl: FeiNiuApiClient.instance.coverUrl(
+                                    coverId,
+                                    size: FeiNiuApiClient.coverRequestSize,
+                                  ),
+                                  httpHeaders:
+                                      FeiNiuApiClient.imageAuthHeaders(),
+                                  fit: BoxFit.cover,
+                                  placeholder: (_, _) => fallback,
+                                  errorWidget: (_, _, _) => fallback,
+                                ),
+                              ),
+                            );
+                      return ListTile(
+                        leading: avatar,
                         title: Text(
                           name,
                           style: TextStyle(
@@ -180,8 +205,8 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
                           ),
                         ),
                         onTap: () => Navigator.of(context).pop(name),
-                      ),
-                    ),
+                      );
+                    }),
                   ],
                 ),
               ),

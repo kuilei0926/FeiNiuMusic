@@ -306,16 +306,17 @@ class PlayerStylePreview extends StatelessWidget {
       cover: _coverArtwork(size: PlayerArt.maxStage),
     );
 
-    Widget lyricsPreview() => Padding(
+    Widget lyricsPreview({bool centered = true}) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _lyricLine(
             context,
             '有一束光 那瞬间',
             size: 8,
-            centered: true,
+            centered: centered,
             stretch: true,
           ),
           const SizedBox(height: 3),
@@ -324,7 +325,7 @@ class PlayerStylePreview extends StatelessWidget {
             '是什么痛得刺眼',
             active: true,
             size: 10,
-            centered: true,
+            centered: centered,
             stretch: true,
           ),
           const SizedBox(height: 3),
@@ -332,7 +333,7 @@ class PlayerStylePreview extends StatelessWidget {
             context,
             '你的视线 是谅解',
             size: 8,
-            centered: true,
+            centered: centered,
             stretch: true,
           ),
         ],
@@ -449,7 +450,7 @@ class PlayerStylePreview extends StatelessWidget {
           ],
           if (!pendolo) ...[
             const SizedBox(height: 3),
-            lyricsPreview(),
+            lyricsPreview(centered: !magazine),
           ],
           const Spacer(),
           _progress(context, times: true),

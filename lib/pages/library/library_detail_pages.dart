@@ -866,21 +866,23 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
               children: [
                 Expanded(
                   child: ListView(
-              padding: const EdgeInsets.only(top: 12, bottom: 160),
+              padding: const EdgeInsets.only(top: 4, bottom: 160),
               children: [
                 LibraryDetailHeader(
                   artwork: PlayingSleeve(
-                    size: 148,
+                    size: 180,
                     songIds: {for (final song in songs) song.id},
                     cover: representative != null
                         ? _AlbumHeaderCover(
                             coverId: representative.albumCoverId,
-                            size: 148,
+                            size: 180,
                             fallback: representative,
                             radius: 0,
                           )
                         : ColoredBox(color: theme.cardColor),
                   ),
+                  artworkTitleSpacing: 0,
+                  topPadding: 4,
                   title: _albumName,
                   subtitle: artistLabel,
                   meta: infoText,

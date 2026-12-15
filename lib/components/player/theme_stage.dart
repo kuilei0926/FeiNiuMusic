@@ -170,11 +170,16 @@ class _ThemeStageState extends State<ThemeStage>
     return RepaintBoundary(
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: PlayerArt.maxStage),
+          constraints: BoxConstraints(
+            maxWidth: style == PlayerStylePreset.magazine
+                ? PlayerArt.maxStage * 1.12
+                : PlayerArt.maxStage,
+          ),
           child: AspectRatio(
             aspectRatio: 1,
             child: Stack(
               fit: StackFit.expand,
+              clipBehavior: Clip.none,
               children: [
                 switch (style) {
                   PlayerStylePreset.immersive => LayoutBuilder(
@@ -205,32 +210,48 @@ class _ThemeStageState extends State<ThemeStage>
                       );
                     },
                   ),
-                  PlayerStylePreset.magazine => Row(
-                    children: [
-                      Expanded(
-                        child: Center(
-                          child: RotatedBox(
-                            quarterTurns: 3,
-                            child: Text(
-                              'FEINIU MUSIC',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.caption,
+                  PlayerStylePreset.magazine => LayoutBuilder(
+                    builder: (context, constraints) => Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: Center(
+                                child: RotatedBox(
+                                  quarterTurns: 3,
+                                  child: Text(
+                                    'FEINIU MUSIC',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTypography.caption,
+                                  ),
+                                ),
+                              ),
                             ),
+                            Expanded(
+                              flex: 17,
+                              child: Align(
+                                alignment: Alignment.centerRight,
+                                child: AspectRatio(aspectRatio: 1, child: cover),
+                              ),
+                            ),
+                          ],
+                        ),
+                        Positioned(
+                          left: constraints.maxWidth * .15,
+                          top: -4,
+                          bottom: -4,
+                          child: Container(
+                            width: PlayerArt.thinTrack *
+                                (constraints.maxWidth / PlayerArt.maxStage)
+                                    .clamp(0.0, 1.0),
+                            color: PlayerArt.copper,
                           ),
                         ),
-                      ),
-                      const VerticalDivider(
-                        color: PlayerArt.copper,
-                        thickness: PlayerArt.thinTrack,
-                      ),
-                      Expanded(
-                        flex: 4,
-                        child: Center(
-                          child: AspectRatio(aspectRatio: 1, child: cover),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   PlayerStylePreset.silk => AnimatedBuilder(
                     animation: _phase,

@@ -500,7 +500,7 @@ class _MobilePlayerLayout extends StatelessWidget {
                           centered: true,
                           // 保留上游杂志封面的 24px 左右留白；
                           // 标题仍在留白内使用完整宽度进行位置调整。
-                          padding: const EdgeInsets.fromLTRB(24, 18, 24, 12),
+                          padding: const EdgeInsets.fromLTRB(24, 8, 24, 12),
                         ),
                         Expanded(
                           child: Padding(
@@ -1367,6 +1367,9 @@ class _ThemeStageArtwork extends StatelessWidget {
     return Watch.builder(
       builder: (context) {
         final song = player.currentSongSignal.value;
+        final isMagazine = stylePreset == PlayerStylePreset.magazine;
+        final coverRadius = isMagazine ? 0.0 : 18.0;
+        final coverBorder = BorderRadius.circular(coverRadius);
         final position = player.positionSignal.value.inMilliseconds;
         final reportedDuration =
             player.durationSignal.value?.inMilliseconds ?? 0;
@@ -1391,16 +1394,16 @@ class _ThemeStageArtwork extends StatelessWidget {
           lines: lyrics,
           active: active,
           cover: song == null
-              ? const _ArtworkPlaceholder(
-                  border: BorderRadius.all(Radius.circular(18)),
+              ? _ArtworkPlaceholder(
+                  border: coverBorder,
                   label: '',
                 )
               : ArtworkWidget(
                   song: song,
                   size: 320,
-                  borderRadius: 18,
+                  borderRadius: coverRadius,
                   placeholder: _ArtworkPlaceholder(
-                    border: BorderRadius.circular(18),
+                    border: coverBorder,
                     label: song.title,
                   ),
                 ),
