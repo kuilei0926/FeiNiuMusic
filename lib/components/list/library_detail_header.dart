@@ -258,7 +258,7 @@ class _PlayingSleeveState extends State<PlayingSleeve>
                               transform: Matrix4.identity()
                                 ..setEntry(3, 2, .002)
                                 ..rotateY(math.pi * .9 * progress),
-                              child: _AlbumThicknessStack(depth: size * .055, color: const Color(0xFF080808), edgeColor: const Color(0xFF45413B)),
+                              child: _AlbumThicknessStack(depth: size * .055, color: Theme.of(context).colorScheme.surface, edgeColor: Theme.of(context).colorScheme.outline),
                             ),
                           ),
                           Positioned(
@@ -447,7 +447,7 @@ class _AlbumCaseFace extends StatelessWidget {
             ),
             Positioned(
               right: 0, top: 0, bottom: 0, width: 1,
-              child: ColoredBox(color: Color(0xFF55514A)),
+              child: ColoredBox(color: Theme.of(context).colorScheme.outline),
             ),
           ],
         ),
@@ -608,12 +608,13 @@ class _AlbumTrayFace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     return Opacity(
       opacity: opacity,
       child: DecoratedBox(
         decoration: const BoxDecoration(
-          color: Color(0xFF171717),
-          border: Border.fromBorderSide(BorderSide(color: Color(0xFF393939), width: 1.2)),
+          color: colors.surface,
+          border: Border.fromBorderSide(BorderSide(color: colors.outline, width: 1.2)),
         ),
         child: showOutside
             ? Transform.flip(
@@ -637,11 +638,11 @@ class _AlbumTrayFace extends StatelessWidget {
                     height: size * .96,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: const Color(0xFF101010),
-                      border: Border.all(color: const Color(0xFF292929), width: 2),
+                      color: colors.surfaceContainerHighest,
+                      border: Border.all(color: colors.outline, width: 2),
                       boxShadow: const [
-                        BoxShadow(color: Colors.black54, blurRadius: 5, spreadRadius: 1),
-                        BoxShadow(color: Color(0xFF303030), blurRadius: 1, spreadRadius: -1),
+                        BoxShadow(color: colors.shadow, blurRadius: 5, spreadRadius: 1),
+                        BoxShadow(color: colors.outline, blurRadius: 1, spreadRadius: -1),
                       ],
                     ),
                   ),
@@ -653,7 +654,7 @@ class _AlbumTrayFace extends StatelessWidget {
                       width: size * .07,
                       height: size * .14,
                       decoration: const BoxDecoration(
-                        color: Color(0xFF171717),
+                        color: colors.surface,
                         borderRadius: BorderRadius.horizontal(left: Radius.circular(8)),
                       ),
                     ),
@@ -681,6 +682,7 @@ class _AlbumDisc extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final diameter = size * .88;
     return Transform.rotate(
       angle: rotation,
@@ -690,10 +692,10 @@ class _AlbumDisc extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: const Color(0xFF090909),
-            border: Border.all(color: const Color(0xFF484848), width: 1),
+            color: colors.surface,
+            border: Border.all(color: colors.outline, width: 1),
             boxShadow: const [
-              BoxShadow(color: Colors.black87, blurRadius: 7, offset: Offset(2, 3)),
+              BoxShadow(color: colors.shadow, blurRadius: 7, offset: Offset(2, 3)),
             ],
           ),
           child: ClipOval(
@@ -703,7 +705,7 @@ class _AlbumDisc extends StatelessWidget {
                 // 专辑封面铺在唱片的大圆面上，沟槽叠加在封面之上。
                 Positioned.fill(child: cover),
                 Positioned.fill(
-                  child: CustomPaint(painter: _AlbumDiscGrooves(color: Colors.white)),
+                  child: CustomPaint(painter: _AlbumDiscGrooves(color: colors.onSurface)),
                 ),
                 // 中心小圆仅作为唱片标签，不再承载整张专辑封面。
                 Container(
@@ -712,13 +714,13 @@ class _AlbumDisc extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: tint.withValues(alpha: .94),
-                    border: Border.all(color: const Color(0xFFB5A995), width: 1),
+                    border: Border.all(color: colors.outline, width: 1),
                   ),
                   child: const Center(
                     child: Text('SIDE A', style: TextStyle(
-                      color: Color(0xFFE9E0D1), fontSize: 7,
+                      color: colors.onSurface, fontSize: 7,
                       letterSpacing: 1.4, fontWeight: FontWeight.w600,
-                      shadows: [Shadow(color: Colors.black87, blurRadius: 3)],
+                      shadows: [Shadow(color: colors.shadow, blurRadius: 3)],
                     )),
                   ),
                 ),
@@ -727,8 +729,8 @@ class _AlbumDisc extends StatelessWidget {
                   height: size * .035,
                   decoration: const BoxDecoration(
                     shape: BoxShape.circle,
-                    color: Color(0xFF080808),
-                    border: Border.fromBorderSide(BorderSide(color: Color(0xFF777777), width: .7)),
+                    color: colors.surfaceContainerHighest,
+                    border: Border.fromBorderSide(BorderSide(color: colors.outline, width: .7)),
                   ),
                 ),
               ],
