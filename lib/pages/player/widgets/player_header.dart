@@ -55,50 +55,36 @@ class PlayerHeader extends StatelessWidget {
               'right' => TextAlign.right,
               _ => TextAlign.left,
             };
-            // 以歌名实际排版宽度作为歌手文字的对齐区域，
-            // 避免 IntrinsicWidth 被较长的歌手名撑宽，导致 TextAlign 看起来无效。
-            final titlePainter = TextPainter(
-              text: TextSpan(text: title, style: titleStyle),
-              textDirection: Directionality.of(context),
-              textScaler: MediaQuery.textScalerOf(context),
-              maxLines: isMagazine ? 2 : 1,
-              ellipsis: '…',
-            )..layout(maxWidth: constraints.maxWidth);
-            final titleWidth = titlePainter.computeLineMetrics().fold<double>(
-              0,
-              (width, line) => width > line.width ? width : line.width,
-            ).clamp(1.0, constraints.maxWidth);
-            titlePainter.dispose();
-            return Align(
-              alignment: Alignment(-1 + 2 * position, 0),
-              child: SizedBox(
-                width: titleWidth,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
+            return SizedBox(
+              width: constraints.maxWidth,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: Alignment(-1 + 2 * position, 0),
+                    child: Text(
                       title,
                       maxLines: isMagazine ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: textAlign,
                       style: titleStyle,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      artist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: artistTextAlign,
-                      style: isMagazine
-                          ? const TextStyle(fontFamily: 'serif', fontSize: 14).copyWith(
-                              color: scheme.onSurfaceVariant,
-                              letterSpacing: .5,
-                            )
-                          : PlayerTypography.subtitle(scheme),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: artistTextAlign,
+                    style: isMagazine
+                        ? const TextStyle(fontFamily: 'serif', fontSize: 14).copyWith(
+                            color: scheme.onSurfaceVariant,
+                            letterSpacing: .5,
+                          )
+                        : PlayerTypography.subtitle(scheme),
+                  ),
+                ],
               ),
             );
             },
