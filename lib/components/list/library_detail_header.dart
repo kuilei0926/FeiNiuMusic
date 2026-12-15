@@ -114,7 +114,6 @@ class _PlayingSleeveState extends State<PlayingSleeve>
     duration: const Duration(milliseconds: 850),
   );
 
-  double _rotationX = 0;
   double _rotationY = -.28;
   @override
   void dispose() {
@@ -127,7 +126,6 @@ class _PlayingSleeveState extends State<PlayingSleeve>
     // 只响应左右拖动，不限制旋转角度，支持连续无限旋转。
     setState(() {
       _rotationY -= details.delta.dx / size * 2.6;
-      _rotationX = 0;
     });
   }
 
@@ -391,53 +389,6 @@ class _AlbumThicknessStack extends StatelessWidget {
   }
 }
 
-class _AlbumPanelThickness extends CustomPainter {
-  final double depth;
-  final Color color;
-  final Color edgeColor;
-
-  const _AlbumPanelThickness({
-    required this.depth,
-    required this.color,
-    required this.edgeColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final sidePaint = Paint()..color = color;
-    final edgePaint = Paint()
-      ..color = edgeColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.1;
-
-    final path = Path()
-      ..moveTo(0, 0)
-      ..lineTo(depth, depth)
-      ..lineTo(size.width + depth, depth)
-      ..lineTo(size.width, 0)
-      ..close()
-      ..moveTo(size.width, 0)
-      ..lineTo(size.width + depth, depth)
-      ..lineTo(size.width + depth, size.height + depth)
-      ..lineTo(size.width, size.height)
-      ..close()
-      ..moveTo(0, size.height)
-      ..lineTo(depth, size.height + depth)
-      ..lineTo(size.width + depth, size.height + depth)
-      ..lineTo(size.width, size.height)
-      ..close();
-
-    canvas.drawPath(path, sidePaint);
-    canvas.drawPath(path, edgePaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _AlbumPanelThickness oldDelegate) =>
-      depth != oldDelegate.depth ||
-      color != oldDelegate.color ||
-      edgeColor != oldDelegate.edgeColor;
-}
-
 class _AlbumCaseFace extends StatelessWidget {
   final Widget cover;
   final Color tint;
@@ -456,12 +407,10 @@ class _AlbumCaseFace extends StatelessWidget {
     final tokens = context.tokens;
     final shell = tokens.surface;
     final edge = tokens.separator;
-    final ink = tokens.textPrimary;
-    final mutedInk = tokens.textTertiary;
     if (!isBack) {
       // 深色硬壳封套：封面嵌入纸板框内，左侧为实体书脊。
       return DecoratedBox(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: shell,
           border: Border.fromBorderSide(BorderSide(color: edge, width: 1.2)),
         ),
@@ -471,7 +420,7 @@ class _AlbumCaseFace extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(13, 9, 9, 9),
                 child: DecoratedBox(
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.surface,
                     border: Border.fromBorderSide(BorderSide(color: Theme.of(context).colorScheme.outline, width: 1)),
                   ),
@@ -581,32 +530,28 @@ class _AlbumInnerLeftFace extends StatelessWidget {
     required this.trackTitles,
   });
 
-  static const _shell = Color(0xFF171717);
-  static const _edge = Color(0xFF343434);
-  static const _ink = Color(0xFFE0D7C8);
-  static const _mutedInk = Color(0xFF9B948A);
-
   @override
   Widget build(BuildContext context) {
+    final tokens = context.tokens;
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: _shell,
-        border: Border.fromBorderSide(BorderSide(color: _edge, width: 1.2)),
+      decoration: BoxDecoration(
+        color: tokens.surface,
+        border: Border.fromBorderSide(BorderSide(color: tokens.separator, width: 1.2)),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 18, 16, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('ALBUM NOTES', style: TextStyle(
-              color: mutedInk, fontSize: 8, letterSpacing: 2.2,
+            Text('ALBUM NOTES', style: TextStyle(
+              color: tokens.textTertiary, fontSize: 8, letterSpacing: 2.2,
               fontWeight: FontWeight.w600,
             )),
             const SizedBox(height: 12),
             Container(height: 1, width: 34, color: tint.withValues(alpha: .8)),
             const SizedBox(height: 10),
-            const Text('SIDE A', style: TextStyle(
-              color: ink, fontSize: 8, letterSpacing: 1.5,
+            Text('SIDE A', style: TextStyle(
+              color: tokens.textPrimary, fontSize: 8, letterSpacing: 1.5,
               fontWeight: FontWeight.w600,
             )),
             const SizedBox(height: 6),
@@ -622,20 +567,20 @@ class _AlbumInnerLeftFace extends StatelessWidget {
                       SizedBox(
                         width: 22,
                         child: Text((index + 1).toString().padLeft(2, '0'),
-                          style: const TextStyle(color: _mutedInk, fontSize: 7)),
+                          style: TextStyle(color: tokens.textTertiary, fontSize: 7)),
                       ),
                       Expanded(child: Text(trackTitles[index],
                         maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: _ink, fontSize: 8))),
+                        style: TextStyle(color: tokens.textPrimary, fontSize: 8))),
                     ],
                   ),
                 ),
               ),
             ),
-            Container(height: 1, color: Theme.of(context).colorScheme.outline),
+            Container(height: 1, color: tokens.separator),
             const SizedBox(height: 7),
-            const Text('STEREO  ·  33 RPM', style: TextStyle(
-              color: _mutedInk, fontSize: 7, letterSpacing: 1.3,
+            Text('STEREO  ·  33 RPM', style: TextStyle(
+              color: tokens.textTertiary, fontSize: 7, letterSpacing: 1.3,
             )),
           ],
         ),
