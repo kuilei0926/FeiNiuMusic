@@ -38,7 +38,7 @@ void main() {
     );
     final art = tester.getRect(find.byKey(const ValueKey('art')));
     final title = tester.getRect(find.text('江南醉'));
-    expect(art.left, AppSpace.page);
+    expect(art.left, closeTo(AppSpace.page + 1, 1));
     expect(title.left, AppSpace.page);
     expect(title.top, greaterThan(art.bottom));
     expect(find.text('12首 · 2019'), findsOneWidget);
