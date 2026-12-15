@@ -217,7 +217,7 @@ class _CacheSettingsPageState extends State<CacheSettingsPage>
     return '${size.toStringAsFixed(2)} ${suffixes[i]}';
   }
 
-  String _formatGb(int mb) => '${(mb / 1024).toStringAsFixed(1)} GB';
+  String _formatGb(int mb) => '${mb ~/ 1024} GB';
 
   @override
   Widget build(BuildContext context) {
