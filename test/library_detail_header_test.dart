@@ -7,7 +7,6 @@ import 'package:feiniu_music/app/state/song_state.dart';
 import 'package:feiniu_music/app/theme/app_tokens.dart';
 import 'package:feiniu_music/components/common/record_stack.dart';
 import 'package:feiniu_music/components/list/library_detail_header.dart';
-import 'package:feiniu_music/components/player/sleeve_artwork.dart';
 
 const _inAlbum = SongEntity(id: 'in-album', title: 'a', artist: 'x');
 const _elsewhere = SongEntity(id: 'elsewhere', title: 'b', artist: 'y');
