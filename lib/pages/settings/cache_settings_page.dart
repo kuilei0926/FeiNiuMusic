@@ -217,7 +217,7 @@ class _CacheSettingsPageState extends State<CacheSettingsPage>
     return '${size.toStringAsFixed(2)} ${suffixes[i]}';
   }
 
-  String _formatGb(int mb) => '${(mb / 1024).toStringAsFixed(1)} GB';
+  String _formatGb(int mb) => '${mb ~/ 1024} GB';
 
   @override
   Widget build(BuildContext context) {
@@ -281,11 +281,11 @@ class _CacheSettingsPageState extends State<CacheSettingsPage>
                 ValueListenableBuilder<int>(
                   valueListenable: AppCacheSettings.cacheLimitMb,
                   builder: (_, limitMb, _) {
-                    // 最右侧额外一档代表无上限，前 20 档保持原有 256MB–5GB 范围。
+                    // 1GB–20GB 每档递增 1GB，最右侧额外一档代表无上限。
                     final sliderValue = limitMb == 0
                         ? 20.0
-                        : ((limitMb - 256) / (5120 - 256) * 19)
-                            .clamp(0.0, 19.0)
+                        : ((limitMb / 1024).round() - 1)
+                            .clamp(0, 19)
                             .toDouble();
                     return AppSettingSlider(
                       title: '缓存上限',
@@ -294,15 +294,12 @@ class _CacheSettingsPageState extends State<CacheSettingsPage>
                       max: 20,
                       divisions: 20,
                       valueText: limitMb == 0 ? '无上限' : _formatGb(limitMb),
-                      description: '超出上限时自动清理最旧的缓存；滑到最右侧为无上限。默认 1GB。',
+                      description: '每档递增 1GB，可设置 1GB–20GB；滑到最右侧为无上限。默认 1GB。',
                       onChanged: (v) {
                         final index = v.round();
-                        if (index >= 20) {
-                          AppCacheSettings.setCacheLimitMb(0);
-                        } else {
-                          final mb = 256 + ((5120 - 256) * index / 19).round();
-                          AppCacheSettings.setCacheLimitMb(mb);
-                        }
+                        AppCacheSettings.setCacheLimitMb(
+                          index >= 20 ? 0 : (index + 1) * 1024,
+                        );
                       },
                     );
                   },
