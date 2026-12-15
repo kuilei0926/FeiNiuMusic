@@ -24,6 +24,8 @@ class SortSheet extends StatefulWidget {
   final ValueChanged<bool> onSelectAscending;
   final String title;
   final Widget? extra;
+  final bool scrollable;
+  final bool expand;
 
   const SortSheet({
     super.key,
@@ -34,6 +36,8 @@ class SortSheet extends StatefulWidget {
     required this.onSelectAscending,
     this.title = '歌曲排序',
     this.extra,
+    this.scrollable = false,
+    this.expand = false,
   });
 
   @override
@@ -116,9 +120,7 @@ class _SortSheetState extends State<SortSheet> {
       );
     }
 
-    return AppSheetPanel(
-      title: widget.title,
-      child: Column(
+    final content = Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final option in widget.options)
@@ -144,7 +146,14 @@ class _SortSheetState extends State<SortSheet> {
           if (widget.extra != null) widget.extra!,
           const SizedBox(height: 12),
         ],
-      ),
+      );
+
+    return AppSheetPanel(
+      title: widget.title,
+      expand: widget.expand,
+      child: widget.scrollable
+          ? SingleChildScrollView(child: content)
+          : content,
     );
   }
 }

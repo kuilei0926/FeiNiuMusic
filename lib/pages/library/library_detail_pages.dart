@@ -733,10 +733,16 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
   void _showMoreSheet() {
     showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) {
-        return SortSheet(
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * .85,
+          ),
+          child: SortSheet(
           title: '更多',
+          scrollable: true,
           options: const [
             SortOption(
               key: 'trackNumber',
@@ -771,6 +777,7 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
                 onChanged: (value) => _showCovers.value = value,
               );
             },
+          ),
           ),
         );
       },
@@ -869,20 +876,32 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
               padding: const EdgeInsets.only(top: 4, bottom: 160),
               children: [
                 LibraryDetailHeader(
-                  artwork: PlayingSleeve(
-                    size: 180,
-                    songIds: {for (final song in songs) song.id},
-                    cover: representative != null
-                        ? _AlbumHeaderCover(
-                            coverId: representative.albumCoverId,
-                            size: 180,
-                            fallback: representative,
-                            radius: 0,
-                          )
-                        : ColoredBox(color: theme.cardColor),
+                  artwork: SizedBox(
+                    // 150% 缩放后的唱片盒需要额外的上下空间，避免挤压标题和歌名。
+                    height: 350,
+                    child: OverflowBox(
+                      alignment: Alignment.center,
+                      minWidth: 380,
+                      maxWidth: 380,
+                      minHeight: 350,
+                      maxHeight: 350,
+                      child: PlayingSleeve(
+                        size: 190,
+                        songIds: {for (final song in songs) song.id},
+                        trackTitles: songs.map((song) => song.title).toList(),
+                        cover: representative != null
+                            ? _AlbumHeaderCover(
+                                coverId: representative.albumCoverId,
+                                size: 190,
+                                fallback: representative,
+                                radius: 0,
+                              )
+                            : ColoredBox(color: theme.cardColor),
+                      ),
+                    ),
                   ),
                   artworkTitleSpacing: 0,
-                  topPadding: 4,
+                  topPadding: 12,
                   title: _albumName,
                   subtitle: artistLabel,
                   meta: infoText,

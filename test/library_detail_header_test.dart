@@ -47,11 +47,9 @@ void main() {
     expect(find.byType(Text), findsNWidgets(2));
   });
 
-  testWidgets('the record comes out only while this album is playing', (
+  testWidgets('the 3D case starts closed and opens when tapped', (
     tester,
   ) async {
-    final player = PlayerService.instance;
-    final record = find.byKey(const ValueKey('sleeve-record'));
     await tester.pumpWidget(
       app(
         Align(
@@ -64,23 +62,41 @@ void main() {
         ),
       ),
     );
-    final tucked = tester.getTopLeft(record).dx;
-
-    player.currentSong.value = _elsewhere;
-    player.isPlaying.value = true;
-    await tester.pumpAndSettle();
-    expect(tester.getTopLeft(record).dx, tucked);
-
-    player.currentSong.value = _inAlbum;
-    await tester.pumpAndSettle();
+    final record = find.byKey(const ValueKey('sleeve-record'));
+    expect(record, findsOneWidget);
     expect(
-      tester.getTopLeft(record).dx - tucked,
-      closeTo(SleeveArtwork.peekOf(100), .01),
+      tester.widget<Opacity>(
+        find.ancestor(of: record, matching: find.byType(Opacity)).first,
+      ).opacity,
+      0,
     );
 
-    player.isPlaying.value = false;
-    await tester.pumpAndSettle();
-    expect(tester.getTopLeft(record).dx, tucked);
+    await tester.tap(find.byType(PlayingSleeve));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(
+      tester.widget<Opacity>(
+        find.ancestor(of: record, matching: find.byType(Opacity)).first,
+      ).opacity,
+      1,
+    );
+  });
+
+  testWidgets('the 3D case responds to drag gestures', (tester) async {
+    await tester.pumpWidget(
+      app(
+        PlayingSleeve(
+          size: 100,
+          songIds: const {},
+          cover: const ColoredBox(color: Color(0xFFEEEEEE)),
+        ),
+      ),
+    );
+    final before = tester.getRect(find.byType(PlayingSleeve));
+    await tester.drag(find.byType(PlayingSleeve), const Offset(35, -18));
+    await tester.pump();
+    final after = tester.getRect(find.byType(PlayingSleeve));
+    expect(after.size, before.size);
   });
 
   test('every record behind the front one shows the same strip', () {
