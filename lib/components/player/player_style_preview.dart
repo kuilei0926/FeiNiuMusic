@@ -674,7 +674,7 @@ class PlayerStylePreview extends StatelessWidget {
       text,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      textAlign: textAlign ?? (centered ? TextAlign.center : TextAlign.left),
+      textAlign: centered ? TextAlign.center : TextAlign.left,
       style: TextStyle(
         fontSize: size,
         height: 1.1,
@@ -703,7 +703,7 @@ class PlayerStylePreview extends StatelessWidget {
       text,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      textAlign: centered ? TextAlign.center : TextAlign.left,
+      textAlign: textAlign ?? (centered ? TextAlign.center : TextAlign.left),
       style: TextStyle(
         fontSize: size,
         height: 1.1,
