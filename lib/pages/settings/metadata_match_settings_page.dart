@@ -301,7 +301,7 @@ class _MetadataMatchSettingsPageState extends State<MetadataMatchSettingsPage> {
       );
     } catch (e) {
       if (!mounted) return;
-      AppToast.show(context, '$label失败：$e', type: ToastType.error);
+      AppToast.show(context, '批量操作提交失败：$e', type: ToastType.error);
     }
   }
 
