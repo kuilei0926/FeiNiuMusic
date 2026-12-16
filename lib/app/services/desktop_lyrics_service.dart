@@ -27,6 +27,10 @@ class DesktopLyricsService {
   static bool _windowReady = false;
   static bool _creating = false;
   static bool _syncQueued = false;
+  static bool _syncing = false;
+  static bool _visible = false;
+  static Map<String, Object?>? _lastPayload;
+  static Map<String, Object?>? _lastPosition;
   static WindowController? _window;
 
   static bool get supported =>
@@ -39,6 +43,9 @@ class DesktopLyricsService {
     await _channel.setMethodCallHandler((call) async {
       if (call.method == 'ready') {
         _windowReady = true;
+        _visible = false;
+        _lastPayload = null;
+        _lastPosition = null;
         _queueSync();
       } else if (call.method == 'setLocked' && call.arguments is bool) {
         await DesktopLyricsSettings.setPosition(
@@ -154,14 +161,36 @@ class DesktopLyricsService {
     };
   }
 
+  /// 同步串行执行：上一次还没发完时只记一个「还要再同步」，发完再补一次
+  /// 最新状态。播放进度每秒触发多次，并发发送会在歌词窗口无响应时越积越多，
+  /// 表现为歌词卡住不再更新。
   static void _queueSync() {
-    if (_syncQueued) return;
     _syncQueued = true;
-    scheduleMicrotask(() {
-      _syncQueued = false;
-      unawaited(_sync());
+    if (_syncing) return;
+    _syncing = true;
+    scheduleMicrotask(() async {
+      try {
+        while (_syncQueued) {
+          _syncQueued = false;
+          try {
+            await _sync();
+          } catch (error) {
+            // 发送失败（超时 / 窗口已关闭）后下次全量重发。
+            _lastPayload = null;
+            _lastPosition = null;
+            _visible = false;
+            if (kDebugMode) debugPrint('desktop lyrics sync failed: $error');
+          }
+        }
+      } finally {
+        _syncing = false;
+      }
     });
   }
+
+  static Future<void> _send(String method, [Object? arguments]) => _channel
+      .invokeMethod<void>(method, arguments)
+      .timeout(const Duration(seconds: 2));
 
   static Future<void> _sync() async {
     final player = PlayerService.instance;
@@ -174,33 +203,41 @@ class DesktopLyricsService {
       position: player.position.value,
     );
     if (payload == null) {
-      if (_windowReady) {
-        await _channel.invokeMethod<void>('hide').catchError((_) {});
+      if (_windowReady && _visible) {
+        await _send('hide');
+        _visible = false;
       }
       return;
     }
     await _ensureWindow();
     if (!_windowReady) return;
-    await _channel
-        .invokeMethod<void>('setState', {
-          ...payload,
-          'fontFamily': DesktopLyricsSettings.fontFamily.value,
-          'fontSize': DesktopLyricsSettings.fontSize.value,
-          'textColor': DesktopLyricsSettings.textColor.value,
-          'highlightColor': DesktopLyricsSettings.highlightColor.value,
-          'position': DesktopLyricsSettings.position.value,
-          'lockedPositionX': DesktopLyricsSettings.lockedPositionX,
-          'lockedPositionY': DesktopLyricsSettings.lockedPositionY,
-        })
-        .catchError((_) {});
-    await _channel
-        .invokeMethod<void>('position', {
-          'mode': DesktopLyricsSettings.position.value,
-          'x': DesktopLyricsSettings.lockedPositionX,
-          'y': DesktopLyricsSettings.lockedPositionY,
-        })
-        .catchError((_) {});
-    await _channel.invokeMethod<void>('show').catchError((_) {});
+    // 内容、位置没变就不重发：非逐字歌词在一行之内状态不变，避免每次进度
+    // 更新都让歌词窗口重建一遍。
+    final state = <String, Object?>{
+      ...payload,
+      'fontFamily': DesktopLyricsSettings.fontFamily.value,
+      'fontSize': DesktopLyricsSettings.fontSize.value,
+      'textColor': DesktopLyricsSettings.textColor.value,
+      'highlightColor': DesktopLyricsSettings.highlightColor.value,
+      'position': DesktopLyricsSettings.position.value,
+    };
+    if (!mapEquals(state, _lastPayload)) {
+      await _send('setState', state);
+      _lastPayload = state;
+    }
+    final position = <String, Object?>{
+      'mode': DesktopLyricsSettings.position.value,
+      'x': DesktopLyricsSettings.lockedPositionX,
+      'y': DesktopLyricsSettings.lockedPositionY,
+    };
+    if (!mapEquals(position, _lastPosition)) {
+      await _send('position', position);
+      _lastPosition = position;
+    }
+    if (!_visible) {
+      await _send('show');
+      _visible = true;
+    }
   }
 
   static Future<void> _ensureWindow() async {

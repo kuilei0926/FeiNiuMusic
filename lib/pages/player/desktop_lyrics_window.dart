@@ -16,7 +16,7 @@ const _desktopLyricsChannel = WindowMethodChannel(
   mode: ChannelMode.bidirectional,
 );
 
-/// 桌面歌词窗口的原生通道（仅 macOS 注册）。
+/// 桌面歌词窗口的原生通道（macOS / Linux 注册）。
 const _desktopLyricsNativeChannel = MethodChannel(
   'com.feiniu.music/desktop_lyrics_window/native',
 );
@@ -37,10 +37,11 @@ const _baseTextStyle = TextStyle(
 /// NSApp.activate(ignoringOtherApps:)，而歌词状态每次播放进度更新都会触发一次
 /// 显示，会把主窗口的键盘焦点反复抢走（输入框无法获得/保持焦点）。
 /// 原生通道用 orderFrontRegardless() 只把窗口提到最前，不激活应用、不抢 key。
-/// Windows/Linux 没有该通道，退化为「仅在窗口隐藏时显示一次」，避免
+/// Linux 的原生通道在窗口不接受焦点的前提下直接显示。
+/// Windows 没有该通道，退化为「仅在窗口隐藏时显示一次」，避免
 /// window_manager.show()（Windows 会 SetForegroundWindow）被反复调用。
 Future<void> _showWindow() async {
-  if (Platform.isMacOS) {
+  if (Platform.isMacOS || Platform.isLinux) {
     try {
       await _desktopLyricsNativeChannel
           .invokeMethod<void>('showPassive')
@@ -54,6 +55,18 @@ Future<void> _showWindow() async {
   }
   if (await windowManager.isVisible()) return;
   await windowManager.show();
+}
+
+/// 点击穿透开关。window_manager 的 Linux 实现没有 setIgnoreMouseEvents
+/// （调用会抛 MissingPluginException），Linux 走原生通道设置输入区域。
+Future<void> _setIgnoreMouseEvents(bool ignore) {
+  if (Platform.isLinux) {
+    return _desktopLyricsNativeChannel.invokeMethod<void>(
+      'setIgnoreMouseEvents',
+      ignore,
+    );
+  }
+  return windowManager.setIgnoreMouseEvents(ignore);
 }
 
 /// 第二个 Flutter 引擎中的桌面歌词窗口。
@@ -77,15 +90,20 @@ Future<void> runDesktopLyricsWindow(WindowController controller) async {
     windowButtonVisibility: false,
   );
   await windowManager.waitUntilReadyToShow(windowOptions, () async {
-    // Windows 隐藏标题栏后仍保留系统边框，需要显式启用无边框模式。
-    if (Platform.isWindows) {
+    // Windows 隐藏标题栏后仍保留系统边框，GNOME 下仍有 GTK 标题栏，
+    // 都需要显式启用无边框模式。
+    if (Platform.isWindows || Platform.isLinux) {
       await windowManager.setAsFrameless();
     }
-    await windowManager.setHasShadow(false);
+    // window_manager 的 Linux 实现没有 setHasShadow，调用会抛异常并跳过
+    // 后面的透明背景设置。
+    if (!Platform.isLinux) {
+      await windowManager.setHasShadow(false);
+    }
     // setAsFrameless() 在 macOS window_manager 0.5.x 会把 isOpaque 设回 true，
     // 导致背景透明度看起来始终不生效。隐藏标题栏已足够无边框，这里显式保留透明窗口。
     await windowManager.setBackgroundColor(Colors.transparent);
-    await windowManager.setIgnoreMouseEvents(false);
+    await _setIgnoreMouseEvents(false);
   });
 
   final state = DesktopLyricsWindowState();
@@ -266,7 +284,7 @@ class _DesktopLyricsSurfaceState extends State<_DesktopLyricsSurface>
 
   Future<void> _setIgnoreMouse(bool ignore) async {
     if (_ignoringMouse == ignore) return;
-    await windowManager.setIgnoreMouseEvents(ignore);
+    await _setIgnoreMouseEvents(ignore);
     _ignoringMouse = ignore;
   }
 
