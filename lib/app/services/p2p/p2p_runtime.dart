@@ -8,7 +8,7 @@ import 'package:path/path.dart' as p;
 
 abstract class P2pRuntime {
   Future<bool> isSupported();
-  Future<String> start(String fnId);
+  Future<String> start(String fnId, {bool allowLanAccess = false});
   Future<P2pRuntimeStatus?> status();
   Future<void> stop();
 
@@ -33,8 +33,11 @@ class MobileP2pRuntime implements P2pRuntime {
   }
 
   @override
-  Future<String> start(String fnId) async {
-    final raw = await _channel.invokeMethod<String>('start', {'fnId': fnId});
+  Future<String> start(String fnId, {bool allowLanAccess = false}) async {
+    final raw = await _channel.invokeMethod<String>('start', {
+      'fnId': fnId,
+      'allowLanAccess': allowLanAccess,
+    });
     return decodeP2pStart(raw ?? '{}');
   }
 
@@ -201,12 +204,15 @@ class DesktopP2pRuntime implements P2pRuntime {
   Future<bool> isSupported() async => _executable() != null;
 
   @override
-  Future<String> start(String fnId) async {
+  Future<String> start(String fnId, {bool allowLanAccess = false}) async {
     await stop();
     final executable = _executable();
     if (executable == null) throw UnsupportedError('当前构建未包含 P2P 核心');
     final ready = Completer<String>();
-    final process = await Process.start(executable, ['-fnid', fnId]);
+    final process = await Process.start(executable, [
+      '-fnid', fnId,
+      '-listen', allowLanAccess ? '0.0.0.0' : '127.0.0.1',
+    ]);
     _process = process;
     _output = process.stdout
         .transform(utf8.decoder)
