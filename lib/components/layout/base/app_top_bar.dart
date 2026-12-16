@@ -94,6 +94,42 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
+/// 根据当前实际连接地址区分连接类型。
+///
+/// P2P / 中继优先使用连接状态标记；其余地址只区分 IPv4 / IPv6。
+ProbeCandidateGroup _currentConnectionGroup() {
+  if (AppFnConnectionSettings.lastIsP2p) return ProbeCandidateGroup.p2p;
+  if (AppFnConnectionSettings.lastIsRelay) return ProbeCandidateGroup.relay;
+
+  final rawUrl = AppFnConnectionSettings.currentConnectionUrl.value ?? '';
+  final uri = Uri.tryParse(rawUrl);
+  final host = (uri?.host ?? '').replaceAll('[', '').replaceAll(']', '');
+  if (host.contains(':')) return ProbeCandidateGroup.publicIPv6;
+
+  final octets = host.split('.').map(int.tryParse).toList();
+  if (octets.length == 4 && octets.every((value) => value != null)) {
+    final a = octets[0]!;
+    final b = octets[1]!;
+    final isPrivateOrLocal =
+        a == 10 ||
+        a == 127 ||
+        (a == 172 && b >= 16 && b <= 31) ||
+        (a == 192 && b == 168) ||
+        (a == 169 && b == 254);
+    return isPrivateOrLocal
+        ? ProbeCandidateGroup.internal
+        : ProbeCandidateGroup.publicIPv4;
+  }
+
+  // 地址暂不可解析时，优先参考最近一次探测描述。
+  final method = AppFnConnectionSettings.currentConnectionMethod.value ?? '';
+  if (method.contains('IPv6')) return ProbeCandidateGroup.publicIPv6;
+  if (method.contains('公网') || method.contains('public')) {
+    return ProbeCandidateGroup.publicIPv4;
+  }
+  return ProbeCandidateGroup.internal;
+}
+
 /// 首页连接方式状态胶囊。
 ///
 /// 仅由首页显式启用，避免在其他页面重复占用 AppBar 空间。
@@ -134,11 +170,7 @@ class _ConnectionTypeActionState extends State<_ConnectionTypeAction>
         return ValueListenableBuilder<bool>(
           valueListenable: FnConnectionProbeService.instance.isProbing,
           builder: (context, probing, _) {
-            final group = AppFnConnectionSettings.lastIsP2p
-                ? ProbeCandidateGroup.p2p
-                : AppFnConnectionSettings.lastIsRelay
-                ? ProbeCandidateGroup.relay
-                : ProbeCandidateGroup.internal;
+            final group = _currentConnectionGroup();
 
             final Color statusColor;
             final String label;
@@ -159,17 +191,27 @@ class _ConnectionTypeActionState extends State<_ConnectionTypeAction>
                 case ProbeCandidateGroup.relay:
                   statusColor = const Color(0xFFE59A36);
                   label = '中继';
-                  tooltip = '中继连接';
+                  tooltip = '通过飞牛中继转发';
                   statusIcon = Icons.hub_rounded;
                 case ProbeCandidateGroup.p2p:
                   statusColor = const Color(0xFF20A878);
                   label = 'P2P';
-                  tooltip = 'P2P 点对点连接';
+                  tooltip = 'P2P UDP 打洞直连';
                   statusIcon = Icons.device_hub_rounded;
-                default:
+                case ProbeCandidateGroup.publicIPv6:
+                  statusColor = const Color(0xFF3989D8);
+                  label = 'IPv6';
+                  tooltip = 'IPv6 地址直连';
+                  statusIcon = Icons.public_rounded;
+                case ProbeCandidateGroup.publicIPv4:
+                  statusColor = const Color(0xFF3989D8);
+                  label = '公网';
+                  tooltip = '公网 IPv4 地址直连';
+                  statusIcon = Icons.public_rounded;
+                case ProbeCandidateGroup.internal:
                   statusColor = colors.primary;
-                  label = '直连';
-                  tooltip = '直连';
+                  label = '局域网';
+                  tooltip = '局域网 IPv4 地址直连';
                   statusIcon = Icons.router_rounded;
               }
             }

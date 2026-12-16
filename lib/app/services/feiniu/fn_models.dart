@@ -313,47 +313,22 @@ class ProbeCandidateResult {
   };
 }
 
-/// Full diagnostics prefer a healthy P2P tunnel, followed by direct routes
-/// and then relays. Keep the current working route within each category.
+/// 按用户配置的分组顺序，从并发探测结果中选择优先级最高的可用链路。
+///
+/// [results] 保留候选构建时的顺序，因此同一分组内仍按候选地址原顺序选择。
+/// 探测完成先后不影响选择结果；[currentAddress] 仅为兼容旧调用方保留，
+/// 不允许当前连接覆盖用户设置的优先级。
 ProbeCandidateResult? selectProbeCandidateAfterTest({
   required List<ProbeCandidateResult> results,
+  List<ProbeCandidateGroup> order = kDefaultConnectionOrder,
   String? currentAddress,
 }) {
-  ProbeCandidateResult? p2p;
-  ProbeCandidateResult? currentDirect;
-  ProbeCandidateResult? currentRelay;
-  ProbeCandidateResult? direct;
-  ProbeCandidateResult? relay;
-
-  for (final result in results) {
-    if (!result.isReachable) continue;
-    if (result.group == ProbeCandidateGroup.p2p) {
-      p2p ??= result;
-    } else if (result.group == ProbeCandidateGroup.relay) {
-      relay ??= result;
-    } else {
-      direct ??= result;
-    }
-
-    if (currentAddress != null &&
-        _sameProbeEndpoint(result.address, currentAddress)) {
-      if (result.group == ProbeCandidateGroup.relay) {
-        currentRelay ??= result;
-      } else {
-        currentDirect ??= result;
+  for (final group in order) {
+    for (final result in results) {
+      if (result.isReachable && result.group == group) {
+        return result;
       }
     }
   }
-
-  return p2p ?? currentDirect ?? direct ?? currentRelay ?? relay;
-}
-
-bool _sameProbeEndpoint(String first, String second) {
-  final firstUri = Uri.tryParse(first);
-  final secondUri = Uri.tryParse(second);
-  return firstUri != null &&
-      secondUri != null &&
-      firstUri.scheme.toLowerCase() == secondUri.scheme.toLowerCase() &&
-      firstUri.host.toLowerCase() == secondUri.host.toLowerCase() &&
-      firstUri.port == secondUri.port;
+  return null;
 }

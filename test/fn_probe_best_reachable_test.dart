@@ -215,6 +215,89 @@ void main() {
     expect(r.bestIndex, isNull);
   });
 
+  test('按用户自定义分组顺序选择，不受探测完成顺序影响', () {
+    final results = [
+      ProbeCandidateResult(
+        address: 'http://lan:5666',
+        description: 'LAN',
+        group: ProbeCandidateGroup.internal,
+        isReachable: true,
+      ),
+      ProbeCandidateResult(
+        address: 'fnp2p://fnid',
+        description: 'P2P',
+        group: ProbeCandidateGroup.p2p,
+        isReachable: true,
+      ),
+      ProbeCandidateResult(
+        address: 'https://relay',
+        description: 'Relay',
+        group: ProbeCandidateGroup.relay,
+        isReachable: true,
+      ),
+      ProbeCandidateResult(
+        address: 'http://public-v4:5666',
+        description: 'Public IPv4',
+        group: ProbeCandidateGroup.publicIPv4,
+        isReachable: true,
+      ),
+      ProbeCandidateResult(
+        address: 'http://[2001:db8::1]:5666',
+        description: 'Public IPv6',
+        group: ProbeCandidateGroup.publicIPv6,
+        isReachable: true,
+      ),
+    ];
+
+    final selected = selectProbeCandidateAfterTest(
+      results: results,
+      order: const [
+        ProbeCandidateGroup.publicIPv6,
+        ProbeCandidateGroup.p2p,
+        ProbeCandidateGroup.internal,
+        ProbeCandidateGroup.publicIPv4,
+        ProbeCandidateGroup.relay,
+      ],
+    );
+
+    expect(selected?.group, ProbeCandidateGroup.publicIPv6);
+  });
+
+  test('更高优先级分组不可用时才选择下一组', () {
+    final results = [
+      ProbeCandidateResult(
+        address: 'http://lan:5666',
+        description: 'LAN',
+        group: ProbeCandidateGroup.internal,
+        isReachable: true,
+      ),
+      ProbeCandidateResult(
+        address: 'fnp2p://fnid',
+        description: 'P2P',
+        group: ProbeCandidateGroup.p2p,
+        isReachable: true,
+      ),
+      ProbeCandidateResult(
+        address: 'http://[2001:db8::1]:5666',
+        description: 'Public IPv6',
+        group: ProbeCandidateGroup.publicIPv6,
+        isReachable: false,
+      ),
+    ];
+
+    final selected = selectProbeCandidateAfterTest(
+      results: results,
+      order: const [
+        ProbeCandidateGroup.publicIPv6,
+        ProbeCandidateGroup.p2p,
+        ProbeCandidateGroup.internal,
+        ProbeCandidateGroup.relay,
+      ],
+    );
+
+    expect(selected?.group, ProbeCandidateGroup.p2p);
+  });
+
   test('取消优先：token 取消后即使候选已通也抛「探测已取消」', () async {
     final cs = specs(4);
     final completers = List.generate(
