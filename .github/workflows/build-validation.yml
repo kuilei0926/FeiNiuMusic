@@ -5,8 +5,8 @@ on:
   push:
     branches:
       - perf/search-home-loading-20261004
-      # Flutter 3.50.3 SDK upgrade verification only.
-      - upgrade/flutter-3.50.3
+      # Flutter 3.47.9 SDK rollback verification only.
+      - fix/flutter-3.47.9
   workflow_dispatch:
 
 permissions:
@@ -17,8 +17,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # 与正式构建使用同一 Flutter 3.50.3 stable commit（Dart 3.14.3）。
-  FLUTTER_VERSION: 3.50.3
+  # 与正式构建使用同一 Flutter 3.47.9 stable 版本。
+  FLUTTER_VERSION: 3.47.9
 
 jobs:
   build-android:

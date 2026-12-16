@@ -18,7 +18,7 @@ concurrency:
 env:
   PUB_HOSTED_URL: https://pub.flutter-io.cn
   # 与 build-release / build-validation 使用同一 Flutter commit。
-  FLUTTER_VERSION: 3.50.3
+  FLUTTER_VERSION: 3.47.9
 
 jobs:
   check:
