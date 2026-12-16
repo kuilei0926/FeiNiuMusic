@@ -209,19 +209,14 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: HomePage()));
       await _pump(tester);
       expect(find.text('缓存专辑'), findsOneWidget);
-      expect(find.text('最新专辑加载失败'), findsOneWidget);
-      final beforeRetry = requests.length;
-      await tester.ensureVisible(find.text('重试'));
-      await tester.tap(find.text('重试'));
-      await _pump(tester);
-      expect(requests.length, beforeRetry + 1);
-      expect(requests.last.options.path, endsWith(_albumPath));
-      expect(find.text('更新后的专辑'), findsOneWidget);
+      // 首页存在缓存时，离线刷新失败不应清空缓存或显示错误/重试占位。
       expect(find.text('最新专辑加载失败'), findsNothing);
+      expect(find.text('重试'), findsNothing);
+      expect(requests.any((r) => r.options.path.endsWith(_albumPath)), isTrue);
       final saved = await tester.runAsync(
         () => ApiCacheManager.instance.getPersisted('home', 'dashboard'),
       );
-      expect(saved, contains('更新后的专辑'));
+      expect(saved, contains('缓存专辑'));
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },

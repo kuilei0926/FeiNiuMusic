@@ -61,9 +61,9 @@ jobs:
           git config --global core.symlinks false
       - uses: subosito/flutter-action@v2.24.0
         with:
-          # 锁定 Flutter 3.50.3 stable commit，避免 SDK 自动漂移。
+          # 锁定 Flutter 3.47.9 stable commit，避免 SDK 自动漂移。
           channel: stable
-          flutter-version: 3.50.3
+          flutter-version: 3.47.9
           cache: true
       - name: 提取版本号
         shell: powershell
@@ -105,9 +105,9 @@ jobs:
           fetch-depth: 0
       - uses: subosito/flutter-action@v2.24.0
         with:
-          # 锁定 Flutter 3.50.3 stable commit，避免 SDK 自动漂移。
+          # 锁定 Flutter 3.47.9 stable commit，避免 SDK 自动漂移。
           channel: stable
-          flutter-version: 3.50.3
+          flutter-version: 3.47.9
           cache: true
       - uses: actions/setup-java@v4
         with:
@@ -215,9 +215,9 @@ jobs:
           fetch-depth: 0
       - uses: subosito/flutter-action@v2.24.0
         with:
-          # 锁定 Flutter 3.50.3 stable commit，避免 SDK 自动漂移。
+          # 锁定 Flutter 3.47.9 stable commit，避免 SDK 自动漂移。
           channel: stable
-          flutter-version: 3.50.3
+          flutter-version: 3.47.9
           cache: true
       - name: 提取版本号
         shell: bash
@@ -272,9 +272,9 @@ jobs:
           fetch-depth: 0
       - uses: subosito/flutter-action@v2.24.0
         with:
-          # 锁定 Flutter 3.50.3 stable commit，避免 SDK 自动漂移。
+          # 锁定 Flutter 3.47.9 stable commit，避免 SDK 自动漂移。
           channel: stable
-          flutter-version: 3.50.3
+          flutter-version: 3.47.9
           cache: true
       - name: 提取版本号
         shell: bash
