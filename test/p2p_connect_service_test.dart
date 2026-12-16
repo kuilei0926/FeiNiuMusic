@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:feiniu_music/app/services/p2p/p2p_connect_service.dart';
 import 'package:feiniu_music/app/services/p2p/p2p_runtime.dart';
+import 'package:feiniu_music/app/state/settings_fn_state.dart';
 
 const _url = 'http://127.0.0.1:5666';
 const _connecting = P2pRuntimeStatus(stage: 'nat_hole_resp', url: _url);
@@ -35,6 +37,26 @@ class _Runtime extends P2pRuntime {
 }
 
 void main() {
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    AppFnConnectionSettings.resetForTest();
+    await AppFnConnectionSettings.ensureLoaded();
+  });
+
+  test('passes the saved LAN listener preference to the runtime', () async {
+    await AppFnConnectionSettings.setP2pAllowLanAccess(true);
+    bool? receivedAllowLanAccess;
+    final runtime = _Runtime()
+      ..onStart = (allowLanAccess) async {
+        receivedAllowLanAccess = allowLanAccess;
+        return _url;
+      };
+    final service = P2pConnectService(runtime: runtime);
+
+    expect(await service.connect('device'), _url);
+    expect(receivedAllowLanAccess, isTrue);
+    await service.stop();
+  });
   test('does not expose the local proxy before the peer is connected', () async {
     final statusRequested = Completer<void>();
     final pendingStatus = Completer<P2pRuntimeStatus?>();
@@ -92,7 +114,7 @@ void main() {
       final pending = Completer<String>();
       final started = Completer<void>();
       final runtime = _Runtime()
-        ..onStart = () {
+        ..onStart = (_) {
           started.complete();
           return pending.future;
         }
@@ -157,7 +179,7 @@ void main() {
       await expectLater(service.connect('device'), throwsStateError);
       expect(runtime.startCalls, P2pConnectService.maxAutomaticAttemptsPerFnId);
 
-      runtime.onStart = () async => _url;
+      runtime.onStart = (_) async => _url;
       expect(await service.connect('device', force: true), _url);
       expect(
         runtime.startCalls,
@@ -174,7 +196,7 @@ void main() {
     'a native failure is counted once when the probe stops its tunnel',
     () async {
       final runtime = _Runtime()
-        ..onStart = () async => throw const P2pStartException(
+        ..onStart = (_) async => throw const P2pStartException(
           'connection timed out',
           status: P2pRuntimeStatus(
             stage: 'failed',
