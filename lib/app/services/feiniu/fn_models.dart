@@ -106,6 +106,7 @@ extension ProbeCandidateGroupX on ProbeCandidateGroup {
     ProbeCandidateGroup.publicIPv6 => '公网 IPv6',
     ProbeCandidateGroup.publicIPv4 => '公网 IPv4',
     ProbeCandidateGroup.relay => '中继',
+    ProbeCandidateGroup.p2p => 'P2P',
   };
 
   /// 拖拽排序列表副标题
@@ -114,6 +115,7 @@ extension ProbeCandidateGroupX on ProbeCandidateGroup {
     ProbeCandidateGroup.publicIPv6 => '公网 IPv6 直连',
     ProbeCandidateGroup.publicIPv4 => '公网 IPv4 直连',
     ProbeCandidateGroup.relay => '中继转发，兜底链路',
+    ProbeCandidateGroup.p2p => 'P2P 点对点连接（预留）',
   };
 }
 
@@ -201,6 +203,9 @@ List<ProbeCandidateSpec> buildProbeCandidateSpecs({
             );
           }
         }
+      case ProbeCandidateGroup.p2p:
+        // P2P 链路开发中，当前仅预留连接类型与状态图标。
+        break;
       case ProbeCandidateGroup.relay:
         // 中继链路只保留 HTTPS（沿用原有行为）
         final relayAddresses = params.relayAddresses.isNotEmpty
@@ -242,7 +247,7 @@ class ConnectionProbeResult {
 }
 
 /// 候选链路分组
-enum ProbeCandidateGroup { internal, publicIPv6, publicIPv4, relay }
+enum ProbeCandidateGroup { internal, publicIPv6, publicIPv4, relay, p2p }
 
 /// 单条候选链路探测结果
 ///
@@ -288,5 +293,6 @@ class ProbeCandidateResult {
     ProbeCandidateGroup.publicIPv6 => 1,
     ProbeCandidateGroup.publicIPv4 => 2,
     ProbeCandidateGroup.relay => 3,
+    ProbeCandidateGroup.p2p => 4,
   };
 }
