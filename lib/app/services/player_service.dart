@@ -24,6 +24,7 @@ import 'network_connection_service.dart';
 import 'player/just_audio_engine.dart';
 import 'player/media_kit_bootstrap.dart';
 import 'player/media_kit_engine.dart';
+import 'player/playback_network_monitor.dart';
 import 'player/playback_router.dart';
 import 'player/player_engine.dart';
 import 'player/playback_session_store.dart';
@@ -63,6 +64,7 @@ bool isTranscodeBufferedToEnd(Duration buffered, Duration? total) {
 class PlayerService with WidgetsBindingObserver {
   static final PlayerService instance = PlayerService._internal();
   static const Duration _resolvedSourceTtl = Duration(minutes: 10);
+
   /// 播放中定期保存进度的间隔。每次保存都会把整个队列写进 SharedPreferences
   /// （Android 上会重写整个配置文件），过于频繁会持续耗电；暂停、切歌、
   /// 切到后台等时刻另有立即保存。
@@ -201,7 +203,15 @@ class PlayerService with WidgetsBindingObserver {
   String? _transcodeReadySongId;
 
   /// 每安排一次转码重试加一；等待结束时不是最新的那次就放弃，避免叠加重载。
+  /// 断网等待恢复也用它，换歌或新的重试会让旧的等待作废。
   int _transcodeRetryToken = 0;
+
+  /// 播放报加载失败时判断是否断网、等服务器恢复；测试可替换。
+  @visibleForTesting
+  PlaybackNetworkMonitor networkMonitor = PlaybackNetworkMonitor();
+
+  /// 断网后最多等这么久；超过就停在断开的位置，等用户手动播放。
+  static const Duration _networkWaitTimeout = Duration(minutes: 30);
 
   /// 播放中进入缓冲的时间，用于日志里记录每次「加载中」持续多久。
   DateTime? _bufferingSince;
@@ -2177,6 +2187,24 @@ class PlayerService with WidgetsBindingObserver {
           ? position.value
           : Duration.zero;
 
+      // 断网（电梯、地库）时 ExoPlayer 报 Source error。此时重试、降级 mp3、
+      // 退直连都要网络，几秒内全部失败，还会把这首歌标成转码失败，网络回来
+      // 也不会再自动播放。先探测服务器：连不上就原地等重连，恢复后从断开的
+      // 位置接着播，不消耗重试额度、不降级。
+      if (!isMediaKitError &&
+          TranscodeRetryBudget.isSourceError(errorMsg) &&
+          failedIndex == currentIndex.value &&
+          !await networkMonitor.isServerReachable()) {
+        unawaited(
+          _resumeAfterReconnect(
+            failedSong,
+            position: seekPos,
+            wasPlaying: wasPlaying,
+          ),
+        );
+        return;
+      }
+
       // 转码歌已经播出过声音，之后才报加载失败：是网络抖动或转码会话断了，
       // 不是设备解不了这个音质。按原音质原地重试，不降级 mp3、不退直连。
       if (!isMediaKitError &&
@@ -2344,6 +2372,79 @@ class PlayerService with WidgetsBindingObserver {
       if (resume) await _startPlayback();
     } catch (e) {
       _debugLog('transcode ${song.title} retry failed: $e');
+    } finally {
+      _recoveringCurrentSource = false;
+    }
+  }
+
+  /// 断网后等服务器重新可达，再从断开的位置重新加载当前歌。
+  ///
+  /// 断网期间转码会话收不到心跳，大概率已被服务端回收，恢复后开新会话；
+  /// 网络切换（内网 ↔ 中继）后服务器地址可能变了，播放地址一并重新解析。
+  Future<void> _resumeAfterReconnect(
+    SongEntity song, {
+    required Duration position,
+    required bool wasPlaying,
+  }) async {
+    final token = ++_transcodeRetryToken;
+    _debugLog(
+      'network lost while playing ${song.title} '
+      'pos=${_secondsLabel(position)} -> wait for server',
+    );
+    isLoading.value = true;
+    _emitSnapshot(force: true);
+
+    bool songStillCurrent() {
+      final list = queue.value;
+      final index = currentIndex.value;
+      return index >= 0 && index < list.length && list[index].id == song.id;
+    }
+
+    final reconnected = await networkMonitor.waitUntilReconnected(
+      timeout: _networkWaitTimeout,
+      isCancelled: () =>
+          _shuttingDown || token != _transcodeRetryToken || !songStillCurrent(),
+    );
+    if (_shuttingDown || token != _transcodeRetryToken) return;
+    if (!songStillCurrent()) {
+      _debugLog('network wait for ${song.title} dropped (song changed)');
+      return;
+    }
+    if (!reconnected) {
+      _debugLog(
+        'server unreachable for ${_networkWaitTimeout.inMinutes}min '
+        '-> stop at ${_secondsLabel(position)}',
+      );
+      isLoading.value = false;
+      await _pausePlayback();
+      _emitSnapshot(force: true);
+      return;
+    }
+    if (_recoveringCurrentSource) return;
+    // 等待期间用户暂停了就不自动续播。
+    final resume = wasPlaying && isPlaying.value;
+    _recoveringCurrentSource = true;
+    try {
+      final list = queue.value;
+      final index = currentIndex.value;
+      _debugLog(
+        'server back -> reload ${song.title} at ${_secondsLabel(position)}',
+      );
+      _quitTranscodeFor(song.id);
+      await _resolvePlayableUri(song, forceRefresh: true);
+      _applyEngineKinds(await _computeEngineKinds(list));
+      _applyLogicalQueue(list, index);
+      await _activateLogicalIndex(
+        index,
+        initialPosition: position > Duration.zero ? position : null,
+      );
+      if (resume) {
+        await _startPlayback();
+      } else {
+        await _pausePlayback();
+      }
+    } catch (e) {
+      _debugLog('reload ${song.title} after reconnect failed: $e');
     } finally {
       _recoveringCurrentSource = false;
     }
