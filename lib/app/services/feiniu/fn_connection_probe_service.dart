@@ -140,7 +140,7 @@ const Duration kFnUpgradeProbeTimeout = Duration(milliseconds: 400);
 /// 3. 返回首个可用的连接地址
 ///
 /// 探测规则：
-/// - 内网 IPv4 永久最高优先级
+/// - 按用户自定义的连接分组顺序选择最高优先级可用链路
 /// - HTTPS 端口优先于 HTTP
 /// - 公网优先模式探测公网 IPv6 → IPv4 → 中继
 /// - 中继优先模式跳过公网直连
@@ -705,14 +705,15 @@ class FnConnectionProbeService {
     var shouldKeepP2p = p2pWasConnected;
     try {
       final params = await _callFnConnectionApi(fnId, _cancelToken!);
+      final probeOrder = forceDisabledGroups
+          ? order ?? AppFnConnectionSettings.connectionOrder.value
+          : effectiveOrder(
+              order ?? AppFnConnectionSettings.connectionOrder.value,
+            );
       final candidates = buildProbeCandidateSpecs(
         fnId: fnId,
         params: params,
-        order: forceDisabledGroups
-            ? order ?? AppFnConnectionSettings.connectionOrder.value
-            : effectiveOrder(
-                order ?? AppFnConnectionSettings.connectionOrder.value,
-              ),
+        order: probeOrder,
       );
 
       // 并行探测所有候选（默认所有候选中继模式共 4 条以上，并行可加速）
@@ -724,6 +725,7 @@ class FnConnectionProbeService {
 
       final selected = selectProbeCandidateAfterTest(
         results: results,
+        order: probeOrder,
         currentAddress: AppFnConnectionSettings.currentConnectionUrl.value,
       );
       final fallback =
@@ -772,7 +774,7 @@ class FnConnectionProbeService {
     }
   }
 
-  /// 并发探测所有候选，按优先级取「首个已确认可达」的链路，支持早停。
+  /// 并发探测所有候选，按用户优先级取「首个已确认可达」的链路，支持早停。
   ///
   /// [candidates] 须已按优先级降序排列（索引 0 为最高优先级）。返回
   /// [ProbeBestReachableResult]：
@@ -814,27 +816,11 @@ class FnConnectionProbeService {
     // 每个候选的探测 future 携带自身索引（记录），Future.any 直接返回
     // (idx, result)，无需 identity 反查。
     final pending = <int, Future<(int, ProbeCandidateResult)>>{};
-    final higher = <Future<ProbeCandidateResult>>[];
     for (var i = 0; i < candidates.length; i++) {
       final candidate = candidates[i];
-      final previous = List<Future<ProbeCandidateResult>>.of(higher);
-      final future = () async {
-        // Avoid opening a NAT session when a higher priority HTTP route works.
-        if (probe == null && candidate.group == ProbeCandidateGroup.p2p) {
-          final results = await Future.wait(previous);
-          if (results.any((r) => r.isReachable)) {
-            return ProbeCandidateResult(
-              address: candidate.address,
-              description: candidate.description,
-              group: candidate.group,
-              isReachable: false,
-              error: '已使用更高优先级连接',
-            );
-          }
-        }
-        return doProbe(candidate, cancelToken);
-      }();
-      higher.add(future);
+      // 所有候选链路（包括 P2P）同时启动；优先级只影响最终选择，
+      // 不影响探测启动时机，避免高优先级慢链路阻塞 P2P 打洞。
+      final future = doProbe(candidate, cancelToken);
       final index = i;
       pending[i] = future.then((r) => (index, r));
     }
@@ -907,6 +893,11 @@ class FnConnectionProbeService {
 
     final best = probeResult.best;
     if (best != null) {
+      // P2P 与其他链路并发启动；若更高优先级直连胜出，立即停止仍在进行的
+      // 低优先级 P2P，避免后台打洞完成后留下未被采用的隧道。
+      if (best.group != ProbeCandidateGroup.p2p) {
+        await P2pConnectService.instance.stop(preserveDiagnostics: true);
+      }
       if (kDebugMode) {
         debugPrint(
           '[FnProbe] ✓ Success (priority ${probeResult.bestIndex! + 1}): '
