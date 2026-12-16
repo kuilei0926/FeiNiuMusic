@@ -23,10 +23,19 @@ struct _MyApplication {
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
 // 所有窗口在 realize 前换成 RGBA visual，桌面歌词窗口才能真正透明。
-static void window_added_cb(GtkApplication*, GtkWindow* window, gpointer) {
+static void window_added_cb(GtkApplication* application, GtkWindow* window,
+                            gpointer) {
   GdkVisual* visual = gdk_screen_get_rgba_visual(gtk_window_get_screen(window));
   if (visual != nullptr) {
     gtk_widget_set_visual(GTK_WIDGET(window), visual);
+  }
+  // 主窗口之后加入的都是 desktop_multi_window 的窗口（目前只有桌面歌词），
+  // 它会在我们的创建回调之前就以带 CSD 阴影的状态 realize 窗口。GTK3 里
+  // 带阴影 realize 过的窗口，之后再去边框、改尺寸，阴影边距仍会算进窗口
+  // 尺寸（WhiteSur 主题下 760×112 变成 670×22，歌词被裁得看不见），
+  // 所以必须在 realize 之前就去掉边框。
+  if (g_list_length(gtk_application_get_windows(application)) > 1) {
+    gtk_window_set_decorated(window, FALSE);
   }
 }
 
