@@ -13,14 +13,18 @@ class DbHelper {
 
   Database? _db;
 
-  /// 是否已为 Windows 一次性接入 sqflite ffi factory（系统 winsqlite3.dll）。
+  /// 是否已为 Windows/Linux 一次性接入 sqflite ffi factory（系统 SQLite 库）。
   static bool _ffiFactoryReady = false;
 
-  /// 桌面端（Windows）sqflite 无原生实现，需切到 ffi factory。
+  /// 桌面端（Windows/Linux）sqflite 无原生实现，需切到 ffi factory。
   ///
   /// 幂等：只初始化一次。Android/iOS 走原 platform channel，不触碰这里。
-  static void _ensureFfiFactoryForWindows() {
-    if (defaultTargetPlatform != TargetPlatform.windows || kIsWeb) return;
+  static void _ensureFfiFactoryForDesktop() {
+    if (kIsWeb) return;
+    if (defaultTargetPlatform != TargetPlatform.windows &&
+        defaultTargetPlatform != TargetPlatform.linux) {
+      return;
+    }
     if (_ffiFactoryReady) return;
     _ffiFactoryReady = true;
     sqfliteFfiInit();
@@ -70,7 +74,7 @@ class DbHelper {
   }
 
   Future<Database> _openDb() async {
-    _ensureFfiFactoryForWindows();
+    _ensureFfiFactoryForDesktop();
     final override = _pathOverride;
     final String path;
     if (override != null) {
