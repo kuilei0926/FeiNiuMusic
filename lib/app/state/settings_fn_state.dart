@@ -253,26 +253,36 @@ class AppFnConnectionSettings {
     bool isP2p = false,
     String? fallbackUrl,
     bool fallbackIsRelay = false,
+    bool Function()? shouldApply,
   }) async {
     final prefs = await SharedPreferences.getInstance();
+    if (shouldApply?.call() == false) return;
     final persistedUrl = isP2p
         ? _usablePersistedUrl(fallbackUrl) ??
               _usablePersistedUrl(prefs.getString('feiniu_server_url'))
         : _usablePersistedUrl(url);
     final persistedIsRelay = isP2p ? fallbackIsRelay : isRelay;
     await prefs.setString(_prefsLastFnId, fnId);
+    if (shouldApply?.call() == false) return;
     if (persistedUrl != null) {
       await prefs.setString(_prefsConnectionUrl, persistedUrl);
+      if (shouldApply?.call() == false) return;
       await prefs.setString('feiniu_server_url', persistedUrl);
     } else if (isP2p) {
       await prefs.remove(_prefsConnectionUrl);
+      if (shouldApply?.call() == false) return;
       await prefs.remove('feiniu_server_url');
     }
+    if (shouldApply?.call() == false) return;
     await prefs.setString(_prefsConnectionMethod, method);
+    if (shouldApply?.call() == false) return;
     await prefs.setBool(_prefsIsRelay, persistedIsRelay);
+    if (shouldApply?.call() == false) return;
     await prefs.setBool(_prefsIsP2p, isP2p);
+    if (shouldApply?.call() == false) return;
     // P2P 的本地代理端口会在进程退出后关闭，持久化可重新探测的备用地址。
     await prefs.setBool('feiniu_relay_mode', persistedIsRelay);
+    if (shouldApply?.call() == false) return;
     lastFnId = fnId;
     lastIsRelay = isRelay;
     lastIsP2p = isP2p;
