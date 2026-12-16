@@ -33,6 +33,7 @@ void main() {
       ProbeCandidateGroup.relay,
       ProbeCandidateGroup.internal,
       ProbeCandidateGroup.publicIPv6,
+      ProbeCandidateGroup.p2p,
     ]);
   });
 
@@ -49,29 +50,34 @@ void main() {
     );
   });
 
-  test('legacy relayFirst migrates to relay-before-public order', () async {
-    SharedPreferences.setMockInitialValues({
-      'fn_connection_preference': 'relayFirst',
-    });
+  test(
+    'legacy relayFirst migration retains relay priority and adds P2P',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'fn_connection_preference': 'relayFirst',
+      });
 
-    await AppFnConnectionSettings.ensureLoaded();
+      await AppFnConnectionSettings.ensureLoaded();
 
-    expect(AppFnConnectionSettings.connectionOrder.value, [
-      ProbeCandidateGroup.internal,
-      ProbeCandidateGroup.relay,
-      ProbeCandidateGroup.publicIPv6,
-      ProbeCandidateGroup.publicIPv4,
-    ]);
+      expect(AppFnConnectionSettings.connectionOrder.value, [
+        ProbeCandidateGroup.internal,
+        ProbeCandidateGroup.relay,
+        ProbeCandidateGroup.p2p,
+        ProbeCandidateGroup.publicIPv6,
+        ProbeCandidateGroup.publicIPv4,
+      ]);
 
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getStringList('fn_connection_order'), [
-      'internal',
-      'relay',
-      'publicIPv6',
-      'publicIPv4',
-    ]);
-    expect(prefs.getString('fn_connection_preference'), isNull);
-  });
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getStringList('fn_connection_order'), [
+        'internal',
+        'relay',
+        'p2p',
+        'publicIPv6',
+        'publicIPv4',
+      ]);
+      expect(prefs.getString('fn_connection_preference'), isNull);
+    },
+  );
 
   test(
     'setConnectionOrder persists normalized list and updates notifier',
@@ -90,6 +96,7 @@ void main() {
         ProbeCandidateGroup.internal,
         ProbeCandidateGroup.publicIPv6,
         ProbeCandidateGroup.publicIPv4,
+        ProbeCandidateGroup.p2p,
       ]);
 
       final prefs = await SharedPreferences.getInstance();
@@ -98,6 +105,7 @@ void main() {
         'internal',
         'publicIPv6',
         'publicIPv4',
+        'p2p',
       ]);
     },
   );
@@ -186,8 +194,48 @@ void main() {
     expect(effective, [
       ProbeCandidateGroup.publicIPv6,
       ProbeCandidateGroup.publicIPv4,
+      ProbeCandidateGroup.p2p,
     ]);
   });
+
+  test(
+    'P2P probe stores a reconnectable URL instead of its local proxy',
+    () async {
+      SharedPreferences.setMockInitialValues({
+        'feiniu_server_url': 'https://old.example.com',
+        'feiniu_relay_mode': false,
+      });
+
+      await AppFnConnectionSettings.saveProbeResult(
+        fnId: 'myid',
+        url: 'http://127.0.0.1:43210',
+        method: 'P2P QUIC 直连',
+        isP2p: true,
+        fallbackUrl: 'https://myid.5ddd.com',
+        fallbackIsRelay: true,
+      );
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('feiniu_server_url'), 'https://myid.5ddd.com');
+      expect(prefs.getString('fn_connection_url'), 'https://myid.5ddd.com');
+      expect(prefs.getBool('feiniu_relay_mode'), isTrue);
+      expect(
+        AppFnConnectionSettings.currentConnectionUrl.value,
+        'http://127.0.0.1:43210',
+      );
+      expect(AppFnConnectionSettings.lastIsRelay, isFalse);
+      expect(AppFnConnectionSettings.lastIsP2p, isTrue);
+      expect(prefs.getBool('fn_connection_is_p2p'), isTrue);
+
+      AppFnConnectionSettings.resetForTest();
+      await AppFnConnectionSettings.ensureLoaded();
+      expect(AppFnConnectionSettings.lastIsP2p, isTrue);
+
+      await AppFnConnectionSettings.clearConnection();
+      expect(AppFnConnectionSettings.lastIsP2p, isFalse);
+      expect(prefs.getBool('fn_connection_is_p2p'), isNull);
+    },
+  );
 
   test('effectiveOrder no disabled groups → order unchanged', () async {
     SharedPreferences.setMockInitialValues({});
@@ -210,15 +258,11 @@ void main() {
         isTrue,
       );
       expect(
-        AppFnConnectionSettings.shouldBypassSslForHost(
-          '2001:db8::1',
-        ),
+        AppFnConnectionSettings.shouldBypassSslForHost('2001:db8::1'),
         isTrue,
       );
       expect(
-        AppFnConnectionSettings.shouldBypassSslForHost(
-          '[2001:db8::1]',
-        ),
+        AppFnConnectionSettings.shouldBypassSslForHost('[2001:db8::1]'),
         isTrue,
       );
     });

@@ -19,6 +19,7 @@ concurrency:
 env:
   # 与正式构建使用同一 Flutter 3.50.3 stable commit（Dart 3.14.3）。
   FLUTTER_VERSION: 3.50.3
+  GITHUB_TOKEN: ${{ github.token }}
 
 jobs:
   build-android:
@@ -39,6 +40,8 @@ jobs:
           distribution: temurin
           java-version: "17"
       - run: flutter pub get
+      - name: Prepare latest P2P core (Android arm64)
+        run: dart run tool/fetch_p2p_core.dart --target android --arch arm64
       # DLNA 插件编译依赖 android-arm/flutter.jar，需预下载全部 Android 引擎。
       - run: flutter precache --android
       # 不注入正式签名，使用项目已有的 debug 签名回退，仅用于安装测试。
@@ -90,6 +93,8 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       - run: flutter pub get
+      - name: Prepare latest P2P core (macOS)
+        run: dart run tool/fetch_p2p_core.dart --target macos
       - name: Test macOS Dock window restoration
         run: |
           flutter build macos --debug

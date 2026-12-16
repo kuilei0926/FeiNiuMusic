@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io' as io;
 import 'dart:math';
@@ -7,6 +8,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../state/settings_fn_state.dart';
+import '../p2p/p2p_connect_service.dart';
 import 'api_client.dart';
 import 'fn_models.dart';
 
@@ -66,10 +68,7 @@ String fnHttpsRedirectBase(String redirectTarget, {required bool authChecked}) {
 /// 例外：无论是否鉴权，**HTTP 候选若被服务器 302 强制跳转 HTTPS 一律判为
 /// 不可用**（见 [fnRedirectsToHttps]）——HTTP 链路跟随重定向会丢 Cookie，
 /// 资源请求必然失败，不能让探测选到它。
-bool fnProbeResponseUsable(
-  dynamic response, {
-  required bool authChecked,
-}) {
+bool fnProbeResponseUsable(dynamic response, {required bool authChecked}) {
   if (response is! Response) return false;
   if (fnRedirectsToHttps(response)) return false;
   if (!authChecked) return true;
@@ -104,6 +103,10 @@ typedef ProbeBestReachableResult = ({
 /// 弱网可达的直连需要一定缓冲，3s 平衡「尽早失败」与「不误判慢速直连」）。
 Duration fnProbeTimeout(bool isRelay) =>
     isRelay ? const Duration(seconds: 10) : const Duration(seconds: 3);
+
+/// Bound a P2P attempt so a failed hole punch cannot hold a relay fallback for
+/// the Go engine's full startup timeout.
+const Duration kFnP2pConnectTimeout = Duration(seconds: 15);
 
 /// 缓存/回前台校验（[FnConnectionProbeService.isAddressReachable] /
 /// [FnConnectionProbeService.probeSmart] 缓存快探）直连缓存的 connect 超时。
@@ -340,6 +343,9 @@ class FnConnectionProbeService {
                   serverUrl: upgrade.best!.address,
                   probeMethod: upgrade.best!.description,
                   isRelay: upgrade.best!.isRelay,
+                  isP2p: upgrade.best!.group == ProbeCandidateGroup.p2p,
+                  fallbackUrl: _p2pFallback(candidates)?.address,
+                  fallbackIsRelay: _p2pFallback(candidates)?.relayMode ?? false,
                 );
               }
             }
@@ -352,6 +358,7 @@ class FnConnectionProbeService {
               serverUrl: cachedUrl,
               probeMethod: '缓存连接',
               isRelay: cachedIsRelay,
+              isP2p: false,
             );
           }
           // 缓存不可达 → 回退完整探测
@@ -417,10 +424,7 @@ class FnConnectionProbeService {
   /// 供登录页手动填写服务器地址时使用：用户填 `http://ip:5666`，服务器开启了
   /// 「HTTP 强制跳转 HTTPS」时直接改用 `https://ip:5667` 登录，避免 App 留在
   /// HTTP 后封面/音频因重定向丢 Cookie 全部加载失败。
-  Future<String?> probeEffectiveUrl(
-    String url, {
-    bool isRelay = false,
-  }) async {
+  Future<String?> probeEffectiveUrl(String url, {bool isRelay = false}) async {
     if (isProbing.value) return null;
     isProbing.value = true;
     _cancelToken = CancelToken();
@@ -659,7 +663,7 @@ class FnConnectionProbeService {
   /// 探测所有候选链路（用于「FN Connect」设置页完整展示）
   ///
   /// 与 [probe] 不同，此方法会探测*所有*候选地址并返回完整结果列表，
-  /// 同时返回首个可用连接。
+  /// 同时返回优先选中的可用连接：P2P、普通直连、中继。
   ///
   /// 返回一个元组：(所有候选结果列表, 首个成功的 [ConnectionProbeResult] 或 null)
   Future<
@@ -671,6 +675,8 @@ class FnConnectionProbeService {
   probeAllCandidates({
     required String fnId,
     List<ProbeCandidateGroup>? order,
+    bool forceDisabledGroups = false,
+    bool forceP2p = false,
   }) async {
     if (isProbing.value) {
       throw Exception('探测正在进行中，请等待完成');
@@ -679,31 +685,61 @@ class FnConnectionProbeService {
     isProbing.value = true;
     _cancelToken = CancelToken();
 
+    final p2p = P2pConnectService.instance;
+    final p2pWasConnected = p2p.connectedFnId == fnId && p2p.localUrl != null;
+    var shouldKeepP2p = p2pWasConnected;
     try {
       final params = await _callFnConnectionApi(fnId, _cancelToken!);
       final candidates = buildProbeCandidateSpecs(
         fnId: fnId,
         params: params,
-        order: effectiveOrder(
-          order ?? AppFnConnectionSettings.connectionOrder.value,
-        ),
+        order: forceDisabledGroups
+            ? order ?? AppFnConnectionSettings.connectionOrder.value
+            : effectiveOrder(
+                order ?? AppFnConnectionSettings.connectionOrder.value,
+              ),
       );
 
       // 并行探测所有候选（默认所有候选中继模式共 4 条以上，并行可加速）
       final results = await Future.wait(
-        candidates.map((c) => _tryAddressWithDetail(c, _cancelToken!)),
+        candidates.map(
+          (c) => _tryAddressWithDetail(c, _cancelToken!, forceP2p: forceP2p),
+        ),
       );
 
-      final firstSuccess = results
-          .where((r) => r.isReachable)
-          .map(
-            (r) => ConnectionProbeResult(
-              serverUrl: r.address,
-              probeMethod: r.description,
-              isRelay: r.isRelay,
-            ),
-          )
-          .firstOrNull;
+      final selected = selectProbeCandidateAfterTest(
+        results: results,
+        currentAddress: AppFnConnectionSettings.currentConnectionUrl.value,
+      );
+      final fallback =
+          results
+              .where(
+                (result) =>
+                    result.isReachable &&
+                    result.group != ProbeCandidateGroup.p2p &&
+                    result.group != ProbeCandidateGroup.relay,
+              )
+              .firstOrNull ??
+          results
+              .where(
+                (result) =>
+                    result.isReachable &&
+                    result.group == ProbeCandidateGroup.relay,
+              )
+              .firstOrNull;
+      final configuredFallback = _p2pFallback(candidates);
+      final firstSuccess = selected == null
+          ? null
+          : ConnectionProbeResult(
+              serverUrl: selected.address,
+              probeMethod: selected.description,
+              isRelay: selected.isRelay,
+              isP2p: selected.group == ProbeCandidateGroup.p2p,
+              fallbackUrl: fallback?.address ?? configuredFallback?.address,
+              fallbackIsRelay:
+                  fallback?.isRelay ?? configuredFallback?.relayMode ?? false,
+            );
+      if (selected?.group == ProbeCandidateGroup.p2p) shouldKeepP2p = true;
 
       return (candidates: results, firstSuccess: firstSuccess);
     } on DioException catch (e) {
@@ -712,6 +748,9 @@ class FnConnectionProbeService {
       }
       throw Exception('连接探测失败：${_dioErrorMessage(e)}');
     } finally {
+      if (!shouldKeepP2p) {
+        await p2p.stop(preserveDiagnostics: true);
+      }
       isProbing.value = false;
       _cancelToken = null;
     }
@@ -737,13 +776,14 @@ class FnConnectionProbeService {
     List<ProbeCandidateSpec> candidates,
     CancelToken cancelToken, {
     Future<ProbeCandidateResult> Function(ProbeCandidateSpec, CancelToken)?
-        probe,
+    probe,
     Duration Function(bool isRelay)? timeoutOverride,
   }) async {
     final pickTimeout = timeoutOverride ?? fnProbeTimeout;
     // 未注入 probe 时走默认探测，并把超时策略透传给 _tryAddressWithDetail
     // （默认 fnProbeTimeout；升级扫描注入 kFnUpgradeProbeTimeout）。
-    final doProbe = probe ??
+    final doProbe =
+        probe ??
         (ProbeCandidateSpec c, CancelToken token) =>
             _tryAddressWithDetail(c, token, timeoutOverride: pickTimeout);
     if (candidates.isEmpty) {
@@ -757,10 +797,31 @@ class FnConnectionProbeService {
 
     // 每个候选的探测 future 携带自身索引（记录），Future.any 直接返回
     // (idx, result)，无需 identity 反查。
-    final pending = <int, Future<(int, ProbeCandidateResult)>>{
-      for (var i = 0; i < candidates.length; i++)
-        i: doProbe(candidates[i], cancelToken).then((r) => (i, r)),
-    };
+    final pending = <int, Future<(int, ProbeCandidateResult)>>{};
+    final higher = <Future<ProbeCandidateResult>>[];
+    for (var i = 0; i < candidates.length; i++) {
+      final candidate = candidates[i];
+      final previous = List<Future<ProbeCandidateResult>>.of(higher);
+      final future = () async {
+        // Avoid opening a NAT session when a higher priority HTTP route works.
+        if (probe == null && candidate.group == ProbeCandidateGroup.p2p) {
+          final results = await Future.wait(previous);
+          if (results.any((r) => r.isReachable)) {
+            return ProbeCandidateResult(
+              address: candidate.address,
+              description: candidate.description,
+              group: candidate.group,
+              isReachable: false,
+              error: '已使用更高优先级连接',
+            );
+          }
+        }
+        return doProbe(candidate, cancelToken);
+      }();
+      higher.add(future);
+      final index = i;
+      pending[i] = future.then((r) => (index, r));
+    }
 
     ProbeCandidateResult? best;
     int? bestIndex;
@@ -782,7 +843,8 @@ class FnConnectionProbeService {
       // 早停：已有确认可达者，且不存在仍未决定（索引更小）的更高优先级
       // 候选 —— 无论本次结果是可达还是不可达都检查：更高优先级候选确认
       // 不可达后，同样可能满足早停条件（无需再等更低优先级）。
-      final noBetterPending = bestIndex != null &&
+      final noBetterPending =
+          bestIndex != null &&
           (bestIndex == 0 || !pending.keys.any((i) => i < bestIndex!));
       if (noBetterPending) {
         if (cancelToken.isCancelled) throw Exception('探测已取消');
@@ -822,8 +884,10 @@ class FnConnectionProbeService {
       order: effectiveOrder(order),
     );
 
-    final ProbeBestReachableResult probeResult =
-        await _probeBestReachable(candidates, cancelToken);
+    final ProbeBestReachableResult probeResult = await _probeBestReachable(
+      candidates,
+      cancelToken,
+    );
 
     final best = probeResult.best;
     if (best != null) {
@@ -837,6 +901,9 @@ class FnConnectionProbeService {
         serverUrl: best.address,
         probeMethod: best.description,
         isRelay: best.isRelay,
+        isP2p: best.group == ProbeCandidateGroup.p2p,
+        fallbackUrl: _p2pFallback(candidates)?.address,
+        fallbackIsRelay: _p2pFallback(candidates)?.relayMode ?? false,
       );
     }
 
@@ -860,12 +927,91 @@ class FnConnectionProbeService {
     throw Exception(summary);
   }
 
+  Future<ProbeCandidateResult> _tryP2pCandidate(
+    ProbeCandidateSpec candidate,
+    CancelToken cancelToken, {
+    required bool force,
+  }) async {
+    final service = P2pConnectService.instance;
+    try {
+      if (cancelToken.isCancelled) throw cancelToken.cancelError!;
+      final fnId = candidate.address.substring('fnp2p://'.length);
+      final url = await Future.any([
+        service
+            .connect(fnId, force: force)
+            .timeout(
+              kFnP2pConnectTimeout,
+              onTimeout: () => throw TimeoutException('P2P 连接超时'),
+            ),
+        cancelToken.whenCancel.then<String>((error) => throw error),
+      ]);
+      if (cancelToken.isCancelled) throw cancelToken.cancelError!;
+      final result = await _tryAddressWithDetail(
+        ProbeCandidateSpec(
+          address: url,
+          description: candidate.description,
+          group: ProbeCandidateGroup.p2p,
+        ),
+        cancelToken,
+      );
+      if (!result.isReachable) {
+        await service.stop(
+          preserveDiagnostics: true,
+          failureMessage: result.error ?? 'P2P 数据通道无法连接',
+        );
+      }
+      return result;
+    } catch (e) {
+      await service.refreshStatus();
+      if (cancelToken.isCancelled) {
+        await service.stop(preserveDiagnostics: true);
+        throw cancelToken.cancelError!;
+      }
+      final rawMessage = e is StateError ? e.message : e.toString();
+      final message = rawMessage.toString().replaceFirst(
+        RegExp(r'^P2P:\s*'),
+        '',
+      );
+      await service.stop(preserveDiagnostics: true, failureMessage: message);
+      return ProbeCandidateResult(
+        address: candidate.address,
+        description: candidate.description,
+        group: candidate.group,
+        isReachable: false,
+        error: 'P2P：$message',
+      );
+    }
+  }
+
+  ProbeCandidateSpec? _p2pFallback(List<ProbeCandidateSpec> candidates) {
+    final fallback = candidates
+        .where((candidate) => candidate.group != ProbeCandidateGroup.p2p)
+        .firstOrNull;
+    if (fallback != null) return fallback;
+    final p2p = candidates
+        .where((candidate) => candidate.group == ProbeCandidateGroup.p2p)
+        .firstOrNull;
+    if (p2p == null) return null;
+    final fnId = p2p.address.substring('fnp2p://'.length);
+    final domain = fnId.endsWith('.5ddd.com') ? fnId : '$fnId.5ddd.com';
+    return ProbeCandidateSpec(
+      address: 'https://$domain',
+      description: 'HTTPS ($domain)',
+      group: ProbeCandidateGroup.relay,
+      relayMode: true,
+    );
+  }
+
   /// 探测单条链路并返回探测结果详情
   Future<ProbeCandidateResult> _tryAddressWithDetail(
     ProbeCandidateSpec candidate,
     CancelToken cancelToken, {
     Duration Function(bool isRelay)? timeoutOverride,
+    bool forceP2p = false,
   }) async {
+    if (candidate.address.startsWith('fnp2p://')) {
+      return _tryP2pCandidate(candidate, cancelToken, force: forceP2p);
+    }
     // 中继/域名候选链路更长（CDN 转发 + TLS 重建），放宽超时避免误判
     final timeout = (timeoutOverride ?? fnProbeTimeout)(candidate.relayMode);
     final start = DateTime.now();
@@ -964,8 +1110,7 @@ class FnConnectionProbeService {
   /// 其它上下文展示地址时才传（如登录页全量失败摘要），设置页候选链路不传——
   /// 该页的标题已含 IP 与端口，再附会重复。
   String _dioErrorMessage(DioException e, {String? target}) {
-    final targetPart =
-        (target != null && target.isNotEmpty) ? '（$target）' : '';
+    final targetPart = (target != null && target.isNotEmpty) ? '（$target）' : '';
     // 底层已解析出具体原因（如「连接被拒绝（端口不通或服务未启动）」
     // 「连接超时（端口无响应）」）时，直接作为完整文案返回，不再前置
     // 「连接失败」「连接超时」等类型词，避免「连接失败：连接被拒绝…」这类重复。

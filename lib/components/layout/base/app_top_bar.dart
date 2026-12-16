@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../app/router/app_router.dart';
 import '../../../app/services/feiniu/fn_connection_probe_service.dart';
+import '../../../app/services/feiniu/fn_models.dart';
 import '../../../app/state/settings_fn_state.dart';
 import '../../../app/state/settings_theme_state.dart';
 import '../../../app/theme/app_fonts.dart';
@@ -67,7 +68,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     );
     final resolvedActions = <Widget>[...(actions ?? const [])];
     if (!hideConnectionFailedAction) {
-      resolvedActions.add(const _ConnectionFailedAction());
+      resolvedActions.insert(0, const _ConnectionFailedAction());
     }
     return AppBar(
       title:
@@ -91,13 +92,8 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
 
 /// 连接状态提示（AppBar 标题右侧的 actions 区域）
 ///
-/// 三种状态：
-/// - 连接正常（[AppFnConnectionSettings.serverConnected] == true）：不显示；
-/// - 正在连接/重连探测中（serverConnected == false 且探测进行中）：显示 WiFi
-///   图标按信号格数递进循环（一格 → 两格 → 三格 → 满格，周而复始），
-///   点击仍可进连接设置页；
-/// - 连接失败（serverConnected == false 且探测结束）：显示红色断开图标，
-///   点击跳转连接设置页处理。不占用额外布局空间。
+/// 连接状态始终显示：成功时显示当前链路类型，探测中显示动态 WiFi 图标，
+/// 失败时显示红色断开图标。
 class _ConnectionFailedAction extends StatefulWidget {
   const _ConnectionFailedAction();
 
@@ -145,7 +141,6 @@ class _ConnectionFailedActionState extends State<_ConnectionFailedAction>
     return ValueListenableBuilder<bool>(
       valueListenable: AppFnConnectionSettings.serverConnected,
       builder: (context, connected, _) {
-        if (connected) return const SizedBox.shrink();
         return ValueListenableBuilder<bool>(
           valueListenable: FnConnectionProbeService.instance.isProbing,
           builder: (context, probing, _) {
@@ -158,14 +153,13 @@ class _ConnectionFailedActionState extends State<_ConnectionFailedAction>
 
             final Widget icon;
             final String tooltip;
-            if (probing) {
+            if (probing && !connected) {
               // 正在连接/重连探测：WiFi 信号格数递进循环动画
               tooltip = '正在重连中...';
               icon = AnimatedBuilder(
                 animation: _wifiController,
                 builder: (context, _) {
-                  final level = (_wifiController.value *
-                          _wifiLevelIcons.length)
+                  final level = (_wifiController.value * _wifiLevelIcons.length)
                       .floor()
                       .clamp(0, _wifiLevelIcons.length - 1);
                   return Icon(
@@ -175,13 +169,45 @@ class _ConnectionFailedActionState extends State<_ConnectionFailedAction>
                   );
                 },
               );
-            } else {
+            } else if (!connected) {
               // 连接失败：红色断开
               tooltip = '服务器连接失败，点击处理';
               icon = Icon(
                 Icons.wifi_off_rounded,
                 size: 18,
                 color: colorScheme.error,
+              );
+            } else {
+              final group = AppFnConnectionSettings.lastIsP2p
+                  ? ProbeCandidateGroup.p2p
+                  : AppFnConnectionSettings.lastIsRelay
+                  ? ProbeCandidateGroup.relay
+                  : ProbeCandidateGroup.internal;
+              final label = switch (group) {
+                ProbeCandidateGroup.relay => '中',
+                ProbeCandidateGroup.p2p => 'P',
+                _ => '直',
+              };
+              tooltip = switch (group) {
+                ProbeCandidateGroup.relay => '中继连接',
+                ProbeCandidateGroup.p2p => 'P2P 直连',
+                _ => '直连',
+              };
+              icon = SizedBox(
+                width: 24,
+                height: 24,
+                child: Center(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: group == ProbeCandidateGroup.relay
+                          ? Colors.orange
+                          : colorScheme.primary,
+                    ),
+                  ),
+                ),
               );
             }
             return Padding(

@@ -119,5 +119,11 @@ secrets.*
 
 # macOS 构建产物
 dist/
+android/app/libs/fnp2p-sources.jar
+
+# P2P binaries are local build inputs from FeiNiuMusicP2PCore, never tracked here.
+/native/p2p/fnp2p-*
+/native/p2p/Fnp2p.xcframework/
+/native/p2p/.cache/
 *.dmg
 macos/Podfile.lock

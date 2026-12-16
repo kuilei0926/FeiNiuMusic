@@ -71,6 +71,9 @@ class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         CrashRecorder.install(this)
         super.configureFlutterEngine(flutterEngine)
+        if (!flutterEngine.plugins.has(com.feiniu.music.p2p.P2pPlugin::class.java)) {
+            flutterEngine.plugins.add(com.feiniu.music.p2p.P2pPlugin())
+        }
         EventChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "com.feiniu.music/player_spectrum"

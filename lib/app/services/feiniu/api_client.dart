@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../state/settings_fn_state.dart';
+import '../p2p/p2p_connect_service.dart';
 import 'api_models.dart';
 
 /// 音频流 URL 的 302 预解析结果：跟随反向代理链后的最终可播地址 + 该地址
@@ -203,13 +204,24 @@ class FeiNiuApiClient {
   Future<bool> tryLoadAuth() async {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('feiniu_music_token') ?? '';
-    final serverUrl = prefs.getString('feiniu_server_url') ?? '';
+    var serverUrl = prefs.getString('feiniu_server_url') ?? '';
+    var relayMode = prefs.getBool('feiniu_relay_mode') ?? false;
+    if (_isLoopbackUrl(serverUrl)) {
+      final fnId = prefs.getString('fn_last_fnid')?.trim() ?? '';
+      if (fnId.isNotEmpty) {
+        final domain = fnId.endsWith('.5ddd.com') ? fnId : '$fnId.5ddd.com';
+        serverUrl = 'https://$domain';
+        relayMode = true;
+        await prefs.setString('feiniu_server_url', serverUrl);
+        await prefs.setBool('feiniu_relay_mode', true);
+      }
+    }
     if (token.isNotEmpty && serverUrl.isNotEmpty) {
       _token = token;
       _baseUrl = serverUrl.endsWith('/')
           ? serverUrl.substring(0, serverUrl.length - 1)
           : serverUrl;
-      _relayMode = prefs.getBool('feiniu_relay_mode') ?? false;
+      _relayMode = relayMode;
       return true;
     }
     return false;
@@ -217,6 +229,8 @@ class FeiNiuApiClient {
 
   /// 仅设置 baseUrl（不持久化 token），用于登录前设置
   Future<void> setBaseUrl(String baseUrl) async {
+    final p2p = P2pConnectService.instance;
+    if (p2p.localUrl != null && !p2p.ownsUrl(baseUrl)) await p2p.stop();
     _baseUrl = baseUrl.replaceAll(RegExp(r'/music/api/v1/*$'), '');
     _baseUrl = _baseUrl.endsWith('/')
         ? _baseUrl.substring(0, _baseUrl.length - 1)
@@ -228,18 +242,20 @@ class FeiNiuApiClient {
     String baseUrl,
     String token, {
     bool relayMode = false,
+    String? activeBaseUrl,
+    bool? persistRelayMode,
   }) async {
-    // 去掉用户可能输入的 /music/api/v1 后缀
-    _baseUrl = baseUrl.replaceAll(RegExp(r'/music/api/v1/*$'), '');
-    _baseUrl = _baseUrl.endsWith('/')
-        ? _baseUrl.substring(0, _baseUrl.length - 1)
-        : _baseUrl;
+    final persistentUrl = _normalizeBaseUrl(baseUrl);
+    final activeUrl = _normalizeBaseUrl(activeBaseUrl ?? baseUrl);
+    final p2p = P2pConnectService.instance;
+    if (p2p.localUrl != null && !p2p.ownsUrl(activeUrl)) await p2p.stop();
+    _baseUrl = activeUrl;
     _token = token;
     _relayMode = relayMode;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('feiniu_music_token', token);
-    await prefs.setString('feiniu_server_url', _baseUrl);
-    await prefs.setBool('feiniu_relay_mode', relayMode);
+    await prefs.setString('feiniu_server_url', persistentUrl);
+    await prefs.setBool('feiniu_relay_mode', persistRelayMode ?? relayMode);
   }
 
   /// 清除认证凭据
@@ -253,6 +269,21 @@ class FeiNiuApiClient {
     // await prefs.remove('feiniu_server_url');
     // await prefs.remove('feiniu_username');
     await prefs.remove('feiniu_relay_mode');
+    await P2pConnectService.instance.stop();
+  }
+
+  String _normalizeBaseUrl(String baseUrl) {
+    final normalized = baseUrl.replaceAll(RegExp(r'/music/api/v1/*$'), '');
+    return normalized.endsWith('/')
+        ? normalized.substring(0, normalized.length - 1)
+        : normalized;
+  }
+
+  bool _isLoopbackUrl(String value) {
+    final uri = Uri.tryParse(value);
+    if (uri == null) return false;
+    final host = uri.host.toLowerCase();
+    return host == 'localhost' || host == '127.0.0.1' || host == '::1';
   }
 
   /// 安全码请求头（未设置安全码时返回空）

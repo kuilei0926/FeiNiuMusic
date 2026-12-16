@@ -42,6 +42,16 @@ if ([string]::IsNullOrEmpty($Version)) {
 
 # 可选：先构建再打包（CI / 一键脚本用）
 if ($Build) {
+  Write-Host ">>> 准备最新 FeiNiuMusicP2PCore 发行版 ..."
+  Push-Location $Root
+  try {
+    flutter pub get
+    if ($LASTEXITCODE -ne 0) { Write-Error "flutter pub get 失败（exit=$LASTEXITCODE）"; exit 1 }
+    dart run tool/fetch_p2p_core.dart --target windows
+    if ($LASTEXITCODE -ne 0) { Write-Error "P2P 核心下载失败（exit=$LASTEXITCODE）"; exit 1 }
+  } finally {
+    Pop-Location
+  }
   Write-Host ">>> 开始 flutter build windows --release ..."
   Push-Location $Root
   try {
