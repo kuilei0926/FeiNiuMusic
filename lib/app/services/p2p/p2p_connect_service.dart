@@ -76,7 +76,16 @@ class P2pConnectService {
       if (generation != _generation) throw StateError('P2P 连接已取消');
       _url = url;
       state.value = 'connected';
-      await refreshStatus();
+      final status = await refreshStatus();
+      if (generation != _generation) {
+        throw StateError('P2P 连接已取消');
+      }
+      if (status?.stage == 'failed' || state.value == 'failed') {
+        throw P2pStartException(
+          status?.error ?? diagnostics.value.error ?? 'P2P 核心启动后立即失败',
+          status: status ?? diagnostics.value,
+        );
+      }
       return url;
     } catch (error) {
       if (generation == _generation) {
@@ -129,8 +138,6 @@ class P2pConnectService {
         state.value = 'failed';
         _url = null;
         _preserveDiagnostics = true;
-        final fnId = _fnId;
-        if (fnId != null) _recordAutomaticFailure(fnId);
       } else if (status.connected) {
         state.value = 'connected';
       } else if (status.stage == 'reconnecting') {
