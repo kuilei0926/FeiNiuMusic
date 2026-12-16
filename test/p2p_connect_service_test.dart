@@ -35,6 +35,27 @@ class _Runtime extends P2pRuntime {
 }
 
 void main() {
+  test('does not expose the local proxy before the peer is connected', () async {
+    final statusRequested = Completer<void>();
+    final pendingStatus = Completer<P2pRuntimeStatus?>();
+    final runtime = _Runtime()
+      ..onStatus = () {
+        if (!statusRequested.isCompleted) statusRequested.complete();
+        return pendingStatus.future;
+      };
+    final service = P2pConnectService(runtime: runtime);
+
+    final connection = service.connect('device');
+    await statusRequested.future;
+    expect(service.localUrl, isNull);
+    expect(service.state.value, 'connecting');
+
+    pendingStatus.complete(_connected);
+    expect(await connection, _url);
+    expect(service.localUrl, _url);
+    await service.stop();
+  });
+
   test(
     'failed start keeps its final diagnostics during later refreshes',
     () async {
