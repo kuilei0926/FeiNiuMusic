@@ -81,14 +81,31 @@ class P2pConnectService {
       // Starting the local HTTP listener is not equivalent to a successful
       // peer connection. Wait for an explicit connected status before exposing
       // the proxy URL to the rest of the app.
-      final status = await _runtime.status();
-      if (generation != _generation) {
-        throw StateError('P2P 连接已取消');
+      final deadline = DateTime.now().add(const Duration(seconds: 15));
+      P2pRuntimeStatus? status;
+      while (DateTime.now().isBefore(deadline)) {
+        if (generation != _generation) {
+          throw StateError('P2P 连接已取消');
+        }
+        status = await _runtime.status();
+        if (generation != _generation) {
+          throw StateError('P2P 连接已取消');
+        }
+        if (status != null) {
+          diagnostics.value = status;
+          if (status.stage == 'failed') {
+            throw P2pStartException(
+              status.error ?? 'P2P 直连建立失败',
+              status: status,
+            );
+          }
+          if (status.connected) break;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 250));
       }
-      if (status != null) diagnostics.value = status;
-      if (status?.stage == 'failed' || status?.connected != true) {
+      if (status?.connected != true) {
         throw P2pStartException(
-          status?.error ?? 'P2P 尚未建立直连',
+          status?.error ?? 'P2P 直连建立超时',
           status: status ?? diagnostics.value,
         );
       }
