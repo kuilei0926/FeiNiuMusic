@@ -21,6 +21,9 @@ on:
 permissions:
   contents: write
 
+env:
+  GITHUB_TOKEN: ${{ github.token }}
+
 # 同一分支出现新提交时自动取消仍在跑的旧构建，避免挤占 runner 和产物混乱
 concurrency:
   group: build-release-${{ github.ref }}-${{ inputs.is_preview }}
@@ -119,6 +122,8 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       - run: flutter pub get
+      - name: Prepare latest P2P core (Android arm64)
+        run: dart run tool/fetch_p2p_core.dart --target android --arch arm64
       # main 分支构建不会自动补齐 32 位 android-arm 引擎产物，而 media_cast_dlna
       # 插件 build.gradle 硬编码引用 bin/cache/artifacts/engine/android-arm/flutter.jar
       # 作编译期依赖，缺失即报 "File/directory does not exist"。precache 显式预下载全部
@@ -232,6 +237,7 @@ jobs:
         shell: bash
         run: |
           flutter pub get
+          dart run tool/fetch_p2p_core.dart --target macos
           flutter build macos --release --build-name "$VERSION" --build-number "${{ needs.prepare.outputs.build_number }}"
           cd build/macos/Build/Products/Release
           # 1) 绿色版 zip（便携，免安装；ditto 保留 .app 内符号链接）
@@ -288,6 +294,7 @@ jobs:
         shell: bash
         run: |
           flutter pub get
+          dart run tool/fetch_p2p_core.dart --target ios
           flutter build ios --release --no-codesign --build-name "$VERSION" --build-number "${{ needs.prepare.outputs.build_number }}"
           # 手工组装 .ipa（Payload 结构）。未签名无内置描述文件，
           # 由签名工具（Sideloadly/AltStore 等）注入免费开发者签名。

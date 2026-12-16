@@ -86,7 +86,9 @@ class FnAutoReconnectService with WidgetsBindingObserver {
     FeiNiuApiClient.instance.addRecoveryMonitor(_onApiRecovery);
 
     // 4. 探测结束补发被推迟的重连
-    FnConnectionProbeService.instance.isProbing.addListener(_onProbeStateChanged);
+    FnConnectionProbeService.instance.isProbing.addListener(
+      _onProbeStateChanged,
+    );
 
     if (kDebugMode) {
       debugPrint('[AutoReconnect] Initialized');
@@ -280,13 +282,19 @@ class FnAutoReconnectService with WidgetsBindingObserver {
   }
 
   /// 应用探测结果：更新连接信息、API 客户端 baseUrl / relay 模式，并恢复连接状态。
-  Future<void> _applyProbeResult(String fnId, ConnectionProbeResult result) async {
+  Future<void> _applyProbeResult(
+    String fnId,
+    ConnectionProbeResult result,
+  ) async {
     // 更新连接信息
     await AppFnConnectionSettings.saveProbeResult(
       fnId: fnId,
       url: result.serverUrl,
       method: result.probeMethod,
       isRelay: result.isRelay,
+      isP2p: result.isP2p,
+      fallbackUrl: result.fallbackUrl,
+      fallbackIsRelay: result.fallbackIsRelay,
     );
 
     // 如果 baseUrl 变了，更新 API 客户端的 baseUrl
@@ -299,11 +307,17 @@ class FnAutoReconnectService with WidgetsBindingObserver {
     if (result.isRelay) {
       FeiNiuApiClient.instance.setRelayMode(true);
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('feiniu_relay_mode', true);
+      await prefs.setBool(
+        'feiniu_relay_mode',
+        result.isP2p ? result.fallbackIsRelay : true,
+      );
     } else {
       FeiNiuApiClient.instance.setRelayMode(false);
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('feiniu_relay_mode', false);
+      await prefs.setBool(
+        'feiniu_relay_mode',
+        result.isP2p ? result.fallbackIsRelay : false,
+      );
     }
 
     AppFnConnectionSettings.serverConnected.value = true;
@@ -318,8 +332,9 @@ class FnAutoReconnectService with WidgetsBindingObserver {
   /// 释放资源
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    FnConnectionProbeService.instance.isProbing
-        .removeListener(_onProbeStateChanged);
+    FnConnectionProbeService.instance.isProbing.removeListener(
+      _onProbeStateChanged,
+    );
     _connectivitySub?.cancel();
     _debounceTimer?.cancel();
     _retryTimer?.cancel();

@@ -46,14 +46,18 @@ class _LoginPageState extends State<LoginPage> {
 
   /// TV 模式输入框焦点节点：空输入框时方向键用于移出输入框。
   /// 非 TV 模式不拦截任何按键，行为与普通 TextField 完全一致。
-  final TvTextFieldFocusNode _serverUrlFocus =
-      TvTextFieldFocusNode(debugLabel: 'serverUrl');
-  final TvTextFieldFocusNode _usernameFocus =
-      TvTextFieldFocusNode(debugLabel: 'username');
-  final TvTextFieldFocusNode _passwordFocus =
-      TvTextFieldFocusNode(debugLabel: 'password');
-  final TvTextFieldFocusNode _nameFocus =
-      TvTextFieldFocusNode(debugLabel: 'name');
+  final TvTextFieldFocusNode _serverUrlFocus = TvTextFieldFocusNode(
+    debugLabel: 'serverUrl',
+  );
+  final TvTextFieldFocusNode _usernameFocus = TvTextFieldFocusNode(
+    debugLabel: 'username',
+  );
+  final TvTextFieldFocusNode _passwordFocus = TvTextFieldFocusNode(
+    debugLabel: 'password',
+  );
+  final TvTextFieldFocusNode _nameFocus = TvTextFieldFocusNode(
+    debugLabel: 'name',
+  );
 
   /// 已保存账号下拉当前选中值（填充表单后复位，避免误以为仍是选中状态）
   String? _selectedAccountId;
@@ -155,6 +159,9 @@ class _LoginPageState extends State<LoginPage> {
         url: result.serverUrl,
         method: result.probeMethod,
         isRelay: result.isRelay,
+        isP2p: result.isP2p,
+        fallbackUrl: result.fallbackUrl,
+        fallbackIsRelay: result.fallbackIsRelay,
       );
     } catch (_) {
       // 静默探测失败不显示错误，等用户手动操作
@@ -200,7 +207,10 @@ class _LoginPageState extends State<LoginPage> {
   /// App 留在 HTTP 后封面/音频因重定向丢 Cookie 全部加载失败。
   ///
   /// [isRelay] 透传给探测（中继地址按中继链路探测）。
-  Future<String> _resolveServerAddress(String input, {bool isRelay = false}) async {
+  Future<String> _resolveServerAddress(
+    String input, {
+    bool isRelay = false,
+  }) async {
     final trimmed = input.trim();
     final uri = Uri.tryParse(trimmed);
     // 非普通地址（FNID 等）或无法解析 → 原样返回
@@ -277,11 +287,11 @@ class _LoginPageState extends State<LoginPage> {
       // 复用自动静默探测的「新鲜」结果（同一 FNID 且 30 秒内），
       // 避免点登录后又探测一遍。
       final silent = _silentProbeResult;
-      final useSilent = silent != null &&
+      final useSilent =
+          silent != null &&
           _silentProbeFnId == fnId &&
-          DateTime.now().difference(_silentProbeAt) <= const Duration(
-            seconds: 30,
-          );
+          DateTime.now().difference(_silentProbeAt) <=
+              const Duration(seconds: 30);
 
       // 复用静默结果时无需再展示探测浮层（探测已完成，仅走认证）
       if (!useSilent) {
@@ -303,6 +313,9 @@ class _LoginPageState extends State<LoginPage> {
         url: result.serverUrl,
         method: result.probeMethod,
         isRelay: result.isRelay,
+        isP2p: result.isP2p,
+        fallbackUrl: result.fallbackUrl,
+        fallbackIsRelay: result.fallbackIsRelay,
       );
 
       // 收起探测浮层再弹安全码框（浮层期间无法交互输入框）
@@ -317,6 +330,8 @@ class _LoginPageState extends State<LoginPage> {
         relayMode: result.isRelay,
         fnId: fnId,
         name: name,
+        accountServerUrl: result.isP2p ? result.fallbackUrl : null,
+        persistRelayMode: result.isP2p ? result.fallbackIsRelay : null,
       );
     } catch (e) {
       if (!mounted) return;
@@ -342,6 +357,7 @@ class _LoginPageState extends State<LoginPage> {
     String? fnId,
     String name = '',
     String? accountServerUrl,
+    bool? persistRelayMode,
   }) async {
     try {
       // 安全码检查（仅未存过才询问）：域名/IP 直连与 FNID 登录共用
@@ -356,6 +372,7 @@ class _LoginPageState extends State<LoginPage> {
         password,
         relayMode: relayMode,
         persistServerUrl: accountServerUrl,
+        persistRelayMode: persistRelayMode,
       );
     } catch (e) {
       if (!mounted) return;
@@ -368,6 +385,7 @@ class _LoginPageState extends State<LoginPage> {
     // 登录成功：捕获账号入列表（含 token/服务器地址/中继/安全码/FNID/备注）。
     // 账号存 accountServerUrl（填写值），保证 HTTP/HTTPS 各自独立不覆盖。
     final accountUrl = accountServerUrl ?? FeiNiuApiClient.instance.baseUrl;
+    final accountRelayMode = persistRelayMode ?? relayMode;
     if (widget.editAccount != null) {
       // 编辑账号：写回原账号（保留 id 与自定义备注），而非新增
       await AccountStore.instance.persistLoginForEdit(
@@ -375,7 +393,7 @@ class _LoginPageState extends State<LoginPage> {
         serverUrl: accountUrl,
         username: AuthService.instance.username.value ?? username,
         password: password,
-        relayMode: relayMode,
+        relayMode: accountRelayMode,
         fnId: fnId,
         name: name,
       );
@@ -384,7 +402,7 @@ class _LoginPageState extends State<LoginPage> {
         serverUrl: accountUrl,
         username: AuthService.instance.username.value ?? username,
         password: password,
-        relayMode: relayMode,
+        relayMode: accountRelayMode,
         fnId: fnId,
         name: name,
       );
@@ -403,17 +421,14 @@ class _LoginPageState extends State<LoginPage> {
 
     // 保存凭据，供下次登录页自动填充
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefsServerUrl, serverUrl);
+    await prefs.setString(_prefsServerUrl, accountUrl);
     await prefs.setString(_prefsUsername, username);
 
     if (!mounted) return;
     // 用 root 导航器回退到登录门控（_AppStartupGate）：门控监听 isLoggedIn /
     // currentAccountId，会自动切换到主外壳。不要用 pushReplacementNamed(home)
     // 替换门控 —— 那会让切换账号时的外壳重建失效。
-    Navigator.of(
-      context,
-      rootNavigator: true,
-    ).popUntil((r) => r.isFirst);
+    Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
   }
 
   /// 若本地尚未存过安全码，探测服务器是否需要并（需要时）弹窗询问。
@@ -467,11 +482,19 @@ class _LoginPageState extends State<LoginPage> {
     }
     if (!mounted) return;
     if (_isFnId(creds.serverInput)) {
-      await _fnLogin(creds.serverInput, creds.username, creds.password,
-          name: creds.name);
+      await _fnLogin(
+        creds.serverInput,
+        creds.username,
+        creds.password,
+        name: creds.name,
+      );
     } else {
-      await _performLogin(creds.serverInput, creds.username, creds.password,
-          name: creds.name);
+      await _performLogin(
+        creds.serverInput,
+        creds.username,
+        creds.password,
+        name: creds.name,
+      );
     }
   }
 
@@ -536,10 +559,7 @@ class _LoginPageState extends State<LoginPage> {
                   onTap: () async {
                     final box = btnContext.findRenderObject() as RenderBox?;
                     if (box == null) return;
-                    final overlay = Overlay.of(
-                      btnContext,
-                      rootOverlay: true,
-                    );
+                    final overlay = Overlay.of(btnContext, rootOverlay: true);
                     final overlayBox =
                         overlay.context.findRenderObject() as RenderBox?;
                     if (overlayBox == null) return;
@@ -551,9 +571,7 @@ class _LoginPageState extends State<LoginPage> {
                     final position = RelativeRect.fromLTRB(
                       topLeft.dx,
                       topLeft.dy + box.size.height,
-                      overlayBox.size.width -
-                          topLeft.dx -
-                          box.size.width,
+                      overlayBox.size.width - topLeft.dx - box.size.width,
                       overlayBox.size.height - topLeft.dy,
                     );
                     final picked = await showMenu<String>(
@@ -609,10 +627,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   void _openAccountManagement(BuildContext context) {
-    Navigator.of(
-      context,
-      rootNavigator: true,
-    ).pushNamed(AppRoutes.accounts);
+    Navigator.of(context, rootNavigator: true).pushNamed(AppRoutes.accounts);
   }
 
   @override

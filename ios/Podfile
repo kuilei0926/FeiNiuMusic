@@ -27,8 +27,18 @@ require File.expand_path(File.join('packages', 'flutter_tools', 'bin', 'podhelpe
 
 flutter_ios_podfile_setup
 
+p2p_app_root = File.expand_path('..', __dir__)
+p2p_dart = File.join(flutter_root, 'bin', 'cache', 'dart-sdk', 'bin', 'dart')
+unless system(p2p_dart, 'run', File.join(p2p_app_root, 'tool', 'fetch_p2p_core.dart'), '--target', 'ios', :chdir => p2p_app_root)
+  raise 'Unable to download the latest P2P core release for iOS.'
+end
+unless File.directory?(File.expand_path('../native/p2p/Fnp2p.xcframework', __dir__))
+  raise 'Missing Fnp2p.xcframework after fetching the latest P2P release.'
+end
+
 target 'Runner' do
   use_frameworks!
+  pod 'FnP2pCore', :path => '../native/p2p'
 
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
   target 'RunnerTests' do

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../state/settings_fn_state.dart';
+import '../p2p/p2p_connect_service.dart';
 import 'api_client.dart';
 
 /// 认证状态管理
@@ -53,14 +54,16 @@ class AuthService {
   /// [persistServerUrl] 可选：**持久化到账号/feiniu_server_url 的服务器地址**
   /// （默认用 [serverUrl]）。登录页在「HTTP 强制跳转 HTTPS」时会把连接地址
   /// 自动升级为 HTTPS（[serverUrl] 传有效地址），但账号应保存用户填写的原始
-  /// 地址（[persistServerUrl] 传填写值），使 HTTP/HTTPS 可各自存为独立账号、
-  /// 互不覆盖。仅改持久化，不影响本次连接。
+  /// 地址（[persistServerUrl] 传填写值）。P2P 登录会传一个可重新探测的备用
+  /// 地址；[persistRelayMode] 对应备用地址的中继标记。活动请求仍使用 [serverUrl]
+  /// 与 [relayMode]。
   Future<bool> login(
     String serverUrl,
     String username,
     String password, {
     bool relayMode = false,
     String? persistServerUrl,
+    bool? persistRelayMode,
   }) async {
     if (isLoggingIn.value) return false;
     isLoggingIn.value = true;
@@ -85,6 +88,8 @@ class AuthService {
         persistServerUrl ?? serverUrl,
         response.userToken,
         relayMode: relayMode,
+        activeBaseUrl: serverUrl,
+        persistRelayMode: persistRelayMode,
       );
       // setAuth 会把活动 _baseUrl 一并设为持久化地址（可能是用户填写的 HTTP）；
       // 本次会话的连接地址仍是 serverUrl（可能已被升级为 HTTPS），重新指回。
@@ -119,6 +124,7 @@ class AuthService {
 
   /// 退出登录
   Future<void> logout() async {
+    await P2pConnectService.instance.stop();
     await FeiNiuApiClient.instance.clearAuth();
     isLoggedIn.value = false;
     serverUrl.value = null;

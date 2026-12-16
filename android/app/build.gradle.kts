@@ -16,6 +16,23 @@ val appIdOverride: String? = project.findProperty("applicationIdOverride") as St
 // 投影/电视精简版（TV_LITE）与正式包并存安装时使用独立应用名，CI 传
 // --android-project-arg appLabelOverride=…；未传入时保持「飞牛音乐」。
 val appLabelOverride: String? = project.findProperty("appLabelOverride") as String?
+// P2P 默认只带 arm64-v8a 核心，避免每个 APK 同时塞入三套 Go 运行时。
+// 旧设备或模拟器可传 -Pp2pAndroidAbis=armeabi-v7a 或 x86_64，并同步从核心项目导出对应 ABI。
+val p2pAndroidAbis = (project.findProperty("p2pAndroidAbis") as String? ?: "arm64-v8a")
+    .split(",")
+    .map { it.trim() }
+    .filter { it.isNotEmpty() }
+    .distinct()
+val supportedP2pAndroidAbis = setOf("arm64-v8a", "armeabi-v7a", "x86_64")
+require(p2pAndroidAbis.isNotEmpty() && p2pAndroidAbis.all { it in supportedP2pAndroidAbis }) {
+    "p2pAndroidAbis must be a comma-separated subset of $supportedP2pAndroidAbis"
+}
+val splitPerAbi = project.findProperty("split-per-abi")?.toString() == "true"
+val p2pAarFileName = if (p2pAndroidAbis.size == 1) {
+    "fnp2p-android-${p2pAndroidAbis.single()}.aar"
+} else {
+    "fnp2p-android-universal.aar"
+}
 
 android {
     // namespace 与 Kotlin 源码包名保持一致，不能随 applicationId 变化。
@@ -50,7 +67,14 @@ android {
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 27
+        testInstrumentationRunner = "com.feiniu.music.p2p.P2pSmokeTest"
         targetSdk = flutter.targetSdkVersion
+        if (!splitPerAbi) {
+            ndk {
+                abiFilters.clear()
+                abiFilters.addAll(p2pAndroidAbis)
+            }
+        }
         versionName = flutter.versionName
         // Derive a monotonic versionCode from the semantic version so the
         // version string stays clean (e.g. "1.3.1", no "+N"). The optional
@@ -140,6 +164,7 @@ android {
 }
 
 dependencies {
+    implementation(files("../../native/p2p/$p2pAarFileName"))
     implementation("org.jupnp:org.jupnp.android:3.0.3")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     // DlnaCapabilitiesBridge 位于 app 模块；投屏插件的 jUPnP 依赖为
@@ -156,3 +181,54 @@ dependencies {
 flutter {
     source = "../.."
 }
+
+val verifyP2pCore by tasks.registering {
+    doLast {
+        check(file("../../native/p2p/$p2pAarFileName").isFile) {
+            "Missing native/p2p/$p2pAarFileName. Run tool/fetch_p2p_core.dart or export it from FeiNiuMusicP2PCore."
+        }
+    }
+}
+val p2pCoreArch = p2pAndroidAbis.singleOrNull()?.let {
+    when (it) {
+        "arm64-v8a" -> "arm64"
+        "armeabi-v7a" -> "arm"
+        "x86_64" -> "amd64"
+        else -> null
+    }
+}
+val p2pAutoFetch = project.findProperty("p2pAutoFetch")?.toString() != "false" &&
+    p2pCoreArch != null
+val fetchP2pCore by tasks.registering {
+    onlyIf { p2pAutoFetch }
+    doLast {
+        val local = Properties().apply {
+            rootProject.file("local.properties").inputStream().use { load(it) }
+        }
+        val flutterSdk = local.getProperty("flutter.sdk")
+            ?: throw GradleException("local.properties is missing flutter.sdk")
+        val dartName = if (System.getProperty("os.name").startsWith("Windows", ignoreCase = true)) {
+            "dart.exe"
+        } else {
+            "dart"
+        }
+        val dart = File(flutterSdk, "bin/cache/dart-sdk/bin/$dartName")
+        val appRoot = rootProject.projectDir.parentFile
+        val result = providers.exec {
+            workingDir(appRoot)
+            commandLine(
+                dart.absolutePath,
+                appRoot.resolve("tool/fetch_p2p_core.dart").absolutePath,
+                "--target",
+                "android",
+                "--arch",
+                p2pCoreArch!!,
+            )
+        }.result.get()
+        if (result.exitValue != 0) {
+            throw GradleException("Unable to download the latest FeiNiuMusicP2PCore release for Android")
+        }
+    }
+}
+tasks.named("verifyP2pCore").configure { dependsOn(fetchP2pCore) }
+tasks.named("preBuild").configure { dependsOn(verifyP2pCore) }

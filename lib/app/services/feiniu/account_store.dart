@@ -10,6 +10,7 @@ import '../../utils/cache_version_store.dart';
 import '../../utils/page_cache_store.dart';
 import '../db/dao/song_dao.dart';
 import '../player_service.dart';
+import '../p2p/p2p_connect_service.dart';
 import 'account_entry.dart';
 import 'api_client.dart';
 import 'auth_service.dart';
@@ -258,7 +259,8 @@ class AccountStore {
           final winner = groups
               .expand((g) => g)
               .firstWhere(
-                (g) => !removeIds.contains(g.id) &&
+                (g) =>
+                    !removeIds.contains(g.id) &&
                     g.fnId == e.fnId &&
                     g.username == e.username,
               );
@@ -272,7 +274,9 @@ class AccountStore {
     accounts.value = nextList;
     await _persist();
     if (kDebugMode) {
-      debugPrint('[AccountStore] merged ${removeIds.length} duplicate FNID account(s)');
+      debugPrint(
+        '[AccountStore] merged ${removeIds.length} duplicate FNID account(s)',
+      );
     }
   }
 
@@ -285,9 +289,7 @@ class AccountStore {
   /// 返回规范化后的条目。
   Future<AccountEntry> addOrUpdate(AccountEntry entry) async {
     final list = List<AccountEntry>.from(accounts.value);
-    final index = list.indexWhere(
-      (e) => e.identityKey == entry.identityKey,
-    );
+    final index = list.indexWhere((e) => e.identityKey == entry.identityKey);
     AccountEntry canonical;
     if (index >= 0) {
       final existing = list[index];
@@ -514,52 +516,78 @@ class AccountStore {
   /// 各 notifier，使现有加载逻辑与请求头立即生效。
   Future<void> activate(AccountEntry entry) async {
     final api = FeiNiuApiClient.instance;
-    if (entry.token.isNotEmpty) {
-      await api.setAuth(entry.serverUrl, entry.token, relayMode: entry.relayMode);
+    final p2p = P2pConnectService.instance;
+    var activated = entry;
+    if (_isLoopbackUrl(entry.serverUrl) &&
+        entry.fnId?.trim().isNotEmpty == true) {
+      final fnId = entry.fnId!.trim();
+      final domain = fnId.endsWith('.5ddd.com') ? fnId : '$fnId.5ddd.com';
+      activated = entry.copyWith(serverUrl: 'https://$domain', relayMode: true);
+      _replaceInList(activated);
+      await _persist();
+    }
+    final activeP2pUrl = p2p.connectedFnId == activated.fnId
+        ? p2p.localUrl
+        : null;
+    if (activated.token.isNotEmpty) {
+      await api.setAuth(
+        activated.serverUrl,
+        activated.token,
+        relayMode: activeP2pUrl == null ? activated.relayMode : false,
+        activeBaseUrl: activeP2pUrl,
+        persistRelayMode: activated.relayMode,
+      );
     } else {
       await api.clearAuth();
-      await api.setBaseUrl(entry.serverUrl);
-      api.setRelayMode(entry.relayMode);
+      await api.setBaseUrl(activated.serverUrl);
+      api.setRelayMode(activated.relayMode);
     }
     final prefs = await SharedPreferences.getInstance();
     // 无 token 时也写服务器地址/中继标记，保证登录页自动填充与预热探测一致
-    await prefs.setString('feiniu_server_url', entry.serverUrl);
-    await prefs.setBool('feiniu_relay_mode', entry.relayMode);
-    if (entry.username.isNotEmpty) {
-      await prefs.setString('feiniu_username', entry.username);
+    await prefs.setString('feiniu_server_url', activated.serverUrl);
+    await prefs.setBool('feiniu_relay_mode', activated.relayMode);
+    if (activated.username.isNotEmpty) {
+      await prefs.setString('feiniu_username', activated.username);
     }
-    if (entry.password != null && entry.password!.isNotEmpty) {
-      await prefs.setString('feiniu_password', entry.password!);
+    if (activated.password != null && activated.password!.isNotEmpty) {
+      await prefs.setString('feiniu_password', activated.password!);
     } else {
       await prefs.remove('feiniu_password');
     }
 
     await AppFnConnectionSettings.setAccessCode(entry.accessCode);
     await AppFnConnectionSettings.restoreConnection(
-      url: entry.serverUrl,
-      isRelay: entry.relayMode,
-      fnId: entry.fnId,
-      method: (entry.fnId != null && entry.fnId!.isNotEmpty)
+      url: activated.serverUrl,
+      isRelay: activated.relayMode,
+      fnId: activated.fnId,
+      method: (activated.fnId != null && activated.fnId!.isNotEmpty)
           ? 'FNID 连接'
           : '手动连接',
     );
 
-    AuthService.instance.serverUrl.value = entry.serverUrl;
-    AuthService.instance.username.value = entry.username;
-    AuthService.instance.isLoggedIn.value = entry.token.isNotEmpty;
+    AuthService.instance.serverUrl.value = activated.serverUrl;
+    AuthService.instance.username.value = activated.username;
+    AuthService.instance.isLoggedIn.value = activated.token.isNotEmpty;
 
     // 地址账号（无 FNID）保存的是用户填写的地址；若为 HTTP 且服务器「HTTP
     // 强制跳转 HTTPS」，把内存中的活动连接升级为 HTTPS（不持久化，账号仍存
     // 填写值，HTTP/HTTPS 各自独立），避免切换后封面/音频因重定向丢 Cookie
     // 失败。FNID 账号由完整探测处理，此处不干预。
-    if ((entry.fnId == null || entry.fnId!.isEmpty) &&
-        entry.token.isNotEmpty &&
-        entry.serverUrl.startsWith('http://')) {
+    if ((activated.fnId == null || activated.fnId!.isEmpty) &&
+        activated.token.isNotEmpty &&
+        activated.serverUrl.startsWith('http://')) {
       unawaited(
         FnConnectionProbeService.instance
             .upgradeLiveConnectionToHttpsIfRedirects(),
       );
     }
+  }
+
+  bool _isLoopbackUrl(String value) {
+    final uri = Uri.tryParse(value);
+    if (uri == null) return false;
+    final host = uri.host.toLowerCase();
+    return host == 'localhost' || host == '127.0.0.1' || host == '::1';
   }
 
   /// 还原备份后设为当前账号：激活会话槽位（token/服务器/中继/安全码/FNID）
@@ -697,7 +725,9 @@ class AccountStore {
     if (_switching) return false;
 
     // 1) 尝试用保存的密码静默重登（与 switchTo 的自动登录一致）
-    if (current.token.isNotEmpty && current.password != null && current.password!.isNotEmpty) {
+    if (current.token.isNotEmpty &&
+        current.password != null &&
+        current.password!.isNotEmpty) {
       try {
         final deviceId = AuthService.instance.getOrCreateDeviceId();
         await api.setBaseUrl(current.serverUrl);
@@ -751,11 +781,19 @@ class AccountStore {
   /// 用上一个 FNID 账号的标识去探测/回写，把地址账号误改成 FNID 身份
   /// 导致与同用户的 FNID 账号合并；非空（FNID 账号）时写入，供预热复用。
   static Future<void> _syncLastFnIdFor(String? fnId) async {
+    final prefs = await SharedPreferences.getInstance();
+    final api = FeiNiuApiClient.instance;
+    final p2pIsActive = P2pConnectService.instance.ownsUrl(api.baseUrl);
     await AppFnConnectionSettings.restoreConnection(
-      url: FeiNiuApiClient.instance.baseUrl,
-      isRelay: FeiNiuApiClient.instance.relayMode,
+      url: p2pIsActive
+          ? prefs.getString('feiniu_server_url') ?? api.baseUrl
+          : api.baseUrl,
+      isRelay: p2pIsActive
+          ? prefs.getBool('feiniu_relay_mode') ?? api.relayMode
+          : api.relayMode,
       fnId: (fnId == null || fnId.isEmpty) ? null : fnId,
       method: (fnId == null || fnId.isEmpty) ? '手动连接' : 'FNID 连接',
+      isP2p: p2pIsActive,
     );
   }
 
@@ -780,10 +818,7 @@ class AccountStore {
   /// 为新增账号生成唯一自动名（默认「飞牛音乐」，重名追加 " (2)"）。
   static String _uniqueAutoName(List<AccountEntry> list, AccountEntry entry) {
     final base = entry.displayName;
-    final used = list
-        .map((e) => e.name)
-        .where((n) => n.isNotEmpty)
-        .toSet();
+    final used = list.map((e) => e.name).where((n) => n.isNotEmpty).toSet();
     if (!used.contains(base)) return base;
     var i = 2;
     while (used.contains('$base ($i)')) {

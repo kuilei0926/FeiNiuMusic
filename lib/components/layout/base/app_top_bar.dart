@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../app/router/app_router.dart';
 import '../../../app/services/feiniu/fn_connection_probe_service.dart';
+import '../../../app/services/feiniu/fn_models.dart';
 import '../../../app/state/settings_fn_state.dart';
 import '../../../app/state/settings_theme_state.dart';
 import '../../../app/theme/app_fonts.dart';
@@ -24,6 +25,9 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   /// 该页就是修复连接的地方，再显示入口会无限套娃压栈。
   final bool hideConnectionFailedAction;
 
+  /// 仅指定页面展示当前连接方式。
+  final bool showConnectionType;
+
   const AppTopBar({
     super.key,
     this.title,
@@ -38,6 +42,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.height,
     this.bottom,
     this.hideConnectionFailedAction = false,
+    this.showConnectionType = false,
   });
 
   @override
@@ -66,8 +71,8 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
       statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
     );
     final resolvedActions = <Widget>[...(actions ?? const [])];
-    if (!hideConnectionFailedAction) {
-      resolvedActions.add(const _ConnectionFailedAction());
+    if (showConnectionType && !hideConnectionFailedAction) {
+      resolvedActions.insert(0, const _ConnectionTypeAction());
     }
     return AppBar(
       title:
@@ -89,46 +94,26 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   }
 }
 
-/// 连接状态提示（AppBar 标题右侧的 actions 区域）
+/// 首页连接方式状态胶囊。
 ///
-/// 三种状态：
-/// - 连接正常（[AppFnConnectionSettings.serverConnected] == true）：不显示；
-/// - 正在连接/重连探测中（serverConnected == false 且探测进行中）：显示 WiFi
-///   图标按信号格数递进循环（一格 → 两格 → 三格 → 满格，周而复始），
-///   点击仍可进连接设置页；
-/// - 连接失败（serverConnected == false 且探测结束）：显示红色断开图标，
-///   点击跳转连接设置页处理。不占用额外布局空间。
-class _ConnectionFailedAction extends StatefulWidget {
-  const _ConnectionFailedAction();
+/// 仅由首页显式启用，避免在其他页面重复占用 AppBar 空间。
+class _ConnectionTypeAction extends StatefulWidget {
+  const _ConnectionTypeAction();
 
   @override
-  State<_ConnectionFailedAction> createState() =>
-      _ConnectionFailedActionState();
+  State<_ConnectionTypeAction> createState() => _ConnectionTypeActionState();
 }
 
-class _ConnectionFailedActionState extends State<_ConnectionFailedAction>
+class _ConnectionTypeActionState extends State<_ConnectionTypeAction>
     with SingleTickerProviderStateMixin {
-  /// 重连中的 WiFi 信号格数递进循环：一格 → 两格 → 三格 → 满格 → 回到一格。
-  ///
-  /// 在 [initState] 里急切创建（而非 `late final` 懒初始化）：连接正常时
-  /// build 直接返回 SizedBox.shrink()，从不触碰该控制器；若用懒初始化，
-  /// dispose() 时首次访问会触发 AnimationController(vsync: this) 在已失活的
-  /// 元素上查找 TickerMode 祖先 → 「Looking up a deactivated widget's
-  /// ancestor」崩溃。initState 里创建保证 vsync 查找安全。
   late final AnimationController _wifiController;
-
-  static const List<IconData> _wifiLevelIcons = [
-    Icons.wifi_1_bar_rounded,
-    Icons.wifi_2_bar_rounded,
-    Icons.wifi_rounded,
-  ];
 
   @override
   void initState() {
     super.initState();
     _wifiController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1600),
+      duration: const Duration(milliseconds: 1400),
     )..repeat();
   }
 
@@ -140,56 +125,111 @@ class _ConnectionFailedActionState extends State<_ConnectionFailedAction>
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final isFnId = (AppFnConnectionSettings.lastFnId ?? '').isNotEmpty;
     return ValueListenableBuilder<bool>(
       valueListenable: AppFnConnectionSettings.serverConnected,
       builder: (context, connected, _) {
-        if (connected) return const SizedBox.shrink();
         return ValueListenableBuilder<bool>(
           valueListenable: FnConnectionProbeService.instance.isProbing,
           builder: (context, probing, _) {
-            void handleTap() {
-              Navigator.pushNamed(
-                context,
-                isFnId ? AppRoutes.fnConnectSettings : AppRoutes.settings,
-              );
+            final group = AppFnConnectionSettings.lastIsP2p
+                ? ProbeCandidateGroup.p2p
+                : AppFnConnectionSettings.lastIsRelay
+                ? ProbeCandidateGroup.relay
+                : ProbeCandidateGroup.internal;
+
+            final Color statusColor;
+            final String label;
+            final String tooltip;
+            final IconData statusIcon;
+            if (probing && !connected) {
+              statusColor = colors.primary;
+              label = '连接中';
+              tooltip = '正在探测服务器连接';
+              statusIcon = Icons.wifi_tethering_rounded;
+            } else if (!connected) {
+              statusColor = colors.error;
+              label = '未连接';
+              tooltip = '服务器连接失败，点击处理';
+              statusIcon = Icons.wifi_off_rounded;
+            } else {
+              switch (group) {
+                case ProbeCandidateGroup.relay:
+                  statusColor = const Color(0xFFE59A36);
+                  label = '中继';
+                  tooltip = '中继连接';
+                  statusIcon = Icons.hub_rounded;
+                case ProbeCandidateGroup.p2p:
+                  statusColor = const Color(0xFF20A878);
+                  label = 'P2P';
+                  tooltip = 'P2P 点对点连接';
+                  statusIcon = Icons.device_hub_rounded;
+                default:
+                  statusColor = colors.primary;
+                  label = '直连';
+                  tooltip = '直连';
+                  statusIcon = Icons.router_rounded;
+              }
             }
 
-            final Widget icon;
-            final String tooltip;
-            if (probing) {
-              // 正在连接/重连探测：WiFi 信号格数递进循环动画
-              tooltip = '正在重连中...';
-              icon = AnimatedBuilder(
-                animation: _wifiController,
-                builder: (context, _) {
-                  final level = (_wifiController.value *
-                          _wifiLevelIcons.length)
-                      .floor()
-                      .clamp(0, _wifiLevelIcons.length - 1);
-                  return Icon(
-                    _wifiLevelIcons[level],
-                    size: 18,
-                    color: colorScheme.primary,
-                  );
-                },
-              );
-            } else {
-              // 连接失败：红色断开
-              tooltip = '服务器连接失败，点击处理';
-              icon = Icon(
-                Icons.wifi_off_rounded,
-                size: 18,
-                color: colorScheme.error,
-              );
-            }
+            final icon = probing && !connected
+                ? AnimatedBuilder(
+                    animation: _wifiController,
+                    builder: (context, _) => Transform.rotate(
+                      angle: _wifiController.value * 6.28318,
+                      child: Icon(statusIcon, size: 14, color: statusColor),
+                    ),
+                  )
+                : Icon(statusIcon, size: 14, color: statusColor);
+
             return Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: IconButton(
-                tooltip: tooltip,
-                onPressed: handleTap,
-                icon: icon,
+              padding: const EdgeInsetsDirectional.only(end: 6),
+              child: Center(
+                child: Tooltip(
+                  message: tooltip,
+                  child: Material(
+                    color: colors.surfaceContainerHighest.withValues(
+                      alpha: theme.brightness == Brightness.dark ? 0.72 : 0.82,
+                    ),
+                    shape: StadiumBorder(
+                      side: BorderSide(
+                        color: statusColor.withValues(alpha: 0.28),
+                        width: 1,
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => Navigator.pushNamed(
+                        context,
+                        isFnId ? AppRoutes.fnConnectSettings : AppRoutes.settings,
+                      ),
+                      customBorder: const StadiumBorder(),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            icon,
+                            const SizedBox(width: 5),
+                            Text(
+                              label,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: statusColor,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.1,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             );
           },

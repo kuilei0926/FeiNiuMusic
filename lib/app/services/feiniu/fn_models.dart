@@ -95,6 +95,7 @@ const List<ProbeCandidateGroup> kDefaultConnectionOrder = [
   ProbeCandidateGroup.internal,
   ProbeCandidateGroup.publicIPv6,
   ProbeCandidateGroup.publicIPv4,
+  ProbeCandidateGroup.p2p,
   ProbeCandidateGroup.relay,
 ];
 
@@ -105,6 +106,7 @@ extension ProbeCandidateGroupX on ProbeCandidateGroup {
     ProbeCandidateGroup.internal => '内网',
     ProbeCandidateGroup.publicIPv6 => '公网 IPv6',
     ProbeCandidateGroup.publicIPv4 => '公网 IPv4',
+    ProbeCandidateGroup.p2p => 'P2P',
     ProbeCandidateGroup.relay => '中继',
   };
 
@@ -113,6 +115,7 @@ extension ProbeCandidateGroupX on ProbeCandidateGroup {
     ProbeCandidateGroup.internal => '局域网内直连，延迟最低',
     ProbeCandidateGroup.publicIPv6 => '公网 IPv6 直连',
     ProbeCandidateGroup.publicIPv4 => '公网 IPv4 直连',
+    ProbeCandidateGroup.p2p => 'UDP 打洞直连，支持音频流和拖动进度',
     ProbeCandidateGroup.relay => '中继转发，兜底链路',
   };
 }
@@ -136,7 +139,7 @@ class ProbeCandidateSpec {
 
 /// 按用户优先级顺序构建候选链路列表（纯函数，可单测）
 ///
-/// [order] - 分组优先级顺序（内网 / 公网 IPv6 / 公网 IPv4 / 中继）
+/// [order] - 分组优先级顺序（内网 / 公网 IPv6 / 公网 IPv4 / P2P / 中继）
 ///
 /// 传输协议按地址类型自动选择（不再提供手动 HTTPS 优先开关）：
 /// - **IP 地址**（内网 IPv4 / 公网 IPv6 / 公网 IPv4）：**HTTP 优先**，随后
@@ -201,6 +204,14 @@ List<ProbeCandidateSpec> buildProbeCandidateSpecs({
             );
           }
         }
+      case ProbeCandidateGroup.p2p:
+        specs.add(
+          ProbeCandidateSpec(
+            address: 'fnp2p://$fnId',
+            description: 'P2P QUIC 直连',
+            group: group,
+          ),
+        );
       case ProbeCandidateGroup.relay:
         // 中继链路只保留 HTTPS（沿用原有行为）
         final relayAddresses = params.relayAddresses.isNotEmpty
@@ -234,15 +245,25 @@ class ConnectionProbeResult {
   /// 是否为中继链路连接
   final bool isRelay;
 
+  /// 是否通过本机 P2P 代理连接。此地址只在当前进程有效。
+  final bool isP2p;
+
+  /// P2P 代理不可跨进程保存，账号槽位需保留一个可重新探测的地址。
+  final String? fallbackUrl;
+  final bool fallbackIsRelay;
+
   const ConnectionProbeResult({
     required this.serverUrl,
     required this.probeMethod,
     this.isRelay = false,
+    this.isP2p = false,
+    this.fallbackUrl,
+    this.fallbackIsRelay = false,
   });
 }
 
 /// 候选链路分组
-enum ProbeCandidateGroup { internal, publicIPv6, publicIPv4, relay }
+enum ProbeCandidateGroup { internal, publicIPv6, publicIPv4, p2p, relay }
 
 /// 单条候选链路探测结果
 ///
@@ -287,6 +308,52 @@ class ProbeCandidateResult {
     ProbeCandidateGroup.internal => 0,
     ProbeCandidateGroup.publicIPv6 => 1,
     ProbeCandidateGroup.publicIPv4 => 2,
-    ProbeCandidateGroup.relay => 3,
+    ProbeCandidateGroup.p2p => 3,
+    ProbeCandidateGroup.relay => 4,
   };
+}
+
+/// Full diagnostics prefer a healthy P2P tunnel, followed by direct routes
+/// and then relays. Keep the current working route within each category.
+ProbeCandidateResult? selectProbeCandidateAfterTest({
+  required List<ProbeCandidateResult> results,
+  String? currentAddress,
+}) {
+  ProbeCandidateResult? p2p;
+  ProbeCandidateResult? currentDirect;
+  ProbeCandidateResult? currentRelay;
+  ProbeCandidateResult? direct;
+  ProbeCandidateResult? relay;
+
+  for (final result in results) {
+    if (!result.isReachable) continue;
+    if (result.group == ProbeCandidateGroup.p2p) {
+      p2p ??= result;
+    } else if (result.group == ProbeCandidateGroup.relay) {
+      relay ??= result;
+    } else {
+      direct ??= result;
+    }
+
+    if (currentAddress != null &&
+        _sameProbeEndpoint(result.address, currentAddress)) {
+      if (result.group == ProbeCandidateGroup.relay) {
+        currentRelay ??= result;
+      } else {
+        currentDirect ??= result;
+      }
+    }
+  }
+
+  return p2p ?? currentDirect ?? direct ?? currentRelay ?? relay;
+}
+
+bool _sameProbeEndpoint(String first, String second) {
+  final firstUri = Uri.tryParse(first);
+  final secondUri = Uri.tryParse(second);
+  return firstUri != null &&
+      secondUri != null &&
+      firstUri.scheme.toLowerCase() == secondUri.scheme.toLowerCase() &&
+      firstUri.host.toLowerCase() == secondUri.host.toLowerCase() &&
+      firstUri.port == secondUri.port;
 }

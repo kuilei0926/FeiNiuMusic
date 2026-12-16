@@ -17,6 +17,7 @@ class AppFnConnectionSettings {
   static const String _prefsConnectionUrl = 'fn_connection_url';
   static const String _prefsConnectionMethod = 'fn_connection_method';
   static const String _prefsIsRelay = 'fn_connection_is_relay';
+  static const String _prefsIsP2p = 'fn_connection_is_p2p';
   static const String _prefsIgnoreSsl = 'fn_connection_ignore_ssl';
   static const String _prefsAccessCode = 'fn_access_code';
 
@@ -50,6 +51,9 @@ class AppFnConnectionSettings {
 
   /// 最后的连接是否为中继模式
   static bool lastIsRelay = false;
+
+  /// 最后的连接是否为 P2P 本地代理链路。
+  static bool lastIsP2p = false;
 
   /// 是否忽略 SSL 证书校验（默认开启）
   static final ValueNotifier<bool> ignoreSsl = ValueNotifier(true);
@@ -112,6 +116,8 @@ class AppFnConnectionSettings {
     connectionOrder.value = List.of(kDefaultConnectionOrder);
     disabledGroups.value = <ProbeCandidateGroup>{};
     accessCode = null;
+    lastIsRelay = false;
+    lastIsP2p = false;
   }
 
   static Future<void> _doLoad() async {
@@ -122,12 +128,13 @@ class AppFnConnectionSettings {
     if (storedOrder != null) {
       connectionOrder.value = _normalizeOrder(storedOrder);
     } else {
-      // 迁移：旧 relayFirst = 内网 → 中继 → 公网 IPv6 → 公网 IPv4
+      // 迁移：保留旧 relayFirst 的顺序，并把 P2P 放在中继之后作为新候选。
       final legacy = prefs.getString(_prefsConnectionPreference);
       if (legacy == 'relayFirst') {
         connectionOrder.value = const [
           ProbeCandidateGroup.internal,
           ProbeCandidateGroup.relay,
+          ProbeCandidateGroup.p2p,
           ProbeCandidateGroup.publicIPv6,
           ProbeCandidateGroup.publicIPv4,
         ];
@@ -169,6 +176,7 @@ class AppFnConnectionSettings {
       currentConnectionMethod.value = savedMethod;
     }
     lastIsRelay = prefs.getBool(_prefsIsRelay) ?? false;
+    lastIsP2p = prefs.getBool(_prefsIsP2p) ?? false;
     ignoreSsl.value = prefs.getBool(_prefsIgnoreSsl) ?? true;
     accessCode = prefs.getString(_prefsAccessCode);
   }
@@ -242,17 +250,32 @@ class AppFnConnectionSettings {
     List<ProbeCandidateResult>? candidateResults,
     String? fingerprint,
     bool isRelay = false,
+    bool isP2p = false,
+    String? fallbackUrl,
+    bool fallbackIsRelay = false,
   }) async {
     final prefs = await SharedPreferences.getInstance();
+    final persistedUrl = isP2p
+        ? _usablePersistedUrl(fallbackUrl) ??
+              _usablePersistedUrl(prefs.getString('feiniu_server_url'))
+        : _usablePersistedUrl(url);
+    final persistedIsRelay = isP2p ? fallbackIsRelay : isRelay;
     await prefs.setString(_prefsLastFnId, fnId);
-    await prefs.setString(_prefsConnectionUrl, url);
+    if (persistedUrl != null) {
+      await prefs.setString(_prefsConnectionUrl, persistedUrl);
+      await prefs.setString('feiniu_server_url', persistedUrl);
+    } else if (isP2p) {
+      await prefs.remove(_prefsConnectionUrl);
+      await prefs.remove('feiniu_server_url');
+    }
     await prefs.setString(_prefsConnectionMethod, method);
-    await prefs.setBool(_prefsIsRelay, isRelay);
-    // 同步更新 API 客户端的持久化 key，使启动时的 tryLoadAuth 拿到最新 URL
-    await prefs.setString('feiniu_server_url', url);
-    await prefs.setBool('feiniu_relay_mode', isRelay);
+    await prefs.setBool(_prefsIsRelay, persistedIsRelay);
+    await prefs.setBool(_prefsIsP2p, isP2p);
+    // P2P 的本地代理端口会在进程退出后关闭，持久化可重新探测的备用地址。
+    await prefs.setBool('feiniu_relay_mode', persistedIsRelay);
     lastFnId = fnId;
     lastIsRelay = isRelay;
+    lastIsP2p = isP2p;
     currentConnectionUrl.value = url;
     currentConnectionMethod.value = method;
     if (candidateResults != null) {
@@ -261,6 +284,20 @@ class AppFnConnectionSettings {
     if (fingerprint != null) {
       lastProbedFingerprint = fingerprint;
     }
+  }
+
+  static String? _usablePersistedUrl(String? value) {
+    if (value == null || value.isEmpty) return null;
+    final uri = Uri.tryParse(value);
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty ||
+        uri.host == 'localhost' ||
+        uri.host == '::1' ||
+        uri.host == '127.0.0.1') {
+      return null;
+    }
+    return value;
   }
 
   /// 设置忽略 SSL 证书校验并持久化，同时通知监听器应用变更
@@ -295,6 +332,7 @@ class AppFnConnectionSettings {
     required bool isRelay,
     String? fnId,
     String? method,
+    bool isP2p = false,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     if (fnId == null || fnId.isEmpty) {
@@ -308,11 +346,14 @@ class AppFnConnectionSettings {
       method?.isNotEmpty == true ? method! : '手动连接',
     );
     await prefs.setBool(_prefsIsRelay, isRelay);
+    await prefs.setBool(_prefsIsP2p, isP2p);
     lastFnId = (fnId == null || fnId.isEmpty) ? null : fnId;
     lastIsRelay = isRelay;
+    lastIsP2p = isP2p;
     currentConnectionUrl.value = url;
-    currentConnectionMethod.value =
-        (method?.isNotEmpty == true ? method : '手动连接');
+    currentConnectionMethod.value = (method?.isNotEmpty == true
+        ? method
+        : '手动连接');
   }
 
   /// 获取上次成功探测的缓存连接信息（用于优先探测）
@@ -332,9 +373,11 @@ class AppFnConnectionSettings {
     await prefs.remove(_prefsConnectionUrl);
     await prefs.remove(_prefsConnectionMethod);
     await prefs.remove(_prefsIsRelay);
+    await prefs.remove(_prefsIsP2p);
     await prefs.remove(_prefsIgnoreSsl);
     await prefs.remove(_prefsAccessCode);
     lastIsRelay = false;
+    lastIsP2p = false;
     ignoreSsl.value = true;
     accessCode = null;
     currentConnectionUrl.value = null;
