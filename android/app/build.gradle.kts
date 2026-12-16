@@ -16,9 +16,10 @@ val appIdOverride: String? = project.findProperty("applicationIdOverride") as St
 // 投影/电视精简版（TV_LITE）与正式包并存安装时使用独立应用名，CI 传
 // --android-project-arg appLabelOverride=…；未传入时保持「飞牛音乐」。
 val appLabelOverride: String? = project.findProperty("appLabelOverride") as String?
-// P2P 默认只带 arm64-v8a 核心，避免每个 APK 同时塞入三套 Go 运行时。
-// 旧设备或模拟器可传 -Pp2pAndroidAbis=armeabi-v7a 或 x86_64，并同步从核心项目导出对应 ABI。
-val p2pAndroidAbis = (project.findProperty("p2pAndroidAbis") as String? ?: "arm64-v8a")
+// 每次 Android 构建只依赖当前 ABI 的独立 AAR，避免多个 AAR 中 gomobile Java 类重复。
+// CI 会分别构建三个 ABI；本地可通过 -Pp2pAndroidAbis 指定目标架构。
+val p2pAndroidAbis = (project.findProperty("p2pAndroidAbis") as String?
+    ?: "arm64-v8a")
     .split(",")
     .map { it.trim() }
     .filter { it.isNotEmpty() }
@@ -27,11 +28,12 @@ val supportedP2pAndroidAbis = setOf("arm64-v8a", "armeabi-v7a", "x86_64")
 require(p2pAndroidAbis.isNotEmpty() && p2pAndroidAbis.all { it in supportedP2pAndroidAbis }) {
     "p2pAndroidAbis must be a comma-separated subset of $supportedP2pAndroidAbis"
 }
+require(p2pAndroidAbis.size == 1) {
+    "Build each Android ABI separately; p2pAndroidAbis must contain exactly one ABI to avoid duplicate gomobile classes."
+}
 val splitPerAbi = project.findProperty("split-per-abi")?.toString() == "true"
-val p2pAarFileName = if (p2pAndroidAbis.size == 1) {
-    "fnp2p-android-${p2pAndroidAbis.single()}.aar"
-} else {
-    "fnp2p-android-universal.aar"
+val p2pAarFiles = p2pAndroidAbis.map { abi ->
+    file("../../native/p2p/fnp2p-android-$abi.aar")
 }
 
 android {
@@ -171,7 +173,7 @@ android {
 }
 
 dependencies {
-    implementation(files("../../native/p2p/$p2pAarFileName"))
+    implementation(files(p2pAarFiles))
     implementation("org.jupnp:org.jupnp.android:3.0.3")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     // DlnaCapabilitiesBridge 位于 app 模块；投屏插件的 jUPnP 依赖为
@@ -191,21 +193,18 @@ flutter {
 
 val verifyP2pCore by tasks.registering {
     doLast {
-        check(file("../../native/p2p/$p2pAarFileName").isFile) {
-            "Missing native/p2p/$p2pAarFileName. Run tool/fetch_p2p_core.dart or export it from FeiNiuMusicP2PCore."
+        p2pAarFiles.forEachIndexed { index, aar ->
+            val abi = p2pAndroidAbis[index]
+            check(aar.isFile) {
+                "Missing native/p2p/fnp2p-android-$abi.aar. Run tool/fetch_p2p_core.dart or export it from FeiNiuMusicP2PCore."
+            }
+            check(zipTree(aar).matching { include("jni/$abi/libgojni.so") }.files.isNotEmpty()) {
+                "Android P2P AAR for $abi is missing jni/$abi/libgojni.so"
+            }
         }
     }
 }
-val p2pCoreArch = p2pAndroidAbis.singleOrNull()?.let {
-    when (it) {
-        "arm64-v8a" -> "arm64"
-        "armeabi-v7a" -> "arm"
-        "x86_64" -> "amd64"
-        else -> null
-    }
-}
-val p2pAutoFetch = project.findProperty("p2pAutoFetch")?.toString() != "false" &&
-    p2pCoreArch != null
+val p2pAutoFetch = project.findProperty("p2pAutoFetch")?.toString() != "false"
 val fetchP2pCore by tasks.registering {
     onlyIf { p2pAutoFetch }
     doLast {
@@ -221,19 +220,26 @@ val fetchP2pCore by tasks.registering {
         }
         val dart = File(flutterSdk, "bin/cache/dart-sdk/bin/$dartName")
         val appRoot = rootProject.projectDir.parentFile
-        val result = providers.exec {
-            workingDir(appRoot)
-            commandLine(
-                dart.absolutePath,
-                appRoot.resolve("tool/fetch_p2p_core.dart").absolutePath,
-                "--target",
-                "android",
-                "--arch",
-                p2pCoreArch!!,
-            )
-        }.result.get()
-        if (result.exitValue != 0) {
-            throw GradleException("Unable to download the latest FeiNiuMusicP2PCore release for Android")
+        val archNames = mapOf(
+            "arm64-v8a" to "arm64",
+            "armeabi-v7a" to "arm",
+            "x86_64" to "amd64",
+        )
+        p2pAndroidAbis.forEach { abi ->
+            val result = providers.exec {
+                workingDir(appRoot)
+                commandLine(
+                    dart.absolutePath,
+                    appRoot.resolve("tool/fetch_p2p_core.dart").absolutePath,
+                    "--target",
+                    "android",
+                    "--arch",
+                    archNames.getValue(abi),
+                )
+            }.result.get()
+            if (result.exitValue != 0) {
+                throw GradleException("Unable to download the latest FeiNiuMusicP2PCore release for Android ABI $abi")
+            }
         }
     }
 }

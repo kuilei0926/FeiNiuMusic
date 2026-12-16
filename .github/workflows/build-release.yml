@@ -83,6 +83,20 @@ jobs:
       - name: 构建并打包 Windows 绿色版
         shell: powershell
         run: .\scripts\package_windows.ps1 -Version $env:VERSION -BuildNumber ${{ needs.prepare.outputs.build_number }} -Build
+      - name: Verify P2P core in Windows package
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = Get-ChildItem build/installer/FeiNiuMusic-v*-Windows.zip | Select-Object -First 1
+          if (-not $zip) { throw "Windows release ZIP not found" }
+          $archive = [System.IO.Compression.ZipFile]::OpenRead($zip.FullName)
+          try {
+            if (-not ($archive.Entries | Where-Object { $_.FullName -eq "fn-p2p.exe" })) {
+              throw "P2P helper fn-p2p.exe is missing from the Windows release ZIP"
+            }
+          } finally {
+            $archive.Dispose()
+          }
       - name: 拷贝 zip 到工作区根目录（避免 upload-artifact 保留目录前缀）
         shell: powershell
         run: |
@@ -122,8 +136,11 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       - run: flutter pub get
-      - name: Prepare latest P2P core (Android arm64)
-        run: dart run tool/fetch_p2p_core.dart --target android --arch arm64
+      - name: Prepare latest P2P core (all Android ABIs)
+        run: |
+          dart run tool/fetch_p2p_core.dart --target android --arch arm64
+          dart run tool/fetch_p2p_core.dart --target android --arch arm
+          dart run tool/fetch_p2p_core.dart --target android --arch amd64
       # main 分支构建不会自动补齐 32 位 android-arm 引擎产物，而 media_cast_dlna
       # 插件 build.gradle 硬编码引用 bin/cache/artifacts/engine/android-arm/flutter.jar
       # 作编译期依赖，缺失即报 "File/directory does not exist"。precache 显式预下载全部
@@ -141,20 +158,49 @@ jobs:
         env:
           IS_PREVIEW: ${{ inputs.is_preview }}
           RELEASE_VERSION: ${{ inputs.release_version }}
-      # 1) 正式包：默认包名 com.feiniu.music，三个 CPU 架构全部保留
-      - run: flutter build apk --release --split-per-abi --build-name "$VERSION" --build-number "${{ needs.prepare.outputs.build_number }}"
+      # 1) 正式包：每次只引入一个 ABI 对应的 AAR，避免 gomobile Java 类重复。
+      - name: Build Android arm64-v8a APK
+        run: |
+          flutter build apk --release --split-per-abi --target-platform android-arm64 --android-project-arg p2pAndroidAbis=arm64-v8a --build-name "$VERSION" --build-number "${{ needs.prepare.outputs.build_number }}"
+          mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk FeiNiuMusic-v${VERSION}-Android-arm64-v8a.apk
         env:
           SIGNING_STORE_FILE: release.keystore
           SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-      - run: |
-          mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
-             FeiNiuMusic-v${VERSION}-Android-arm64-v8a.apk
-          mv build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk \
-             FeiNiuMusic-v${VERSION}-Android-armeabi-v7a.apk
-          mv build/app/outputs/flutter-apk/app-x86_64-release.apk \
-             FeiNiuMusic-v${VERSION}-Android-x86_64.apk
+      - name: Build Android armeabi-v7a APK
+        run: |
+          flutter build apk --release --split-per-abi --target-platform android-arm --android-project-arg p2pAndroidAbis=armeabi-v7a --build-name "$VERSION" --build-number "${{ needs.prepare.outputs.build_number }}"
+          mv build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk FeiNiuMusic-v${VERSION}-Android-armeabi-v7a.apk
+        env:
+          SIGNING_STORE_FILE: release.keystore
+          SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: Build Android x86_64 APK
+        run: |
+          flutter build apk --release --split-per-abi --target-platform android-x64 --android-project-arg p2pAndroidAbis=x86_64 --build-name "$VERSION" --build-number "${{ needs.prepare.outputs.build_number }}"
+          mv build/app/outputs/flutter-apk/app-x86_64-release.apk FeiNiuMusic-v${VERSION}-Android-x86_64.apk
+        env:
+          SIGNING_STORE_FILE: release.keystore
+          SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: Verify P2P core in every Android APK
+        shell: bash
+        run: |
+          verify_p2p() {
+            local apk="$1"
+            local abi="$2"
+            if ! unzip -Z1 "$apk" | grep -Fxq "lib/$abi/libgojni.so"; then
+              echo "::error::P2P core libgojni.so is missing from $apk ($abi)"
+              exit 1
+            fi
+            echo "Verified $apk contains P2P core for $abi"
+          }
+          verify_p2p "FeiNiuMusic-v${VERSION}-Android-arm64-v8a.apk" "arm64-v8a"
+          verify_p2p "FeiNiuMusic-v${VERSION}-Android-armeabi-v7a.apk" "armeabi-v7a"
+          verify_p2p "FeiNiuMusic-v${VERSION}-Android-x86_64.apk" "x86_64"
       # 2) 汽水音乐兼容包（非官方）：applicationId 覆盖为 com.luna.music，仅 arm64。
       #    用于鸿蒙 4/6、iQOO、VIVO 的播控中心显示汽水音乐控制（见 README 声明）。
       #    media_kit 媒体库（否则包体会大 ~13MB）。
@@ -167,6 +213,14 @@ jobs:
       - run: |
           mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
              FeiNiuMusic-v${VERSION}-Android-z-luna-arm64-v8a.apk
+      - name: Verify P2P core in Android compatibility APK
+        shell: bash
+        run: |
+          unzip -Z1 "FeiNiuMusic-v${VERSION}-Android-z-luna-arm64-v8a.apk" \
+            | grep -Fxq "lib/arm64-v8a/libgojni.so" || {
+                echo "::error::P2P core is missing from the Android compatibility APK"
+                exit 1
+              }
       # 3) 配套服务端增强应用 FPK：从 FnMusicEnhance 仓库拉取最新 release 产物。
       #    配套仓库尚无 release 时跳过（后续发布自然附带）。
       - name: Download companion FPK
@@ -239,6 +293,8 @@ jobs:
           flutter pub get
           dart run tool/fetch_p2p_core.dart --target macos
           flutter build macos --release --build-name "$VERSION" --build-number "${{ needs.prepare.outputs.build_number }}"
+          P2P_HELPER="build/macos/Build/Products/Release/飞牛音乐.app/Contents/MacOS/fn-p2p"
+          test -s "$P2P_HELPER" || { echo "::error::P2P helper is missing from the macOS app bundle"; exit 1; }
           cd build/macos/Build/Products/Release
           # 1) 绿色版 zip（便携，免安装；ditto 保留 .app 内符号链接）
           ditto -c -k --sequesterRsrc --keepParent "飞牛音乐.app" \
@@ -300,6 +356,8 @@ jobs:
           # 由签名工具（Sideloadly/AltStore 等）注入免费开发者签名。
           STAGE="${GITHUB_WORKSPACE}/ipa-stage"
           rm -rf "$STAGE" && mkdir -p "$STAGE/Payload"
+          test -d native/p2p/Fnp2p.xcframework || { echo "::error::iOS P2P XCFramework is missing"; exit 1; }
+          test -s build/ios/iphoneos/Runner.app/Runner || { echo "::error::iOS app executable is missing after P2P-linked build"; exit 1; }
           cp -R build/ios/iphoneos/Runner.app "$STAGE/Payload/"
           cd "$STAGE"
           ditto -c -k --sequesterRsrc --keepParent Payload \
@@ -312,7 +370,7 @@ jobs:
 
   publish:
     runs-on: ubuntu-latest
-    needs: [prepare, build-windows, build-android, build-macos]
+    needs: [prepare, build-windows, build-android, build-macos, build-ios]
     steps:
       - uses: actions/checkout@v4
         with:
