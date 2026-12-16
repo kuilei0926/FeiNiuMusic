@@ -679,10 +679,13 @@ class AccountStore {
   /// 即使 `fn_last_fnid` 有残留值，也不给它注入 FNID——否则地址账号的
   /// [AccountEntry.identityKey] 会从 `serverUrl::username` 变成
   /// `fnid:xxx::username`，与同用户的 FNID 账号冲突并被合并（账号丢失）。
-  Future<void> syncActiveAccountConnection() async {
+  Future<void> syncActiveAccountConnection({
+    bool Function()? shouldApply,
+  }) async {
     final current = currentAccount;
-    if (current == null) return;
+    if (current == null || shouldApply?.call() == false) return;
     final prefs = await SharedPreferences.getInstance();
+    if (shouldApply?.call() == false) return;
     final url = prefs.getString('feiniu_server_url');
     final relay = prefs.getBool('feiniu_relay_mode') ?? false;
     final code = prefs.getString('fn_access_code');
@@ -696,7 +699,7 @@ class AccountStore {
       accessCode: () => code,
       fnId: () => (fnId == null || fnId.isEmpty) ? null : fnId,
     );
-    if (next == current) return;
+    if (next == current || shouldApply?.call() == false) return;
     final list = List<AccountEntry>.from(accounts.value);
     final index = list.indexWhere((e) => e.id == current.id);
     if (index < 0) return;
