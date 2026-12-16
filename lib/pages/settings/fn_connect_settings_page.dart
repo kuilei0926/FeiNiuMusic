@@ -378,6 +378,8 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
     'failed' => '探测失败，本轮已结束',
     'stopped' => '已停止',
     'visit/info' => '获取连接参数',
+    'assisted_addrs_fallback' => '探测本机地址',
+    'assisted_addrs_unavailable' => '本机地址不可用',
     'stun' => 'STUN 公网映射',
     'quic' => '连接协调服务器',
     'login' => '设备认证',
