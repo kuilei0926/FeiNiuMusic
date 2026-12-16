@@ -114,6 +114,7 @@ class _HomePageState extends State<HomePage>
   late final _recentTracks = createSignal<List<SongEntity>>([]);
   late final _pendingSections = createSignal<Set<HomeSection>>({});
   late final _failedSections = createSignal<Set<HomeSection>>({});
+  bool _hasCachedHomeData = false;
   Future<void>? _loadFuture;
   bool _refreshRequested = false;
   final Map<HomeSection, Future<void>> _sectionLoads = {};
@@ -217,6 +218,10 @@ class _HomePageState extends State<HomePage>
   };
 
   Widget? _sectionFeedback(HomeSection section, {bool hasData = false}) {
+    // 首页已有缓存时，离线刷新失败不显示错误/重试占位，继续展示缓存内容。
+    if (_hasCachedHomeData && _failedSections.value.contains(section)) {
+      return null;
+    }
     final loading = _pendingSections.value.contains(section);
     if (loading && hasData) return null;
     if (!loading && !_failedSections.value.contains(section)) return null;
@@ -255,6 +260,7 @@ class _HomePageState extends State<HomePage>
             jsonDecode(cachedJson) as Map<String, dynamic>,
           );
           if (!mounted) return;
+          _hasCachedHomeData = !cached.isEmpty;
           if (cached.favorites != null) {
             _favoriteSongs.value = cached.favorites!;
           }
