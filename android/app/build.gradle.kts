@@ -146,6 +146,13 @@ android {
             // flip these to true and test the floating-lyrics + media paths.
             isMinifyEnabled = false
             isShrinkResources = false
+            // 压缩 Release APK 中的 JNI 动态库，减少 P2P Go 运行时带来的下载体积。
+            // 安装时由系统解压到 native library 目录；Debug 保持原有配置。
+            packaging {
+                jniLibs {
+                    useLegacyPackaging = true
+                }
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
