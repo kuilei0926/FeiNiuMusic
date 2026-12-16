@@ -252,6 +252,8 @@ class FeiNiuApiClient {
     _baseUrl = activeUrl;
     _token = token;
     _relayMode = relayMode;
+    // 解析结果包含认证头，切换账号/凭据后必须丢弃旧缓存。
+    _streamResolveCache.clear();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('feiniu_music_token', token);
     await prefs.setString('feiniu_server_url', persistentUrl);
@@ -263,6 +265,7 @@ class FeiNiuApiClient {
     _token = '';
     _baseUrl = '';
     _relayMode = false;
+    _streamResolveCache.clear();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('feiniu_music_token');
     // 保留 serverUrl 和 username 用于退出登录后自动填充
