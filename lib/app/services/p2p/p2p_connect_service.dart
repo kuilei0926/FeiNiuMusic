@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import 'p2p_runtime.dart';
 import '../../state/settings_fn_state.dart';
+import 'p2p_runtime.dart';
 
 /// One protocol engine on all platforms; only its host bridge differs.
 class P2pConnectService {
