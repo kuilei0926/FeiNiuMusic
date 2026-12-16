@@ -266,6 +266,7 @@ class FnConnectionProbeService {
     required String fnId,
     String? cachedUrl,
     bool cachedIsRelay = false,
+    bool cachedIsP2p = false,
     List<ProbeCandidateGroup>? order,
   }) {
     return _joinOrStartProbe(
@@ -274,6 +275,7 @@ class FnConnectionProbeService {
         fnId: fnId,
         cachedUrl: cachedUrl,
         cachedIsRelay: cachedIsRelay,
+        cachedIsP2p: cachedIsP2p,
         order: order,
       ),
     );
@@ -284,6 +286,7 @@ class FnConnectionProbeService {
     required String fnId,
     String? cachedUrl,
     bool cachedIsRelay = false,
+    bool cachedIsP2p = false,
     List<ProbeCandidateGroup>? order,
   }) async {
     final effOrder = effectiveOrder(
@@ -307,7 +310,14 @@ class FnConnectionProbeService {
       );
 
       // Step 2: 缓存优先快探
-      if (cachedUrl != null && cachedUrl.isNotEmpty) {
+      // P2P 本地代理 URL 只在当前进程有效，不能作为服务器缓存地址。
+      // 网络恢复时重新按候选优先级探测：直连优先于 P2P，只有更高优先级
+      // 链路均不可用时，才复用或重新建立 P2P。
+      if (cachedIsP2p) {
+        if (kDebugMode) {
+          debugPrint('[FnProbe] Cached connection is P2P; rechecking higher-priority routes');
+        }
+      } else if (cachedUrl != null && cachedUrl.isNotEmpty) {
         final cachedIndex = candidates.indexWhere(
           (c) => c.address == cachedUrl,
         );
