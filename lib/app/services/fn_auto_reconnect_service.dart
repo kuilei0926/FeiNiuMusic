@@ -376,7 +376,9 @@ class FnAutoReconnectService with WidgetsBindingObserver {
     _retryTimer?.cancel();
     _retryTimer = null;
     // 把探测得到的连接信息回写当前账号，保持账号列表与连接一致
-    await AccountStore.instance.syncActiveAccountConnection();
+    await AccountStore.instance.syncActiveAccountConnection(
+      shouldApply: shouldApply,
+    );
   }
 
   /// 释放资源
