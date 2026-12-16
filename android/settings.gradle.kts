@@ -13,10 +13,10 @@ pluginManagement {
     repositories {
         // 优先使用镜像，避免 Maven Central 对 GitHub Actions runner 返回 HTTP 429。
         maven("https://maven.aliyun.com/repository/google")
+        maven("https://maven.aliyun.com/repository/gradle-plugin")
         maven("https://maven.aliyun.com/repository/public")
         google()
         mavenCentral()
-        gradlePluginPortal()
     }
 }
 
