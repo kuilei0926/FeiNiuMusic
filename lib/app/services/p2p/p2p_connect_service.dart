@@ -39,7 +39,10 @@ class P2pConnectService {
   }
 
   String? get connectedFnId => _fnId;
-  String? get localUrl => _url;
+  // The local listener may be ready before NAT punching completes. Never expose
+  // its proxy URL until the runtime confirms an established peer connection.
+  String? get localUrl =>
+      state.value == 'connected' && diagnostics.value.connected ? _url : null;
   int automaticAttemptsRemaining(String fnId) =>
       (maxAutomaticAttemptsPerFnId - (_automaticFailures[fnId] ?? 0))
           .clamp(0, maxAutomaticAttemptsPerFnId)
@@ -74,18 +77,23 @@ class P2pConnectService {
       if (generation != _generation) throw StateError('P2P 连接已取消');
       final url = await _runtime.start(fnId);
       if (generation != _generation) throw StateError('P2P 连接已取消');
-      _url = url;
-      state.value = 'connected';
-      final status = await refreshStatus();
+
+      // Starting the local HTTP listener is not equivalent to a successful
+      // peer connection. Wait for an explicit connected status before exposing
+      // the proxy URL to the rest of the app.
+      final status = await _runtime.status();
       if (generation != _generation) {
         throw StateError('P2P 连接已取消');
       }
-      if (status?.stage == 'failed' || state.value == 'failed') {
+      if (status != null) diagnostics.value = status;
+      if (status?.stage == 'failed' || status?.connected != true) {
         throw P2pStartException(
-          status?.error ?? diagnostics.value.error ?? 'P2P 核心启动后立即失败',
+          status?.error ?? 'P2P 尚未建立直连',
           status: status ?? diagnostics.value,
         );
       }
+      _url = url;
+      state.value = 'connected';
       return url;
     } catch (error) {
       if (generation == _generation) {
@@ -142,6 +150,20 @@ class P2pConnectService {
         state.value = 'connected';
       } else if (status.stage == 'reconnecting') {
         state.value = 'reconnecting';
+      } else if (const {
+        'connecting',
+        'visit/info',
+        'assisted_addrs_fallback',
+        'assisted_addrs_unavailable',
+        'stun',
+        'quic',
+        'login',
+        'nat_hole_resp',
+        'hole_ok',
+        'peer_quic',
+        'peer_http',
+      }.contains(status.stage)) {
+        state.value = 'connecting';
       }
       return status;
     } catch (error) {
