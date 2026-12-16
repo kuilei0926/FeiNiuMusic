@@ -696,8 +696,8 @@ class FnConnectionProbeService {
       throw Exception('探测正在进行中，请等待完成');
     }
 
-    isProbing.value = true;
     manualProbeInProgress = manual;
+    isProbing.value = true;
     _cancelToken = CancelToken();
 
     final p2p = P2pConnectService.instance;
