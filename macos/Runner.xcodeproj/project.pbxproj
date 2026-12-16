@@ -350,7 +350,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "/bin/sh "$SRCROOT/../native/p2p/scripts/macos.sh"";
+			shellScript = "/bin/sh \"$SRCROOT/../native/p2p/scripts/macos.sh\"";
 			showEnvVarsInLog = 0;
 		};
 		16BA194C0E0DDA4D8E224618 /* [CP] Embed Pods Frameworks */ = {
