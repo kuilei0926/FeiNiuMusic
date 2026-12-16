@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../app/router/app_router.dart';
 import '../../../app/services/feiniu/fn_connection_probe_service.dart';
+import '../../../app/services/feiniu/fn_models.dart';
 import '../../../app/state/settings_fn_state.dart';
 import '../../../app/state/settings_theme_state.dart';
 import '../../../app/theme/app_fonts.dart';
