@@ -102,6 +102,10 @@ class FnAutoReconnectService with WidgetsBindingObserver {
 
   /// 探测结束（isProbing 变 false）且存在被推迟的重连时补发一次。
   void _onProbeStateChanged() {
+    if (FnConnectionProbeService.instance.manualProbeInProgress) {
+      _pendingReconnect = false;
+      return;
+    }
     if (FnConnectionProbeService.instance.isProbing.value) return;
     if (!_pendingReconnect) return;
     _pendingReconnect = false;
@@ -240,6 +244,14 @@ class FnAutoReconnectService with WidgetsBindingObserver {
 
   /// 触发重连
   void _triggerReconnect({required String reason}) {
+    // A user-requested diagnostic run is intentionally isolated: API failures
+    // or network notifications during it must not launch a second probe after
+    // the user has copied the failure logs.
+    if (FnConnectionProbeService.instance.manualProbeInProgress) {
+      _pendingReconnect = false;
+      return;
+    }
+
     // 只有已登录且有上次 FNID 时才自动重连
     if (!AuthService.instance.isLoggedIn.value) return;
     final fnId = AppFnConnectionSettings.lastFnId;

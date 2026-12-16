@@ -39,7 +39,10 @@ class P2pConnectService {
   }
 
   String? get connectedFnId => _fnId;
-  String? get localUrl => _url;
+  // The local listener may be ready before NAT punching completes. Never expose
+  // its proxy URL until the runtime confirms an established peer connection.
+  String? get localUrl =>
+      state.value == 'connected' && diagnostics.value.connected ? _url : null;
   int automaticAttemptsRemaining(String fnId) =>
       (maxAutomaticAttemptsPerFnId - (_automaticFailures[fnId] ?? 0))
           .clamp(0, maxAutomaticAttemptsPerFnId)
@@ -74,18 +77,40 @@ class P2pConnectService {
       if (generation != _generation) throw StateError('P2P 连接已取消');
       final url = await _runtime.start(fnId);
       if (generation != _generation) throw StateError('P2P 连接已取消');
-      _url = url;
-      state.value = 'connected';
-      final status = await refreshStatus();
-      if (generation != _generation) {
-        throw StateError('P2P 连接已取消');
+
+      // Starting the local HTTP listener is not equivalent to a successful
+      // peer connection. Wait for an explicit connected status before exposing
+      // the proxy URL to the rest of the app.
+      final deadline = DateTime.now().add(const Duration(seconds: 15));
+      P2pRuntimeStatus? status;
+      while (DateTime.now().isBefore(deadline)) {
+        if (generation != _generation) {
+          throw StateError('P2P 连接已取消');
+        }
+        status = await _runtime.status();
+        if (generation != _generation) {
+          throw StateError('P2P 连接已取消');
+        }
+        if (status != null) {
+          diagnostics.value = status;
+          if (status.stage == 'failed') {
+            throw P2pStartException(
+              status.error ?? 'P2P 直连建立失败',
+              status: status,
+            );
+          }
+          if (status.connected) break;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 250));
       }
-      if (status?.stage == 'failed' || state.value == 'failed') {
+      if (status?.connected != true) {
         throw P2pStartException(
-          status?.error ?? diagnostics.value.error ?? 'P2P 核心启动后立即失败',
+          status?.error ?? 'P2P 直连建立超时',
           status: status ?? diagnostics.value,
         );
       }
+      _url = url;
+      state.value = 'connected';
       return url;
     } catch (error) {
       if (generation == _generation) {
@@ -142,6 +167,20 @@ class P2pConnectService {
         state.value = 'connected';
       } else if (status.stage == 'reconnecting') {
         state.value = 'reconnecting';
+      } else if (const {
+        'connecting',
+        'visit/info',
+        'assisted_addrs_fallback',
+        'assisted_addrs_unavailable',
+        'stun',
+        'quic',
+        'login',
+        'nat_hole_resp',
+        'hole_ok',
+        'peer_quic',
+        'peer_http',
+      }.contains(status.stage)) {
+        state.value = 'connecting';
       }
       return status;
     } catch (error) {

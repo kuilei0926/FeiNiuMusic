@@ -157,6 +157,9 @@ class FnConnectionProbeService {
   /// 是否正在探测中
   final ValueNotifier<bool> isProbing = ValueNotifier(false);
 
+  /// Manual diagnostics must not be followed by an automatic reconnect pass.
+  bool manualProbeInProgress = false;
+
   /// 过滤掉已禁用分组的连接优先级顺序。
   ///
   /// 所有探测路径（probeSmart / 缓存升级 / 全量分层 / probeAllCandidates）都经
@@ -687,11 +690,13 @@ class FnConnectionProbeService {
     List<ProbeCandidateGroup>? order,
     bool forceDisabledGroups = false,
     bool forceP2p = false,
+    bool manual = false,
   }) async {
     if (isProbing.value) {
       throw Exception('探测正在进行中，请等待完成');
     }
 
+    manualProbeInProgress = manual;
     isProbing.value = true;
     _cancelToken = CancelToken();
 
@@ -761,6 +766,7 @@ class FnConnectionProbeService {
       if (!shouldKeepP2p) {
         await p2p.stop(preserveDiagnostics: true);
       }
+      manualProbeInProgress = false;
       isProbing.value = false;
       _cancelToken = null;
     }

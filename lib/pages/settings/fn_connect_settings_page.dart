@@ -25,6 +25,7 @@ class FnConnectSettingsPage extends StatefulWidget {
 
 class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
   bool _probing = false;
+  bool _probingP2p = false;
   bool _refreshingP2p = false;
   Timer? _p2pStatusTimer;
 
@@ -64,10 +65,15 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
     List<ProbeCandidateGroup>? overrideOrder,
     bool forceDisabledGroups = false,
     bool forceP2p = false,
+    bool manualP2p = false,
   }) async {
-    if (_probing) return;
+    if (manualP2p ? _probingP2p : _probing) return;
     setState(() {
-      _probing = true;
+      if (manualP2p) {
+        _probingP2p = true;
+      } else {
+        _probing = true;
+      }
     });
 
     try {
@@ -91,6 +97,7 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
         order: overrideOrder,
         forceDisabledGroups: forceDisabledGroups,
         forceP2p: forceP2p,
+        manual: manualP2p,
       );
 
       if (!mounted) return;
@@ -104,7 +111,9 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
                 if (!overrideOrder.contains(candidate.group)) candidate,
               ...result.candidates,
             ];
-      AppFnConnectionSettings.currentCandidateResults.value = candidates;
+      if (!manualP2p) {
+        AppFnConnectionSettings.currentCandidateResults.value = candidates;
+      }
       final currentAddress = FeiNiuApiClient.instance.baseUrl;
       final selected = selectProbeCandidateAfterTest(
         results: result.candidates,
@@ -117,7 +126,7 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
           fnId: fnId,
           url: selected.address,
           method: selected.description,
-          candidateResults: candidates,
+          candidateResults: manualP2p ? null : candidates,
           isRelay: selected.isRelay,
           isP2p: selected.group == ProbeCandidateGroup.p2p,
           fallbackUrl: result.firstSuccess?.fallbackUrl,
@@ -144,7 +153,13 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
       );
     } finally {
       if (mounted) {
-        setState(() => _probing = false);
+        setState(() {
+          if (manualP2p) {
+            _probingP2p = false;
+          } else {
+            _probing = false;
+          }
+        });
       }
     }
   }
@@ -255,7 +270,7 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
                 : connected
                 ? Colors.green
                 : theme.colorScheme.onSurfaceVariant;
-            final localUrl = service.localUrl ?? status.url;
+            final localUrl = connected ? (service.localUrl ?? status.url) : null;
             final events = status.events.reversed.take(20).toList();
             final actionButtonStyle = OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(44),
@@ -332,7 +347,7 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
                       Expanded(
                         child: OutlinedButton.icon(
                           style: actionButtonStyle,
-                          onPressed: _probing
+                          onPressed: _probing || _probingP2p
                               ? null
                               : () => _startFullProbe(
                                   overrideOrder: const [
@@ -340,9 +355,15 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
                                   ],
                                   forceDisabledGroups: true,
                                   forceP2p: true,
+                                  manualP2p: true,
                                 ),
-                          icon: const Icon(Icons.radar_rounded, size: 18),
-                          label: const Text('手动探测 P2P'),
+                          icon: _probingP2p
+                              ? const SizedBox.square(
+                                  dimension: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.radar_rounded, size: 18),
+                          label: Text(_probingP2p ? '正在探测 P2P...' : '手动探测 P2P'),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -378,6 +399,8 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
     'failed' => '探测失败，本轮已结束',
     'stopped' => '已停止',
     'visit/info' => '获取连接参数',
+    'assisted_addrs_fallback' => '探测本机地址',
+    'assisted_addrs_unavailable' => '本机地址不可用',
     'stun' => 'STUN 公网映射',
     'quic' => '连接协调服务器',
     'login' => '设备认证',
@@ -783,7 +806,7 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: _probing ? null : _startFullProbe,
+              onPressed: _probing || _probingP2p ? null : _startFullProbe,
               icon: _probing
                   ? const SizedBox(
                       width: 18,
