@@ -287,6 +287,7 @@ class FnAutoReconnectService with WidgetsBindingObserver {
         fnId: fnId,
         cachedUrl: cache?.url,
         cachedIsRelay: cache?.isRelay ?? false,
+        cachedIsP2p: AppFnConnectionSettings.lastIsP2p,
       );
 
       if (!_isCurrentReconnect(fnId, generation)) return;
