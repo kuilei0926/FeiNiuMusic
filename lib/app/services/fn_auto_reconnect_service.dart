@@ -102,6 +102,10 @@ class FnAutoReconnectService with WidgetsBindingObserver {
 
   /// 探测结束（isProbing 变 false）且存在被推迟的重连时补发一次。
   void _onProbeStateChanged() {
+    if (FnConnectionProbeService.instance.manualProbeInProgress) {
+      _pendingReconnect = false;
+      return;
+    }
     if (FnConnectionProbeService.instance.isProbing.value) return;
     if (!_pendingReconnect) return;
     _pendingReconnect = false;
