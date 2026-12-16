@@ -62,6 +62,11 @@ class FnAutoReconnectService with WidgetsBindingObserver {
   /// 回前台校验是否在途（防止与另一次校验重叠）
   bool _verifyInFlight = false;
 
+  /// 自动重连整个流程单飞，避免多个触发源重复应用同一个探测结果。
+  bool _reconnectInFlight = false;
+  String? _reconnectFnId;
+  int _reconnectGeneration = 0;
+
   /// 初始化：监听网络变化 + App 生命周期 + 注入 Dio 拦截器
   void init() {
     if (_initialized) return;
@@ -127,6 +132,11 @@ class FnAutoReconnectService with WidgetsBindingObserver {
               current,
               isRelay: FeiNiuApiClient.instance.relayMode,
             );
+        // 账号已切换 / 已退出登录时，丢弃旧账号的校验结果。
+        if (!AuthService.instance.isLoggedIn.value ||
+            AppFnConnectionSettings.lastFnId != fnId) {
+          return;
+        }
         // 被并发占用（null）或可达 → 连接正常，不打扰用户
         if (reachable != false) return;
 
@@ -249,11 +259,24 @@ class FnAutoReconnectService with WidgetsBindingObserver {
       debugPrint('[AutoReconnect] Triggering reconnect, reason: $reason');
     }
 
-    // 异步执行，不阻塞
-    _doReconnect(fnId);
+    // 自动重连整个流程单飞。同一 FNID 的重复触发直接合并；
+    // 若账号已切换，保留一个待执行标记，旧任务结束后再处理新账号。
+    if (_reconnectInFlight) {
+      if (_reconnectFnId != fnId) _pendingReconnect = true;
+      return;
+    }
+    final generation = ++_reconnectGeneration;
+    _reconnectInFlight = true;
+    _reconnectFnId = fnId;
+    unawaited(_doReconnect(fnId, generation));
   }
 
-  Future<void> _doReconnect(String fnId) async {
+  bool _isCurrentReconnect(String fnId, int generation) =>
+      generation == _reconnectGeneration &&
+      AuthService.instance.isLoggedIn.value &&
+      AppFnConnectionSettings.lastFnId == fnId;
+
+  Future<void> _doReconnect(String fnId, int generation) async {
     try {
       // 缓存优先：先快探上次成功连接（probeSmart 内部为
       // kFnCachedProbeConnectTimeout，直连 3s / 中继 10s），可达直接复用，
@@ -266,27 +289,47 @@ class FnAutoReconnectService with WidgetsBindingObserver {
         cachedIsRelay: cache?.isRelay ?? false,
       );
 
+      if (!_isCurrentReconnect(fnId, generation)) return;
+
       if (kDebugMode) {
         debugPrint(
           '[AutoReconnect] Reconnect succeeded: ${result.serverUrl} (${result.probeMethod})',
         );
       }
 
-      await _applyProbeResult(fnId, result);
+      await _applyProbeResult(
+        fnId,
+        result,
+        shouldApply: () => _isCurrentReconnect(fnId, generation),
+      );
     } catch (e) {
-      if (kDebugMode) {
-        debugPrint('[AutoReconnect] Reconnect failed: $e');
+      if (_isCurrentReconnect(fnId, generation)) {
+        if (kDebugMode) {
+          debugPrint('[AutoReconnect] Reconnect failed: $e');
+        }
+        _scheduleRetryIfDisconnected();
       }
-      _scheduleRetryIfDisconnected();
+    } finally {
+      if (_reconnectGeneration == generation &&
+          _reconnectFnId == fnId) {
+        _reconnectInFlight = false;
+        _reconnectFnId = null;
+        if (_pendingReconnect) {
+          _pendingReconnect = false;
+          _triggerReconnect(reason: '账号切换后补发自动重连');
+        }
+      }
     }
   }
 
   /// 应用探测结果：更新连接信息、API 客户端 baseUrl / relay 模式，并恢复连接状态。
   Future<void> _applyProbeResult(
     String fnId,
-    ConnectionProbeResult result,
-  ) async {
-    // 更新连接信息
+    ConnectionProbeResult result, {
+    required bool Function() shouldApply,
+  }) async {
+    if (!shouldApply()) return;
+    // 更新连接信息；持久化和内存状态写入前均检查账号是否仍是当前账号。
     await AppFnConnectionSettings.saveProbeResult(
       fnId: fnId,
       url: result.serverUrl,
@@ -295,18 +338,22 @@ class FnAutoReconnectService with WidgetsBindingObserver {
       isP2p: result.isP2p,
       fallbackUrl: result.fallbackUrl,
       fallbackIsRelay: result.fallbackIsRelay,
+      shouldApply: shouldApply,
     );
+    if (!shouldApply()) return;
 
     // 如果 baseUrl 变了，更新 API 客户端的 baseUrl
     final currentBase = FeiNiuApiClient.instance.baseUrl;
     if (currentBase != result.serverUrl) {
       await FeiNiuApiClient.instance.setBaseUrl(result.serverUrl);
     }
+    if (!shouldApply()) return;
 
     // 如果是中继模式，确保 relayMode 开启
     if (result.isRelay) {
       FeiNiuApiClient.instance.setRelayMode(true);
       final prefs = await SharedPreferences.getInstance();
+      if (!shouldApply()) return;
       await prefs.setBool(
         'feiniu_relay_mode',
         result.isP2p ? result.fallbackIsRelay : true,
@@ -314,12 +361,14 @@ class FnAutoReconnectService with WidgetsBindingObserver {
     } else {
       FeiNiuApiClient.instance.setRelayMode(false);
       final prefs = await SharedPreferences.getInstance();
+      if (!shouldApply()) return;
       await prefs.setBool(
         'feiniu_relay_mode',
         result.isP2p ? result.fallbackIsRelay : false,
       );
     }
 
+    if (!shouldApply()) return;
     AppFnConnectionSettings.serverConnected.value = true;
     _consecutiveFailures = 0;
     _pendingReconnect = false;
@@ -338,6 +387,10 @@ class FnAutoReconnectService with WidgetsBindingObserver {
     _connectivitySub?.cancel();
     _debounceTimer?.cancel();
     _retryTimer?.cancel();
+    _reconnectGeneration++;
+    _reconnectInFlight = false;
+    _reconnectFnId = null;
+    _pendingReconnect = false;
     _initialized = false;
   }
 }
