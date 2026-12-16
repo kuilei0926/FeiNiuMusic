@@ -788,6 +788,7 @@ class _HomePageState extends State<HomePage>
           title: '首页',
           showBackButton: false,
           centerTitle: false,
+          showConnectionType: true,
           leading: useBottomNavigation || AppLayoutSettings.tvMode.value
               ? null
               : IconButton(
