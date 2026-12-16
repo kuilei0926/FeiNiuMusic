@@ -7,14 +7,15 @@ on:
       - perf/search-home-loading-20261004
       # Flutter 3.47.9 SDK rollback verification only.
       - fix/flutter-3.47.9
+      - fix/p2p-all-platform-packages
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-validation-${{ github.ref }}
-  cancel-in-progress: true
+  group: build-validation-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 env:
   # 与正式构建使用同一 Flutter 3.47.9 stable 版本。
@@ -40,17 +41,41 @@ jobs:
           distribution: temurin
           java-version: "17"
       - run: flutter pub get
-      - name: Prepare latest P2P core (Android arm64)
-        run: dart run tool/fetch_p2p_core.dart --target android --arch arm64
+      - name: Prepare latest P2P core (all Android ABIs)
+        run: |
+          dart run tool/fetch_p2p_core.dart --target android --arch arm64
+          dart run tool/fetch_p2p_core.dart --target android --arch arm
+          dart run tool/fetch_p2p_core.dart --target android --arch amd64
       # DLNA 插件编译依赖 android-arm/flutter.jar，需预下载全部 Android 引擎。
       - run: flutter precache --android
       # 不注入正式签名，使用项目已有的 debug 签名回退，仅用于安装测试。
-      - name: Build release APKs with debug signing
-        run: flutter build apk --release --split-per-abi
+      - name: Build Android arm64-v8a APK
+        run: |
+          flutter build apk --release --split-per-abi --target-platform android-arm64 --android-project-arg p2pAndroidAbis=arm64-v8a
+          mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk FeiNiuMusic-Android-arm64-v8a.apk
+      - name: Build Android armeabi-v7a APK
+        run: |
+          flutter build apk --release --split-per-abi --target-platform android-arm --android-project-arg p2pAndroidAbis=armeabi-v7a
+          mv build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk FeiNiuMusic-Android-armeabi-v7a.apk
+      - name: Build Android x86_64 APK
+        run: |
+          flutter build apk --release --split-per-abi --target-platform android-x64 --android-project-arg p2pAndroidAbis=x86_64
+          mv build/app/outputs/flutter-apk/app-x86_64-release.apk FeiNiuMusic-Android-x86_64.apk
+      - name: Verify P2P core in every Android APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            apk="FeiNiuMusic-Android-$abi.apk"
+            unzip -Z1 "$apk" | grep -Fxq "lib/$abi/libgojni.so" || {
+              echo "::error::P2P core is missing from $apk"
+              exit 1
+            }
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: validation-android-debug-signed-${{ github.sha }}
-          path: build/app/outputs/flutter-apk/app-*-release.apk
+          path: FeiNiuMusic-Android-*.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -81,6 +106,27 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  build-ios:
+    if: github.repository == 'kuilei0926/FeiNiuMusic'
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2.24.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      - name: Prepare iOS P2P XCFramework
+        run: dart run tool/fetch_p2p_core.dart --target ios
+      - name: Build iOS release
+        run: flutter build ios --release --no-codesign
+      - name: Verify iOS P2P integration
+        run: |
+          test -d native/p2p/Fnp2p.xcframework/ios-arm64
+          test -s build/ios/iphoneos/Runner.app/Runner
+
   build-macos:
     if: github.repository == 'kuilei0926/FeiNiuMusic'
     runs-on: macos-latest
@@ -108,6 +154,8 @@ jobs:
             -only-testing:RunnerTests \
             CODE_SIGNING_ALLOWED=NO
       - run: flutter build macos --release
+      - name: Verify P2P helper in macOS app
+        run: test -s "build/macos/Build/Products/Release/飞牛音乐.app/Contents/MacOS/fn-p2p"
       - name: Package macOS app
         run: |
           ditto -c -k --sequesterRsrc --keepParent \

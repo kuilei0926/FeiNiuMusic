@@ -10,11 +10,13 @@ All local P2P artifacts are stored directly in this directory, using the same fl
 flutter pub get
 dart run tool/fetch_p2p_core.dart --target windows
 dart run tool/fetch_p2p_core.dart --target android --arch arm64
+dart run tool/fetch_p2p_core.dart --target android --arch arm
+dart run tool/fetch_p2p_core.dart --target android --arch amd64
 ~~~
 
-The flat files are `fnp2p-android-<abi>.aar`, `fnp2p-windows-<arch>.exe`, `fnp2p-linux-<arch>`, `fnp2p-darwin-<arch>`, and the unpacked `Fnp2p.xcframework/` directory. All are ignored by the app repository. They remain present locally for `flutter run` and `flutter build`, like other generated build inputs. No per-file subdirectories are needed.
+The Android build consumes only the matching ABI-specific `fnp2p-android-<abi>.aar`, `fnp2p-windows-<arch>.exe`, `fnp2p-linux-<arch>`, `fnp2p-darwin-<arch>`, and the unpacked `Fnp2p.xcframework/` directory. All are ignored by the app repository. They remain present locally for `flutter run` and `flutter build`, like other generated build inputs. No per-file subdirectories are needed.
 
-Android is published as separate compact AARs for `arm64-v8a`, `armeabi-v7a`, and `x86_64`; no single APK carries all three Go runtimes. The app defaults to `arm64-v8a`. For a 32-bit ARM phone set `p2pAndroidAbis=armeabi-v7a` in `android/gradle.properties`; for an x86_64 emulator set `p2pAndroidAbis=x86_64`. A normal app build downloads the matching AAR automatically. A multi-value universal ABI list requires manually exporting a combined local AAR with `-android-abis`.
+Android is published as three separate compact AARs for `arm64-v8a`, `armeabi-v7a`, and `x86_64`. The release workflow builds each ABI in a separate Gradle invocation and passes exactly one AAR to that build. This avoids duplicate gomobile Java classes and ensures each APK contains only its own `libgojni.so`. The default local build targets arm64-v8a; use `--android-project-arg p2pAndroidAbis=armeabi-v7a` or `x86_64` together with the matching `--target-platform` when building another ABI.
 
 ## Automatic release download
 
@@ -26,7 +28,7 @@ The app therefore consumes the newest successful core release without a binary e
 
 ## Build entry points
 
-- Android local: `flutter build apk` or `flutter run`; Gradle downloads the AAR matching `p2pAndroidAbis` before `preBuild`.
+- Android local: `flutter build apk` or `flutter run`; Gradle downloads and validates the single ABI-specific AAR selected for that build before `preBuild`.
 - Windows local: `flutter build windows`; CMake runs the fetcher at configure time and on every build. `scripts/package_windows.ps1 -Build` also refreshes dependencies explicitly before building the zip.
 - Linux local: `flutter build linux`; CMake follows the same fetch-before-build flow as Windows.
 - macOS local: `flutter build macos`; the Xcode "Copy P2P helper" phase downloads the matching Mach-O helper before copying and signing it.
@@ -37,6 +39,8 @@ The fetcher can also be run directly for diagnostics:
 
 ~~~powershell
 dart run tool/fetch_p2p_core.dart --target android --arch arm64
+dart run tool/fetch_p2p_core.dart --target android --arch arm
+dart run tool/fetch_p2p_core.dart --target android --arch amd64
 dart run tool/fetch_p2p_core.dart --target windows
 dart run tool/fetch_p2p_core.dart --target linux
 dart run tool/fetch_p2p_core.dart --target macos

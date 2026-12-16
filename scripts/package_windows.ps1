@@ -73,6 +73,10 @@ if (-not (Test-Path (Join-Path $ReleaseDir "飞牛音乐.exe"))) {
   Write-Error "未找到 飞牛音乐.exe，请先运行 flutter build windows --release 或用 -Build 参数"
   exit 1
 }
+if (-not (Test-Path (Join-Path $ReleaseDir "fn-p2p.exe"))) {
+  Write-Error "Windows 发布包缺少 fn-p2p.exe，P2P 核心未正确集成。请检查 FeiNiuMusicP2PCore 下载和 CMake 构建。"
+  exit 1
+}
 
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 
