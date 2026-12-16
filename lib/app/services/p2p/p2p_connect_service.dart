@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import 'p2p_runtime.dart';
+import '../../state/settings_fn_state.dart';
 
 /// One protocol engine on all platforms; only its host bridge differs.
 class P2pConnectService {
@@ -75,7 +76,11 @@ class P2pConnectService {
       if (generation != _generation) throw StateError('P2P 连接已取消');
       if (!await isSupported()) throw UnsupportedError('当前平台未包含 P2P 核心');
       if (generation != _generation) throw StateError('P2P 连接已取消');
-      final url = await _runtime.start(fnId);
+      await AppFnConnectionSettings.ensureLoaded();
+      final url = await _runtime.start(
+        fnId,
+        allowLanAccess: AppFnConnectionSettings.p2pAllowLanAccess.value,
+      );
       if (generation != _generation) throw StateError('P2P 连接已取消');
 
       // Starting the local HTTP listener is not equivalent to a successful

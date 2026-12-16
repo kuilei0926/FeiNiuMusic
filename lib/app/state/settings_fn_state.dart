@@ -20,6 +20,7 @@ class AppFnConnectionSettings {
   static const String _prefsIsP2p = 'fn_connection_is_p2p';
   static const String _prefsIgnoreSsl = 'fn_connection_ignore_ssl';
   static const String _prefsAccessCode = 'fn_access_code';
+  static const String _prefsP2pAllowLanAccess = 'fn_p2p_allow_lan_access';
 
   /// 服务器是否可达（false 时在顶部显示连接失败横幅）
   static final ValueNotifier<bool> serverConnected = ValueNotifier(true);
@@ -54,6 +55,9 @@ class AppFnConnectionSettings {
 
   /// 最后的连接是否为 P2P 本地代理链路。
   static bool lastIsP2p = false;
+
+  /// 是否允许 P2P 本地代理被局域网访问（默认关闭）
+  static final ValueNotifier<bool> p2pAllowLanAccess = ValueNotifier(false);
 
   /// 是否忽略 SSL 证书校验（默认开启）
   static final ValueNotifier<bool> ignoreSsl = ValueNotifier(true);
@@ -118,6 +122,7 @@ class AppFnConnectionSettings {
     accessCode = null;
     lastIsRelay = false;
     lastIsP2p = false;
+    p2pAllowLanAccess.value = false;
   }
 
   static Future<void> _doLoad() async {
@@ -178,6 +183,7 @@ class AppFnConnectionSettings {
     lastIsRelay = prefs.getBool(_prefsIsRelay) ?? false;
     lastIsP2p = prefs.getBool(_prefsIsP2p) ?? false;
     ignoreSsl.value = prefs.getBool(_prefsIgnoreSsl) ?? true;
+    p2pAllowLanAccess.value = prefs.getBool(_prefsP2pAllowLanAccess) ?? false;
     accessCode = prefs.getString(_prefsAccessCode);
   }
 
@@ -308,6 +314,13 @@ class AppFnConnectionSettings {
       return null;
     }
     return value;
+  }
+
+  /// 设置 P2P 局域网访问并持久化。
+  static Future<void> setP2pAllowLanAccess(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_prefsP2pAllowLanAccess, value);
+    p2pAllowLanAccess.value = value;
   }
 
   /// 设置忽略 SSL 证书校验并持久化，同时通知监听器应用变更

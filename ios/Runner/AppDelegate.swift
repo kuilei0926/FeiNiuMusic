@@ -28,7 +28,9 @@ import Fnp2p
           self.p2pStarts.async {
             let active = DispatchQueue.main.sync { generation == self.p2pGeneration }
             guard active else { DispatchQueue.main.async { result(FlutterError(code: "P2P_CANCELLED", message: "P2P cancelled", details: nil)) }; return }
-            let value = FnP2pMobileStart(fnId)
+            let allowLanAccess = (args["allowLanAccess"] as? Bool) ?? false
+            let listenAddress = allowLanAccess ? "0.0.0.0" : "127.0.0.1"
+            let value = FnP2pMobileStartWithListenAddress(fnId, listenAddress)
             DispatchQueue.main.async {
               if generation == self.p2pGeneration { result(value) }
               else { result(FlutterError(code: "P2P_CANCELLED", message: "P2P cancelled", details: nil)) }

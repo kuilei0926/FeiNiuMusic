@@ -15,16 +15,16 @@ const _connected = P2pRuntimeStatus(
 
 class _Runtime extends P2pRuntime {
   int startCalls = 0;
-  Future<String> Function() onStart = () async => _url;
+  Future<String> Function(bool allowLanAccess) onStart = (_) async => _url;
   Future<P2pRuntimeStatus?> Function() onStatus = () async => _connected;
 
   @override
   Future<bool> isSupported() async => true;
 
   @override
-  Future<String> start(String fnId) {
+  Future<String> start(String fnId, {bool allowLanAccess = false}) {
     startCalls++;
-    return onStart();
+    return onStart(allowLanAccess);
   }
 
   @override
@@ -60,7 +60,7 @@ void main() {
     'failed start keeps its final diagnostics during later refreshes',
     () async {
       final runtime = _Runtime()
-        ..onStart = () async => throw const P2pStartException(
+        ..onStart = (_) async => throw const P2pStartException(
           'SID receive timed out',
           status: _connecting,
         );
@@ -77,7 +77,7 @@ void main() {
       expect(service.state.value, 'failed');
       expect(runtime.startCalls, 1);
 
-      runtime.onStart = () async => _url;
+      runtime.onStart = (_) async => _url;
       runtime.onStatus = () async => _connected;
       expect(await service.connect('device'), _url);
       expect(service.diagnostics.value.connected, isTrue);
@@ -145,7 +145,7 @@ void main() {
     'automatic starts pause at the limit and manual probe resets it',
     () async {
       final runtime = _Runtime()
-        ..onStart = () async => throw Exception('peer unavailable');
+        ..onStart = (_) async => throw Exception('peer unavailable');
       final service = P2pConnectService(runtime: runtime);
 
       for (var i = 0; i < P2pConnectService.maxAutomaticAttemptsPerFnId; i++) {

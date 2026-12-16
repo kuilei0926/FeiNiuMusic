@@ -624,6 +624,18 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
             title: '安全',
             children: [
               ValueListenableBuilder<bool>(
+                valueListenable: AppFnConnectionSettings.p2pAllowLanAccess,
+                builder: (context, allowLanAccess, _) {
+                  return SwitchListTile(
+                    secondary: const Icon(Icons.lan_rounded),
+                    title: const Text('允许局域网访问 P2P 代理'),
+                    subtitle: const Text('开启后监听 0.0.0.0，局域网内其他设备可通过本机 IP 和代理端口访问；默认仅本机可访问。重新连接 P2P 后生效。'),
+                    value: allowLanAccess,
+                    onChanged: AppFnConnectionSettings.setP2pAllowLanAccess,
+                  );
+                },
+              ),
+              ValueListenableBuilder<bool>(
                 valueListenable: AppFnConnectionSettings.ignoreSsl,
                 builder: (context, ignoreSsl, _) {
                   return SwitchListTile(

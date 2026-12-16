@@ -33,12 +33,13 @@ public final class P2pPlugin implements FlutterPlugin, MethodChannel.MethodCallH
             case "isSupported": result.success(true); break;
             case "start": {
                 String fnId = call.argument("fnId");
+                boolean allowLanAccess = Boolean.TRUE.equals(call.argument("allowLanAccess"));
                 if (fnId == null) { result.error("P2P_ARGUMENT", "FNID is required", null); return; }
                 int current = generation.incrementAndGet();
                 starts.execute(() -> {
                     try {
                         if (current != generation.get()) throw new IllegalStateException("P2P cancelled");
-                        String value = Mobile.start(fnId);
+                        String value = Mobile.startWithListenAddress(fnId, allowLanAccess ? "0.0.0.0" : "127.0.0.1");
                         main.post(() -> {
                             if (current == generation.get()) result.success(value);
                             else result.error("P2P_CANCELLED", "P2P cancelled", null);
