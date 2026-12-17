@@ -246,10 +246,26 @@ class _SearchPageState extends State<SearchPage> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    _buildCategoryChip(SearchCategory.all, '综合'),
-                    _buildCategoryChip(SearchCategory.song, '歌曲'),
-                    _buildCategoryChip(SearchCategory.album, '专辑'),
-                    _buildCategoryChip(SearchCategory.artist, '歌手'),
+                    _buildCategoryChip(
+                      SearchCategory.all,
+                      '全部',
+                      Icons.apps_rounded,
+                    ),
+                    _buildCategoryChip(
+                      SearchCategory.song,
+                      '歌曲',
+                      Icons.music_note_rounded,
+                    ),
+                    _buildCategoryChip(
+                      SearchCategory.album,
+                      '专辑',
+                      Icons.album_rounded,
+                    ),
+                    _buildCategoryChip(
+                      SearchCategory.artist,
+                      '歌手',
+                      Icons.person_rounded,
+                    ),
                   ],
                 ),
               ),
@@ -262,32 +278,66 @@ class _SearchPageState extends State<SearchPage> {
     );
   }
 
-  Widget _buildCategoryChip(SearchCategory category, String label) {
+  Widget _buildCategoryChip(
+    SearchCategory category,
+    String label,
+    IconData icon,
+  ) {
     final selected = _category == category;
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final colors = theme.colorScheme;
+    final foreground = selected
+        ? colors.onPrimaryContainer
+        : colors.onSurfaceVariant;
+
     return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: selected
-                ? theme.colorScheme.onPrimary
-                : (isDark
-                      ? Colors.white70
-                      : const Color.fromARGB(255, 80, 80, 80)),
+      padding: const EdgeInsets.only(right: 10),
+      child: Material(
+        color: selected
+            ? colors.primaryContainer
+            : theme.appPanelColor.withValues(alpha: 0.72),
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => setState(() => _category = category),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: selected
+                    ? colors.primary.withValues(alpha: 0.28)
+                    : colors.outlineVariant.withValues(alpha: 0.45),
+                width: 1,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: 17,
+                  color: selected ? colors.primary : foreground,
+                ),
+                const SizedBox(width: 7),
+                Text(
+                  label,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontSize: 13,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: foreground,
+                  ),
+                ),
+                if (selected) ...[
+                  const SizedBox(width: 5),
+                  Icon(Icons.check_rounded, size: 14, color: colors.primary),
+                ],
+              ],
+            ),
           ),
         ),
-        selected: selected,
-        onSelected: (_) => setState(() => _category = category),
-        showCheckmark: false,
-        selectedColor: theme.colorScheme.primary,
-        backgroundColor: theme.appPanelColor,
-        pressElevation: 0,
-        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
     );
   }
