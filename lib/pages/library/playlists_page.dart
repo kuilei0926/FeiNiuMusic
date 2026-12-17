@@ -445,7 +445,7 @@ class _PlaylistsPageState extends State<PlaylistsPage>
         '刷新完成：成功恢复 $matched 首'
         '${ambiguous > 0 ? '，有 $ambiguous 首存在多个匹配项' : ''}'
         '${unmatched > 0 ? '，$unmatched 首仍未找到' : ''}',
-        type: matched > 0 ? ToastType.success : ToastType.info,
+        type: ToastType.success,
       );
       await _load(forceRefresh: true);
     } catch (e) {

@@ -577,7 +577,9 @@ class BackendMatchClient {
 
 
   /// 刷新指定歌单中的失效歌曲，将唯一匹配到的占位曲目重新关联到真实曲目。
-  Future<Map<String, int>> refreshMissingPlaylistTracks(String playlistGuid) async {
+  Future<Map<String, int>> refreshMissingPlaylistTracks(
+    String playlistGuid,
+  ) async {
     final base = baseUrl;
     if (base == null) throw StateError('未配置服务器地址');
     final Map<String, dynamic> data;
@@ -603,8 +605,12 @@ class BackendMatchClient {
       throw const FormatException('刷新失效歌曲响应格式错误');
     }
     int value(String key) => (payload[key] as num?)?.toInt() ?? 0;
-    return {'total': value('total'), 'matched': value('matched'),
-      'ambiguous': value('ambiguous'), 'unmatched': value('unmatched')};
+    return {
+      'total': value('total'),
+      'matched': value('matched'),
+      'ambiguous': value('ambiguous'),
+      'unmatched': value('unmatched'),
+    };
   }
 
   Map<String, String> _authHeaders() {
