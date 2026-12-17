@@ -127,6 +127,10 @@ static void lyrics_method_call_cb(FlMethodChannel*, FlMethodCall* call,
                                    nullptr);
       return;
     }
+    // Wayland 下输入区域要等窗口自己的 surface 提交才生效。新版 Flutter 把画面
+    // 画在子 surface 上，歌词刷新不会带动窗口提交，必须主动重绘一次，否则
+    // 解锁后整窗仍然点不到、拖不动。
+    gtk_widget_queue_draw(window);
   } else {
     fl_method_call_respond_not_implemented(call, nullptr);
     return;
