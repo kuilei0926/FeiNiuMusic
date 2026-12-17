@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -415,6 +416,33 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
     _ => stage,
   };
 
+  /// 根据当前实际连接地址区分五种连接类型。
+  String _connectionTypeLabel(String address) {
+    if (AppFnConnectionSettings.lastIsRelay) return '中继';
+    if (AppFnConnectionSettings.lastIsP2p ||
+        P2pConnectService.instance.ownsUrl(address)) {
+      return 'P2P';
+    }
+    final host = Uri.tryParse(address)?.host ?? '';
+    final ip = InternetAddress.tryParse(host);
+    if (ip?.type == InternetAddressType.IPv6) return 'IPv6';
+    if (ip?.type == InternetAddressType.IPv4) {
+      final octets = host.split('.').map(int.tryParse).toList();
+      if (octets.length == 4 && octets.every((value) => value != null)) {
+        final a = octets[0]!;
+        final b = octets[1]!;
+        final isPrivateOrLocal =
+            a == 10 ||
+            a == 127 ||
+            (a == 172 && b >= 16 && b <= 31) ||
+            (a == 192 && b == 168) ||
+            (a == 169 && b == 254);
+        return isPrivateOrLocal ? '局域网' : '公网';
+      }
+    }
+    return '公网';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -450,10 +478,17 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
                 valueListenable:
                     AppFnConnectionSettings.currentConnectionMethod,
                 builder: (context, _, _) {
-                  // 用真实的中继标记判断（探测时由 relayMode 写入），
-                  // 不能靠描述文字（如 HTTPS (xxx.5ddd.com) 不含「中继」字样）
-                  final isRelay = AppFnConnectionSettings.lastIsRelay;
-                  final isP2p = P2pConnectService.instance.ownsUrl(displayUrl);
+                  final connectionType = _connectionTypeLabel(displayUrl);
+                  final isRelay = connectionType == '中继';
+                  final isP2p = connectionType == 'P2P';
+                  final isLan = connectionType == '局域网';
+                  final typeColor = isRelay
+                      ? Colors.orange
+                      : isP2p
+                      ? Colors.deepPurple
+                      : isLan
+                      ? Colors.teal
+                      : Colors.green;
                   return Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
@@ -467,9 +502,11 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
                               ? Icons.swap_horiz_rounded
                               : isP2p
                               ? Icons.radar_rounded
+                              : isLan
+                              ? Icons.wifi_rounded
                               : Icons.link_rounded,
                           size: 22,
-                          color: isRelay ? Colors.orange : Colors.green,
+                          color: typeColor,
                         ),
                         const SizedBox(width: 12),
                         Expanded(
@@ -483,7 +520,11 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
                                         ? '中继连接'
                                         : isP2p
                                         ? 'P2P 直连'
-                                        : '直连',
+                                        : isLan
+                                        ? '局域网连接'
+                                        : connectionType == 'IPv6'
+                                        ? 'IPv6 直连'
+                                        : '公网直连',
                                     style: theme.textTheme.titleSmall?.copyWith(
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -495,23 +536,15 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
                                       vertical: 2,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: isRelay
-                                          ? Colors.orange.withValues(
-                                              alpha: 0.15,
-                                            )
-                                          : Colors.green.withValues(
-                                              alpha: 0.15,
-                                            ),
+                                      color: typeColor.withValues(alpha: 0.15),
                                       borderRadius: BorderRadius.circular(4),
                                     ),
                                     child: Text(
-                                      isRelay ? '中继' : '直连',
+                                      connectionType,
                                       style: TextStyle(
                                         fontSize: 10,
                                         fontWeight: FontWeight.w600,
-                                        color: isRelay
-                                            ? Colors.orange.shade700
-                                            : Colors.green.shade700,
+                                        color: typeColor,
                                       ),
                                     ),
                                   ),
