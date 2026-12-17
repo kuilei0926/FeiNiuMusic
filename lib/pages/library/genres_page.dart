@@ -12,6 +12,7 @@ import '../../app/services/feiniu/api_models.dart';
 import '../../app/services/feiniu/track_service.dart';
 import '../../app/services/player_service.dart';
 import '../../app/state/settings_layout_state.dart';
+import '../../app/state/settings_playback_state.dart';
 import '../../app/state/song_state.dart';
 import '../../app/theme/app_styles.dart';
 import '../../app/tv/tv_layout.dart';
@@ -832,33 +833,6 @@ class _GenreDetailPageState extends State<GenreDetailPage>
     }
   }
 
-  /// 按目标数量加载：循环整页 _pageSize 直到达到 target 或没有更多。
-  Future<void> _loadMoreToTarget(int target) async {
-    if (_loadingMore.value || target <= _songs.value.length) return;
-    _loadingMore.value = true;
-    try {
-      while (mounted && _songs.value.length < target && _hasMore) {
-        if (!await _fetchAndAppendNextPage()) break;
-      }
-    } finally {
-      if (mounted) _loadingMore.value = false;
-    }
-  }
-
-  /// 点击数量显示 → 弹出输入对话框，按用户指定的数量加载。
-  Future<void> _showLoadMoreDialog() async {
-    final loaded = _songs.value.length;
-    if (_total <= loaded) return;
-    final target = await LoadMoreCountDialog.show(
-      context,
-      currentCount: loaded,
-      maxTotal: _total,
-      title: '风格歌曲加载更多',
-    );
-    if (target == null || !mounted || target <= loaded) return;
-    await _loadMoreToTarget(target);
-  }
-
   String _apiSortParam() {
     return '${_sortKey.value},${_ascending.value ? 'asc' : 'desc'}';
   }
@@ -897,6 +871,27 @@ class _GenreDetailPageState extends State<GenreDetailPage>
     return pageData.list
         .map((t) => _trackService.trackToSongEntity(t))
         .toList();
+  }
+
+  /// 播放该流派的完整队列，按队列上限自动补齐分页数据。
+  Future<List<SongEntity>> _fetchFilledSongs() async {
+    final full = List<SongEntity>.from(_songs.value);
+    final cap = AppPlaybackQueueSettings.maxQueueLength.value.clamp(10, 1000);
+    var page = 1;
+    while (full.length < cap) {
+      final songs = await _fetchGenrePage(page++);
+      if (songs.isEmpty) break;
+      full.addAll(songs);
+    }
+    if (full.length > cap) full.removeRange(cap, full.length);
+    return full;
+  }
+
+  Future<void> _playAll({required bool shuffle}) async {
+    if (_songs.value.isEmpty) return;
+    final full = await _fetchFilledSongs();
+    if (shuffle) full.shuffle();
+    await _player.playQueue(full, 0);
   }
 
   /// 播放该流派歌曲：已加载数据不足队列上限时，自动分页拉取填充到上限。
@@ -944,7 +939,7 @@ class _GenreDetailPageState extends State<GenreDetailPage>
       extendBodyBehindAppBar: true,
       showMiniPlayer: !isMultiSelecting,
       appBar: AppTopBar(
-        title: isMultiSelecting ? '已选 $selectedCount 首' : widget.genre.name,
+        title: isMultiSelecting ? '已选 $selectedCount 首' : '',
         leading: isMultiSelecting
             ? IconButton(
                 icon: const Icon(Icons.close_rounded),
@@ -964,11 +959,7 @@ class _GenreDetailPageState extends State<GenreDetailPage>
                 MultiSelectToggleButton(enabled: true, onTap: exitMultiSelect),
               ]
             : [
-                SortActionButton(onTap: _showSortSheet),
-                MultiSelectToggleButton(
-                  enabled: false,
-                  onTap: toggleMultiSelect,
-                ),
+
               ],
       ),
       body: Watch.builder(
@@ -990,8 +981,8 @@ class _GenreDetailPageState extends State<GenreDetailPage>
                 if (index == 0) {
                   return LibraryDetailHeader(
                     artwork: SizedBox(
-                      width: 120,
-                      height: 120,
+                      width: 160,
+                      height: 160,
                       child: _GenreCover(
                         coverId: songs.isNotEmpty ? songs.first.coverId : null,
                         borderRadius: 16,
@@ -1004,18 +995,52 @@ class _GenreDetailPageState extends State<GenreDetailPage>
                   );
                 }
                 if (index == 1) {
-                  return Padding(
-                    padding: const EdgeInsets.fromLTRB(0, 0, 0, 8),
-                    child: LoadMoreCountText(
-                      text: '共 ${songs.length} 首',
-                      style: TextStyle(
-                        color: scheme.onSurfaceVariant,
-                        fontSize: 13,
+                  return isMultiSelecting
+                      ? const SizedBox.shrink()
+                      : LibraryPlaybackActions(
+                          enabled: songs.isNotEmpty,
+                          onPlay: () => _playAll(shuffle: false),
+                          onShuffle: () => _playAll(shuffle: true),
+                        );
+                }
+                if (index == 2) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Divider(
+                        height: 1,
+                        thickness: 0.5,
+                        indent: 16,
+                        endIndent: 16,
+                        color: Colors.grey.withValues(alpha: 0.2),
                       ),
-                      onTap: (_hasMore && _total > 0)
-                          ? _showLoadMoreDialog
-                          : null,
-                    ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(0, 10, 0, 2),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '歌曲',
+                                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            MediaListHeader(
+                              compact: true,
+                        multiSelect: isMultiSelecting,
+                        isAllSelected: selectedCount == multiSelectSongs.length &&
+                            multiSelectSongs.isNotEmpty,
+                        selectedCount: selectedCount,
+                        totalCount: multiSelectSongs.length,
+                        onToggleSelectAll: toggleSelectAll,
+                        onSort: _showSortSheet,
+                              onToggleMultiSelect: toggleMultiSelect,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   );
                 }
                 if (songs.isEmpty) {

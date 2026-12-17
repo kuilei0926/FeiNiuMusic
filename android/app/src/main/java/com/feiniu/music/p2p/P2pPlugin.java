@@ -9,6 +9,7 @@ import io.flutter.plugin.common.MethodChannel;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.lang.reflect.InvocationTargetException;
 
 /** Platform bridge for the prebuilt FeiNiuMusicP2PCore AAR. */
 public final class P2pPlugin implements FlutterPlugin, MethodChannel.MethodCallHandler {
@@ -28,6 +29,26 @@ public final class P2pPlugin implements FlutterPlugin, MethodChannel.MethodCallH
         controls.execute(Mobile::stop);
         starts.shutdown(); controls.shutdown();
     }
+    private static String startProxy(String fnId, boolean allowLanAccess) throws Exception {
+        if (!allowLanAccess) {
+            return Mobile.start(fnId);
+        }
+        try {
+            return (String) Mobile.class
+                    .getMethod("startWithListenAddress", String.class, String.class)
+                    .invoke(null, fnId, "0.0.0.0");
+        } catch (NoSuchMethodException error) {
+            throw new IllegalStateException(
+                    "当前 P2P Core 不支持局域网监听，请更新 FeiNiuMusicP2PCore AAR",
+                    error);
+        } catch (InvocationTargetException error) {
+            Throwable cause = error.getCause();
+            if (cause instanceof Exception) throw (Exception) cause;
+            if (cause instanceof Error) throw (Error) cause;
+            throw error;
+        }
+    }
+
     @Override public void onMethodCall(MethodCall call, MethodChannel.Result result) {
         switch (call.method) {
             case "isSupported": result.success(true); break;
@@ -39,7 +60,7 @@ public final class P2pPlugin implements FlutterPlugin, MethodChannel.MethodCallH
                 starts.execute(() -> {
                     try {
                         if (current != generation.get()) throw new IllegalStateException("P2P cancelled");
-                        String value = Mobile.startWithListenAddress(fnId, allowLanAccess ? "0.0.0.0" : "127.0.0.1");
+                        String value = startProxy(fnId, allowLanAccess);
                         main.post(() -> {
                             if (current == generation.get()) result.success(value);
                             else result.error("P2P_CANCELLED", "P2P cancelled", null);

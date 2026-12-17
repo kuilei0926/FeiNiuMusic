@@ -16,6 +16,7 @@ import '../../app/state/settings_lyric_companion.dart';
 import '../../app/state/settings_playback_state.dart';
 import '../../app/state/song_state.dart';
 import '../../components/index.dart';
+import '../../components/player/sleeve_artwork.dart';
 import '../songs/song_detail_sheet.dart';
 import 'artist_album_edit_page.dart';
 import 'library_metadata.dart';
@@ -137,6 +138,8 @@ class _ArtistDetailPageState extends State<ArtistDetailPage>
   late final _albumGroups = createSignal<List<_AlbumGroup>>([]);
   late final _representative = createSignal<SongEntity?>(null);
   late final _isRefreshing = createSignal(false);
+  late final _artistSortKey = createSignal('title');
+  late final _artistSortAscending = createSignal(true);
 
   /// 已加载页数：首拉 page:1 size:200 一次拿完，后续填充从已加载页之后起。
   final int _loadedPages = 1;
@@ -263,6 +266,39 @@ class _ArtistDetailPageState extends State<ArtistDetailPage>
     _isRefreshing.value = false;
   }
 
+  void _showArtistSortSheet() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => SortSheet(
+        title: '排序',
+        options: const [
+          SortOption(key: 'title', label: '歌曲名称', icon: Icons.sort_by_alpha),
+          SortOption(key: 'artist', label: '歌手名称', icon: Icons.person_outline),
+          SortOption(key: 'duration', label: '歌曲时长', icon: Icons.schedule),
+        ],
+        currentKey: _artistSortKey.value,
+        ascending: _artistSortAscending.value,
+        onSelectKey: (value) {
+          _artistSortKey.value = value;
+          _sortArtistSongs();
+        },
+        onSelectAscending: (value) {
+          _artistSortAscending.value = value;
+          _sortArtistSongs();
+        },
+      ),
+    );
+  }
+
+  void _sortArtistSongs() {
+    _songs.value = sortAlbumDetailSongs(
+      _songs.value,
+      sortKey: _artistSortKey.value,
+      ascending: _artistSortAscending.value,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -275,7 +311,7 @@ class _ArtistDetailPageState extends State<ArtistDetailPage>
         cancelMultiSelectOnBack: isMultiSelecting,
         onCancelMultiSelect: exitMultiSelect,
         appBar: AppTopBar(
-          title: isMultiSelecting ? '已选 $selectedCount 首' : _artistName,
+          title: isMultiSelecting ? '已选 $selectedCount 首' : '',
           leading: isMultiSelecting
               ? IconButton(
                   icon: const Icon(Icons.close_rounded),
@@ -313,10 +349,7 @@ class _ArtistDetailPageState extends State<ArtistDetailPage>
                         );
                       },
                     ),
-                  MultiSelectToggleButton(
-                    enabled: false,
-                    onTap: toggleMultiSelect,
-                  ),
+                  const SizedBox(width: 12),
                 ],
         ),
         body: Watch.builder(
@@ -347,17 +380,30 @@ class _ArtistDetailPageState extends State<ArtistDetailPage>
                       ? _ArtistHeaderAvatar(
                           coverId: artistCoverId,
                           name: _artistName,
-                          size: 120,
+                          size: 160,
                           fallback: representative,
                         )
                       : RecordStack(
                           songs: songs,
-                          size: 120,
+                          size: 160,
                           placeholderIcon: Icons.person_rounded,
                         ),
                   title: _artistName,
                   meta: '${albumNames.length} 张专辑 · ${songs.length} 首',
                 ),
+                if (!isMultiSelecting)
+                  LibraryPlaybackActions(
+                    enabled: songs.isNotEmpty,
+                    onPlay: () async {
+                      final full = await _fetchFilledSongs();
+                      await player.playQueue(full, 0);
+                    },
+                    onShuffle: () async {
+                      final full = await _fetchFilledSongs();
+                      final shuffled = List<SongEntity>.from(full)..shuffle();
+                      await player.playQueue(shuffled, 0);
+                    },
+                  ),
                 Divider(
                   height: 1,
                   thickness: 0.5,
@@ -366,41 +412,28 @@ class _ArtistDetailPageState extends State<ArtistDetailPage>
                   color: Colors.grey.withValues(alpha: 0.2),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                   child: Row(
                     children: [
-                      Text(
-                        '歌曲',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
+                      Expanded(
+                        child: Text(
+                          '歌曲',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
-                      const Spacer(),
-                      IconButton(
-                        icon: const Icon(Icons.shuffle),
-                        tooltip: '随机播放',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: songs.isEmpty
-                            ? null
-                            : () async {
-                                // 按队列上限拉满再随机
-                                final full = await _fetchFilledSongs();
-                                final shuffled = List<SongEntity>.from(full)
-                                  ..shuffle();
-                                await player.playQueue(shuffled, 0);
-                              },
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.play_arrow),
-                        tooltip: '顺序播放',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: songs.isEmpty
-                            ? null
-                            : () async {
-                                final full = await _fetchFilledSongs();
-                                await player.playQueue(full, 0);
-                              },
-                      ),
+                      MediaListHeader(
+                        compact: true,
+                  multiSelect: isMultiSelecting,
+                  isAllSelected: selectedCount == multiSelectSongs.length &&
+                      multiSelectSongs.isNotEmpty,
+                  selectedCount: selectedCount,
+                  totalCount: multiSelectSongs.length,
+                  onToggleSelectAll: toggleSelectAll,
+                  onSort: _showArtistSortSheet,
+                        onToggleMultiSelect: toggleMultiSelect,
+                        ),
                     ],
                   ),
                 ),
@@ -797,7 +830,7 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
         cancelMultiSelectOnBack: isMultiSelecting,
         onCancelMultiSelect: exitMultiSelect,
         appBar: AppTopBar(
-          title: isMultiSelecting ? '已选 $selectedCount 首' : _albumName,
+          title: isMultiSelecting ? '已选 $selectedCount 首' : '',
           leading: isMultiSelecting
               ? IconButton(
                   icon: const Icon(Icons.close_rounded),
@@ -835,16 +868,6 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
                         );
                       },
                     ),
-                  IconButton(
-                    tooltip: '更多',
-                    icon: const Icon(Icons.more_vert_rounded),
-                    onPressed: _showMoreSheet,
-                  ),
-                  MultiSelectToggleButton(
-                    enabled: false,
-                    onTap: toggleMultiSelect,
-                  ),
-                  const SizedBox(width: 8),
                 ],
         ),
         body: Watch.builder(
@@ -878,18 +901,13 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
               children: [
                 LibraryDetailHeader(
                   artwork: SizedBox(
-                    // 150% 缩放后的唱片盒需要额外的上下空间，避免挤压标题和歌名。
                     height: 350,
-                    child: OverflowBox(
-                      alignment: Alignment.center,
-                      minWidth: 380,
-                      maxWidth: 380,
-                      minHeight: 350,
-                      maxHeight: 350,
-                      child: PlayingSleeve(
+                    child: Center(
+                      child: _AlbumDetailSleeve(
                         size: 190,
-                        songIds: {for (final song in songs) song.id},
-                        trackTitles: songs.map((song) => song.title).toList(),
+                        coverId: (representative?.albumCoverId?.isNotEmpty ?? false)
+                            ? representative!.albumCoverId
+                            : representative?.coverId,
                         cover: representative != null
                             ? _AlbumHeaderCover(
                                 coverId: representative.albumCoverId,
@@ -898,6 +916,8 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
                                 radius: 0,
                               )
                             : ColoredBox(color: theme.cardColor),
+                        songIds: songs.map((song) => song.id).toSet(),
+                        trackTitles: songs.map((song) => song.title).toList(),
                       ),
                     ),
                   ),
@@ -907,6 +927,18 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
                   subtitle: artistLabel,
                   meta: infoText,
                 ),
+                LibraryPlaybackActions(
+                  enabled: songs.isNotEmpty,
+                  onPlay: () async {
+                    final full = await _fetchFilledSongs();
+                    await player.playQueue(full, 0);
+                  },
+                  onShuffle: () async {
+                    final full = await _fetchFilledSongs();
+                    final shuffled = List<SongEntity>.from(full)..shuffle();
+                    await player.playQueue(shuffled, 0);
+                  },
+                ),
                 Divider(
                   height: 1,
                   thickness: 0.5,
@@ -915,40 +947,27 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
                   color: Colors.grey.withValues(alpha: 0.2),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                   child: Row(
                     children: [
-                      Text(
-                        '歌曲',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
+                      Expanded(
+                        child: Text(
+                          '歌曲',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
-                      const Spacer(),
-                      IconButton(
-                        icon: const Icon(Icons.shuffle),
-                        tooltip: '随机播放',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: songs.isEmpty
-                            ? null
-                            : () async {
-                                // 按队列上限拉满再随机
-                                final full = await _fetchFilledSongs();
-                                final shuffled = List<SongEntity>.from(full)
-                                  ..shuffle();
-                                await player.playQueue(shuffled, 0);
-                              },
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.play_arrow),
-                        tooltip: '顺序播放',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: songs.isEmpty
-                            ? null
-                            : () async {
-                                final full = await _fetchFilledSongs();
-                                await player.playQueue(full, 0);
-                              },
+                      MediaListHeader(
+                        compact: true,
+                        multiSelect: isMultiSelecting,
+                        isAllSelected: selectedCount == multiSelectSongs.length &&
+                            multiSelectSongs.isNotEmpty,
+                        selectedCount: selectedCount,
+                        totalCount: multiSelectSongs.length,
+                        onToggleSelectAll: toggleSelectAll,
+                        onSort: _showMoreSheet,
+                        onToggleMultiSelect: toggleMultiSelect,
                       ),
                     ],
                   ),
@@ -1143,6 +1162,86 @@ class _AlbumGroup {
 
 /// 歌手头像：有歌手自身 coverId 时显示歌手图片，否则回退到代表性歌曲封面，
 /// 再不行显示首字母占位。头像为圆形（对齐歌手列表的 _ArtistAvatar）。
+/// 专辑详情页唱片盒：从当前专辑封面提取主色，异步完成后更新外壳配色。
+class _AlbumDetailSleeve extends StatefulWidget {
+  final double size;
+  final String? coverId;
+  final Widget cover;
+  final Set<String> songIds;
+  final List<String> trackTitles;
+
+  const _AlbumDetailSleeve({
+    required this.size,
+    required this.coverId,
+    required this.cover,
+    required this.songIds,
+    required this.trackTitles,
+  });
+
+  @override
+  State<_AlbumDetailSleeve> createState() => _AlbumDetailSleeveState();
+}
+
+class _AlbumDetailSleeveState extends State<_AlbumDetailSleeve> {
+  Color? _tint;
+  int _requestId = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _extractCoverColor();
+  }
+
+  @override
+  void didUpdateWidget(_AlbumDetailSleeve oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.coverId != widget.coverId) {
+      _tint = null;
+      _extractCoverColor();
+    }
+  }
+
+  Future<void> _extractCoverColor() async {
+    final coverId = widget.coverId;
+    final requestId = ++_requestId;
+    if (coverId == null || coverId.isEmpty) {
+      if (mounted) setState(() => _tint = null);
+      return;
+    }
+
+    final provider = CachedNetworkImageProvider(
+      FeiNiuApiClient.instance.coverUrl(
+        coverId,
+        size: FeiNiuApiClient.coverRequestSize,
+      ),
+      headers: FeiNiuApiClient.imageAuthHeaders(),
+    );
+
+    try {
+      final scheme = await ColorScheme.fromImageProvider(
+        provider: provider,
+        brightness: Theme.of(context).brightness,
+      );
+      if (!mounted || requestId != _requestId) return;
+      setState(() => _tint = scheme.primary);
+    } catch (_) {
+      // 封面加载或解码失败时保留唱片组件的主题默认配色。
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PlayingSleeve(
+      size: widget.size,
+      cover: widget.cover,
+      songIds: widget.songIds,
+      trackTitles: widget.trackTitles,
+      tint: _tint,
+      respectStreamlinedMode: true,
+    );
+  }
+}
+
 /// 专辑封面头部：有专辑自身 coverId 时显示专辑图片，否则回退到代表性歌曲封面。
 /// 圆角矩形（对齐专辑列表封面样式）。
 class _AlbumHeaderCover extends StatelessWidget {
