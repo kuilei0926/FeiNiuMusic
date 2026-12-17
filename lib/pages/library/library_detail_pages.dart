@@ -981,8 +981,8 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
               : [
                   if (widget.albumGuid != null)
                     IconButton(
-                      tooltip: '专辑播放设置',
-                      icon: const Icon(Icons.tune_rounded),
+                      tooltip: '片头片尾跳过设置',
+                      icon: const Icon(Icons.timer_outlined),
                       onPressed: _showAlbumPlaybackSkipSettings,
                     ),
                   if (widget.albumGuid != null)
