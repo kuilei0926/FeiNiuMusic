@@ -1236,7 +1236,7 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage>
           if (_multiSelect.value) _toggleMultiSelect();
         },
         appBar: AppTopBar(
-          title: '',
+          title: _multiSelect.value ? '已选 ${selectedCount} 首' : '',
           centerTitle: true,
           backgroundColor: Colors.transparent,
           elevation: 0,
@@ -1259,7 +1259,6 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage>
             final totalCount = _songs.value.length;
             final selectedCount = _selectedIds.value.length;
             final isAllSelected = totalCount > 0 && selectedCount == totalCount;
-            final playbackTotal = _total > totalCount ? _total : totalCount;
             final bottomInset =
                 MediaQuery.of(context).padding.bottom +
                 (_multiSelect.value ? 160 : 80);
@@ -1283,15 +1282,14 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage>
                     ),
                   )
                 : null;
-            // 多选时操作行固定在顶部（全选要随时够得着）；平时头部和操作行随列表滚动。
-            final leading = _multiSelect.value ? 0 : 1;
+            // 头部、播放操作和歌曲列表工具栏始终保留，方便随时退出多选。
+            final leading = 1;
             return _loading.value
                 ? const Center(child: CircularProgressIndicator())
                 : _songs.value.isEmpty
                 ? const Center(child: Text('歌单为空'))
                 : Column(
                     children: [
-                      if (_multiSelect.value && loadMore != null) loadMore,
                       Expanded(
                         child: ListView.builder(
                           controller: _scrollController,
@@ -1326,7 +1324,6 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage>
                                       ),
                                     ),
                                     title: widget.playlistName,
-                                    meta: '$playbackTotal 首',
                                   ),
                                   if (!_multiSelect.value)
                                     LibraryPlaybackActions(
