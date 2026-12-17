@@ -13,6 +13,8 @@
 
 #include "flutter/generated_plugin_registrant.h"
 #include "desktop_multi_window/desktop_multi_window_plugin.h"
+#include "screen_retriever_linux/screen_retriever_linux_plugin.h"
+#include "window_manager/window_manager_plugin.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
@@ -99,24 +101,32 @@ static void app_exit_method_call_cb(FlMethodChannel*, FlMethodCall* call,
 
 // 桌面歌词窗口的原生通道：window_manager 的 Linux 实现没有
 // setIgnoreMouseEvents，show() 也会抢焦点，这里自己实现。
+// setInputRegion 的参数是唯一接收鼠标的矩形 [x, y, 宽, 高]，其余部分点击
+// 穿透到下层窗口；null 恢复整窗接收。锁定歌词时只留小锁按钮，不用像其他
+// 平台那样轮询全局指针（Wayland 读不到全局指针，锁定后会无法解锁）。
 static void lyrics_method_call_cb(FlMethodChannel*, FlMethodCall* call,
                                   gpointer user_data) {
   GtkWidget* window = GTK_WIDGET(user_data);
   const gchar* method = fl_method_call_get_name(call);
   if (g_strcmp0(method, "showPassive") == 0) {
     gtk_widget_show(window);
-  } else if (g_strcmp0(method, "setIgnoreMouseEvents") == 0) {
+  } else if (g_strcmp0(method, "setInputRegion") == 0) {
     FlValue* args = fl_method_call_get_args(call);
-    if (args == nullptr || fl_value_get_type(args) != FL_VALUE_TYPE_BOOL) {
-      fl_method_call_respond_error(call, "INVALID_ARGUMENT", "Expected boolean",
-                                   nullptr, nullptr);
+    if (args == nullptr || fl_value_get_type(args) == FL_VALUE_TYPE_NULL) {
+      gtk_widget_input_shape_combine_region(window, nullptr);
+    } else if (fl_value_get_type(args) == FL_VALUE_TYPE_INT32_LIST &&
+               fl_value_get_length(args) == 4) {
+      const int32_t* values = fl_value_get_int32_list(args);
+      cairo_rectangle_int_t rect = {values[0], values[1], values[2], values[3]};
+      cairo_region_t* region = cairo_region_create_rectangle(&rect);
+      gtk_widget_input_shape_combine_region(window, region);
+      cairo_region_destroy(region);
+    } else {
+      fl_method_call_respond_error(call, "INVALID_ARGUMENT",
+                                   "Expected null or 4 integers", nullptr,
+                                   nullptr);
       return;
     }
-    // 空输入区域 = 点击全部穿透到下层窗口；nullptr 恢复整窗接收输入。
-    cairo_region_t* region =
-        fl_value_get_bool(args) ? cairo_region_create() : nullptr;
-    gtk_widget_input_shape_combine_region(window, region);
-    if (region != nullptr) cairo_region_destroy(region);
   } else {
     fl_method_call_respond_not_implemented(call, nullptr);
     return;
@@ -179,7 +189,18 @@ static void lyrics_window_created_cb(FlPluginRegistry* registry) {
   // 歌词窗口随播放进度反复显示，不能把键盘焦点从主窗口抢走。
   gtk_window_set_accept_focus(window, FALSE);
   gtk_window_set_focus_on_map(window, FALSE);
-  fl_register_plugins(registry);
+  // 只注册歌词窗口用到的插件，不能用 fl_register_plugins：tray_manager 用
+  // 全局变量记录菜单点击发给哪个引擎，在这里再注册一遍会让托盘的所有点击
+  // 都发到歌词窗口，主窗口收不到（托盘「退出」「显示主窗口」全部失灵）。
+  g_autoptr(FlPluginRegistrar) screen_retriever_registrar =
+      fl_plugin_registry_get_registrar_for_plugin(registry,
+                                                  "ScreenRetrieverLinuxPlugin");
+  screen_retriever_linux_plugin_register_with_registrar(
+      screen_retriever_registrar);
+  g_autoptr(FlPluginRegistrar) window_manager_registrar =
+      fl_plugin_registry_get_registrar_for_plugin(registry,
+                                                  "WindowManagerPlugin");
+  window_manager_plugin_register_with_registrar(window_manager_registrar);
 
   g_autoptr(FlPluginRegistrar) registrar =
       fl_plugin_registry_get_registrar_for_plugin(registry,

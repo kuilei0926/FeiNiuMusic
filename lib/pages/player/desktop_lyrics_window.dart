@@ -57,13 +57,25 @@ Future<void> _showWindow() async {
   await windowManager.show();
 }
 
+const _windowSize = Size(760, 112);
+const _lockInset = 8.0;
+const _lockSize = 40.0;
+
 /// 点击穿透开关。window_manager 的 Linux 实现没有 setIgnoreMouseEvents
-/// （调用会抛 MissingPluginException），Linux 走原生通道设置输入区域。
+/// （调用会抛 MissingPluginException），Linux 走原生通道设置输入区域：
+/// 穿透时只留小锁按钮那一块接收鼠标，其余点击交给下层窗口。
 Future<void> _setIgnoreMouseEvents(bool ignore) {
   if (Platform.isLinux) {
     return _desktopLyricsNativeChannel.invokeMethod<void>(
-      'setIgnoreMouseEvents',
-      ignore,
+      'setInputRegion',
+      ignore
+          ? Int32List.fromList([
+              (_windowSize.width - _lockInset - _lockSize).toInt(),
+              _lockInset.toInt(),
+              _lockSize.toInt(),
+              _lockSize.toInt(),
+            ])
+          : null,
     );
   }
   return windowManager.setIgnoreMouseEvents(ignore);
@@ -72,11 +84,10 @@ Future<void> _setIgnoreMouseEvents(bool ignore) {
 /// 第二个 Flutter 引擎中的桌面歌词窗口。
 Future<void> runDesktopLyricsWindow(WindowController controller) async {
   await windowManager.ensureInitialized();
-  const windowSize = Size(760, 112);
   final windowOptions = WindowOptions(
-    size: windowSize,
-    minimumSize: windowSize,
-    maximumSize: windowSize,
+    size: _windowSize,
+    minimumSize: _windowSize,
+    maximumSize: _windowSize,
     center: true,
     alwaysOnTop: true,
     // macOS 上 window_manager 把 skipTaskbar 实现为
@@ -235,8 +246,6 @@ class _DesktopLyricsSurface extends StatefulWidget {
 
 class _DesktopLyricsSurfaceState extends State<_DesktopLyricsSurface>
     with WindowListener {
-  static const _lockInset = 8.0;
-  static const _lockSize = 40.0;
   Timer? _savePositionTimer;
   Timer? _pointerTimer;
   bool _checkingPointer = false;
@@ -270,7 +279,9 @@ class _DesktopLyricsSurfaceState extends State<_DesktopLyricsSurface>
     if (widget.onLockChanged == null) return;
     _pointerTimer?.cancel();
     _pointerTimer = null;
-    if (_locked && !_hidden) {
+    // Linux 的小锁区域始终接收鼠标，悬停事件正常可用，不需要轮询；
+    // Wayland 也不提供全局指针位置，轮询会导致锁定后再也点不到小锁。
+    if (_locked && !_hidden && !Platform.isLinux) {
       // 穿透后 Flutter 收不到悬停事件，轮询屏幕指针以保留解锁按钮的点击能力。
       _pointerTimer = Timer.periodic(
         const Duration(milliseconds: 100),
@@ -292,6 +303,15 @@ class _DesktopLyricsSurfaceState extends State<_DesktopLyricsSurface>
     if (_checkingPointer) return;
     _checkingPointer = true;
     try {
+      if (Platform.isLinux) {
+        // 没有轮询兜底：等待期间锁定/显示状态变了，就按最新状态再设一次。
+        bool ignore;
+        do {
+          ignore = _locked && !_hidden;
+          await _setIgnoreMouse(ignore);
+        } while (mounted && ignore != (_locked && !_hidden));
+        return;
+      }
       if (!_locked || _hidden) {
         await _setIgnoreMouse(false);
         return;
