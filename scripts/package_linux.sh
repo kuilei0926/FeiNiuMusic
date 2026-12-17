@@ -39,7 +39,9 @@ done < "$root/pubspec.yaml"
 [[ -n $version ]] || fail 'Cannot read version from pubspec.yaml.'
 epoch=${SOURCE_DATE_EPOCH:-0}
 [[ $epoch =~ ^[0-9]+$ ]] || fail 'SOURCE_DATE_EPOCH must be a non-negative integer.'
-name="feiniumusic-${version}-preview-linux-x64"
+# CI 传入与其他平台一致的包名；本地打包用 pubspec 版本号。
+name=${PACKAGE_NAME:-feiniumusic-${version}-preview-linux-x64}
+[[ $name =~ ^[0-9A-Za-z][0-9A-Za-z.+_-]*$ ]] || fail "Invalid PACKAGE_NAME: $name"
 
 if $build; then
   (cd -- "$root" && flutter build linux --release)
@@ -125,6 +127,28 @@ for i in "${!libraries[@]}"; do
   fi
 done
 patchelf --set-rpath '$ORIGIN' "$stage/lib/libtray_manager_plugin.so"
+
+# Dart 按 libsqlite3.so 这个名字加载 SQLite，而它在 Debian/Ubuntu/Fedora 上只随
+# 开发包安装，普通用户的系统里没有。libflutter_linux_gtk.so 的 RUNPATH 是
+# $ORIGIN，放进 bundle/lib 就能找到。
+sqlite=''
+ldconfig_output=$(PATH="$PATH:/usr/sbin:/sbin" ldconfig -p) || fail 'ldconfig failed.'
+while IFS= read -r line; do
+  if [[ $line =~ ^[[:space:]]*libsqlite3\.so\.0[[:space:]]+\(.*x86-64.*\)[[:space:]]+=\>[[:space:]]+(/.+)$ ]]; then
+    sqlite=${BASH_REMATCH[1]}
+    break
+  fi
+done <<< "$ldconfig_output"
+[[ -n $sqlite ]] || fail 'Cannot find libsqlite3.so.0; install libsqlite3-0.'
+sqlite=$(readlink -f -- "$sqlite")
+printf 'Bundling libsqlite3.so from %s\n' "$sqlite"
+install -m 644 -- "$sqlite" "$stage/lib/libsqlite3.so"
+if [[ -f /usr/share/doc/libsqlite3-0/copyright ]]; then
+  install -D -m 644 -- /usr/share/doc/libsqlite3-0/copyright \
+    "$stage/share/doc/libsqlite3-0/copyright"
+else
+  missing_license 'Missing copyright for libsqlite3'
+fi
 
 # Include the full LGPL/GPL texts used by the five packages' copyright notices.
 for license in LGPL-2 LGPL-2.1 LGPL-3 GPL-2 GPL-3; do
