@@ -115,7 +115,7 @@ extension ProbeCandidateGroupX on ProbeCandidateGroup {
     ProbeCandidateGroup.internal => '局域网内直连，延迟最低',
     ProbeCandidateGroup.publicIPv6 => '公网 IPv6 直连',
     ProbeCandidateGroup.publicIPv4 => '公网 IPv4 直连',
-    ProbeCandidateGroup.p2p => 'UDP 打洞直连，支持音频流和拖动进度',
+    ProbeCandidateGroup.p2p => 'UDP 打洞直连',
     ProbeCandidateGroup.relay => '中继转发，兜底链路',
   };
 }
