@@ -53,13 +53,9 @@ class _PlaylistsPageState extends State<PlaylistsPage>
   late final _sortMode = createSignal('name');
   late final _ascending = createSignal(true);
   late final _loadingMore = createSignal(false);
-  late final _filteredPlaylists = createSignal<List<FeiNiuPlaylist>>([]);
   late final _gridColumns = createSignal(2);
   List<FeiNiuPlaylist> _allPlaylists = [];
   final ScrollController _scrollController = ScrollController();
-  final TextEditingController _searchController = TextEditingController();
-  String _searchQuery = '';
-  bool _searchVisible = false;
 
   static const int _pageSize = 100;
   int _currentPage = 1;
@@ -144,7 +140,6 @@ class _PlaylistsPageState extends State<PlaylistsPage>
   @override
   void dispose() {
     _scrollController.dispose();
-    _searchController.dispose();
     super.dispose();
   }
 
@@ -301,7 +296,6 @@ class _PlaylistsPageState extends State<PlaylistsPage>
 
     if (_sortMode.value == 'custom') {
       _playlists.value = playlists;
-      _applySearch();
       return;
     }
 
@@ -322,18 +316,6 @@ class _PlaylistsPageState extends State<PlaylistsPage>
       _playlists.value = playlists.reversed.toList();
     } else {
       _playlists.value = playlists;
-    }
-    _applySearch();
-  }
-
-  void _applySearch() {
-    if (_searchQuery.isEmpty) {
-      _filteredPlaylists.value = _playlists.value;
-    } else {
-      final q = _searchQuery.toLowerCase();
-      _filteredPlaylists.value = _playlists.value.where((p) {
-        return p.name.toLowerCase().contains(q);
-      }).toList();
     }
   }
 
@@ -689,19 +671,6 @@ class _PlaylistsPageState extends State<PlaylistsPage>
               onPressed: _createPlaylist,
             ),
             SortActionButton(onTap: _showSortSheet),
-            IconButton(
-              icon: Icon(_searchVisible ? Icons.search_off : Icons.search),
-              onPressed: () {
-                setState(() {
-                  _searchVisible = !_searchVisible;
-                  if (!_searchVisible) {
-                    _searchController.clear();
-                    _searchQuery = '';
-                    _applySearch();
-                  }
-                });
-              },
-            ),
             const SizedBox(width: 8),
           ],
         ),
@@ -716,50 +685,13 @@ class _PlaylistsPageState extends State<PlaylistsPage>
             : null,
         body: Column(
           children: [
-            if (_searchVisible)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-                child: TextField(
-                  controller: _searchController,
-                  autofocus: true,
-                  onChanged: (v) {
-                    setState(() => _searchQuery = v);
-                    _applySearch();
-                  },
-                  decoration: InputDecoration(
-                    hintText: '搜索歌单...',
-                    prefixIcon: const Icon(Icons.search, size: 20),
-                    suffixIcon: _searchQuery.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(Icons.clear, size: 18),
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() => _searchQuery = '');
-                              _applySearch();
-                            },
-                          )
-                        : null,
-                    filled: true,
-                    fillColor: Theme.of(context).appPanelColor,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    border: const OutlineInputBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(20)),
-                      borderSide: BorderSide.none,
-                    ),
-                    isDense: true,
-                  ),
-                ),
-              ),
             Expanded(
               child: Watch.builder(
                 builder: (context) => RefreshIndicator(
                   onRefresh: _load,
                   child: _loading.value
                       ? const Center(child: CircularProgressIndicator())
-                      : _filteredPlaylists.value.isEmpty
+                      : _playlists.value.isEmpty
                       ? ListView(
                           physics: const AlwaysScrollableScrollPhysics(),
                           children: const [
