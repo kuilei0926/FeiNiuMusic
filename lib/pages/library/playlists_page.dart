@@ -662,7 +662,7 @@ class _PlaylistsPageState extends State<PlaylistsPage>
           actions: [
             IconButton(
               tooltip: '导入歌单',
-              icon: const Icon(Icons.playlist_add_rounded),
+              icon: const Icon(Icons.file_download_outlined),
               onPressed: _importPlaylist,
             ),
             IconButton(
