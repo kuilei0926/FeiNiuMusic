@@ -779,6 +779,14 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
       isScrollControlled: true,
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) {
+          String formatSkipDuration(int seconds) {
+            final minutes = seconds ~/ 60;
+            final remainingSeconds = seconds % 60;
+            if (minutes == 0) return '$remainingSeconds 秒';
+            if (remainingSeconds == 0) return '$minutes 分钟';
+            return '$minutes 分 $remainingSeconds 秒';
+          }
+
           Widget durationSetting({
             required String title,
             required String description,
@@ -794,7 +802,7 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
                       child: Text(title, style: Theme.of(context).textTheme.titleSmall),
                     ),
                     Text(
-                      value == 0 ? '关闭' : '$value 秒',
+                      value == 0 ? '关闭' : formatSkipDuration(value),
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.primary,
                         fontWeight: FontWeight.w600,
@@ -813,7 +821,7 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
                   min: 0,
                   max: AlbumPlaybackSkipSettings.maxSeconds.toDouble(),
                   divisions: AlbumPlaybackSkipSettings.maxSeconds,
-                  label: '$value 秒',
+                  label: formatSkipDuration(value),
                   onChanged: (next) => onChanged(next.round()),
                 ),
               ],
