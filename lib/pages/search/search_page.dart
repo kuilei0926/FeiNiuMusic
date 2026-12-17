@@ -390,33 +390,31 @@ class _SearchPageState extends State<SearchPage> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _buildCategoryChip(
-                      SearchCategory.all,
-                      '全部',
-                      Icons.apps_rounded,
-                    ),
-                    _buildCategoryChip(
-                      SearchCategory.song,
-                      '歌曲',
-                      Icons.music_note_rounded,
-                    ),
-                    _buildCategoryChip(
-                      SearchCategory.album,
-                      '专辑',
-                      Icons.album_rounded,
-                    ),
-                    _buildCategoryChip(
-                      SearchCategory.artist,
-                      '歌手',
-                      Icons.person_rounded,
-                    ),
-                  ],
-                ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _buildCategoryChip(
+                    SearchCategory.all,
+                    '全部',
+                    Icons.apps_rounded,
+                  ),
+                  _buildCategoryChip(
+                    SearchCategory.song,
+                    '歌曲',
+                    Icons.music_note_rounded,
+                  ),
+                  _buildCategoryChip(
+                    SearchCategory.album,
+                    '专辑',
+                    Icons.album_rounded,
+                  ),
+                  _buildCategoryChip(
+                    SearchCategory.artist,
+                    '歌手',
+                    Icons.person_rounded,
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 4),
@@ -440,7 +438,7 @@ class _SearchPageState extends State<SearchPage> {
         : colors.onSurfaceVariant;
 
     return Padding(
-      padding: const EdgeInsets.only(right: 10),
+      padding: EdgeInsets.zero,
       child: Material(
         color: selected
             ? colors.primaryContainer
@@ -452,7 +450,7 @@ class _SearchPageState extends State<SearchPage> {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             curve: Curves.easeOut,
-            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
@@ -467,10 +465,10 @@ class _SearchPageState extends State<SearchPage> {
               children: [
                 Icon(
                   icon,
-                  size: 17,
+                  size: 16,
                   color: selected ? colors.primary : foreground,
                 ),
-                const SizedBox(width: 7),
+                const SizedBox(width: 4),
                 Text(
                   label,
                   style: theme.textTheme.labelLarge?.copyWith(
@@ -480,7 +478,7 @@ class _SearchPageState extends State<SearchPage> {
                   ),
                 ),
                 if (selected) ...[
-                  const SizedBox(width: 5),
+                  const SizedBox(width: 3),
                   Icon(Icons.check_rounded, size: 14, color: colors.primary),
                 ],
               ],
