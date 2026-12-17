@@ -1170,6 +1170,12 @@ class _SongEditPageState extends State<SongEditPage> {
                 ),
               ),
               const Spacer(),
+              if (_canEditLyrics)
+                TextButton.icon(
+                  onPressed: _lyricsLoading || _lyricsSaving ? null : _importLyrics,
+                  icon: const Icon(Icons.file_open_outlined, size: 18),
+                  label: const Text('导入 LRC'),
+                ),
               if (!LyricCompanionSettings.enabled.value)
                 Text(
                   '未启用服务端增强',
@@ -1255,6 +1261,55 @@ class _SongEditPageState extends State<SongEditPage> {
   /// 跳转到元数据匹配页开启歌词修改。
   void _openLyricCompanionSettings() {
     Navigator.of(context).pushNamed(AppRoutes.metadataMatchSettings);
+  }
+
+  /// 从本地导入 LRC 歌词，填入编辑框后由页面主保存按钮统一写入。
+  Future<void> _importLyrics() async {
+    if (!_canEditLyrics || _lyricsLoading || _lyricsSaving) return;
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['lrc'],
+        allowMultiple: false,
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty || !mounted) return;
+
+      final file = result.files.single;
+      final bytes = file.bytes ??
+          (file.path != null ? await File(file.path!).readAsBytes() : null);
+      if (bytes == null || bytes.isEmpty) {
+        AppToast.show(context, '无法读取所选 LRC 文件', type: ToastType.error);
+        return;
+      }
+
+      // LRC 通常为 UTF-8；移除 UTF-8 BOM，保留原始时间标签及换行。
+      var content = utf8.decode(bytes, allowMalformed: false);
+      if (content.startsWith('\uFEFF')) {
+        content = content.substring(1);
+      }
+      content = content.replaceAll('\r\n', '\n').replaceAll('\r', '\n').trim();
+      if (content.isEmpty ||
+          !RegExp(r'\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?\]').hasMatch(content)) {
+        AppToast.show(context, '文件内容不是有效的 LRC 歌词', type: ToastType.error);
+        return;
+      }
+
+      setState(() {
+        _lyricsController.text = content;
+        _lyricsDirty = true;
+      });
+      AppToast.show(context, '已导入 ' + file.name + '，点击保存后生效');
+    } on FormatException {
+      if (mounted) {
+        AppToast.show(context, 'LRC 文件编码不受支持，请使用 UTF-8 编码', type: ToastType.error);
+      }
+    } catch (e) {
+      debugPrint('[SongEditPage] import lyrics error: $e');
+      if (mounted) {
+        AppToast.show(context, '导入歌词失败：$e', type: ToastType.error);
+      }
+    }
   }
 
   /// 从 FnMusicEnhance 读取当前歌词。
