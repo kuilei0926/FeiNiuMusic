@@ -1,0 +1,72 @@
+name: Android ARM64 CI
+
+on:
+  push:
+    branches-ignore:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-arm64-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PUB_HOSTED_URL: https://pub.flutter-io.cn
+  FLUTTER_VERSION: 3.47.9
+
+jobs:
+  build-android-arm64:
+    name: Build Android arm64-v8a APK
+    if: github.repository == 'kuilei0926/FeiNiuMusic'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+
+      - uses: subosito/flutter-action@v2.24.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Resolve dependencies
+        run: flutter pub get
+
+      - name: Prepare Android arm64 P2P core
+        run: dart run tool/fetch_p2p_core.dart --target android --arch arm64
+
+      # 部分插件在编译期仍引用 android-arm 引擎文件，按项目现有构建流程预下载 Android 引擎。
+      - name: Precache Android engine
+        run: flutter precache --android
+
+      - name: Build Android arm64-v8a APK
+        run: |
+          flutter build apk --release --split-per-abi \
+            --target-platform android-arm64 \
+            --android-project-arg p2pAndroidAbis=arm64-v8a
+          mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk FeiNiuMusic-Android-arm64-v8a.apk
+
+      - name: Verify ARM64 P2P core
+        run: |
+          unzip -Z1 FeiNiuMusic-Android-arm64-v8a.apk \
+            | grep -Fxq "lib/arm64-v8a/libgojni.so" || {
+              echo "::error::P2P core libgojni.so is missing from the ARM64 APK"
+              exit 1
+            }
+
+      # 仅保存 CI 构建产物，不创建 Release、不推送到任何仓库。
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FeiNiuMusic-Android-arm64-v8a-${{ github.run_id }}
+          path: FeiNiuMusic-Android-arm64-v8a.apk
+          if-no-files-found: error
+          retention-days: 14
