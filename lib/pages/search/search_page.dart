@@ -71,6 +71,9 @@ class _SearchPageState extends State<SearchPage> {
     _searchDebounce?.cancel();
     _searchCancelToken?.cancel();
     _searchToken++;
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
     setState(() {
       _query = value;
       _songs = [];
@@ -155,6 +158,9 @@ class _SearchPageState extends State<SearchPage> {
         _songs = [];
         _albums = [];
         _artists = [];
+        _songPage = 1;
+        _songTotal = 0;
+        _loadingMoreSongs = false;
         _searching = false;
       });
     }
