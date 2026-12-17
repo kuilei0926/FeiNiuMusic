@@ -199,6 +199,8 @@ class BackendMatchClient {
   static const String _matchRefreshAlbumCoversPath =
       '/music/api/v1/match/refresh-album-covers';
   static const String _playlistImportPath = '/music/api/v1/playlist/import';
+  static const String _playlistRefreshMissingPath =
+      '/music/api/v1/playlist/refresh-missing';
 
   Dio _dio = Dio(
     BaseOptions(
@@ -571,6 +573,46 @@ class BackendMatchClient {
     }
     final payload = data['data'];
     return payload is Map<String, dynamic> ? payload : const {};
+  }
+
+
+  /// 刷新指定歌单中的失效歌曲，将唯一匹配到的占位曲目重新关联到真实曲目。
+  Future<Map<String, int>> refreshMissingPlaylistTracks(
+    String playlistGuid,
+  ) async {
+    final base = baseUrl;
+    if (base == null) throw StateError('未配置服务器地址');
+    final Map<String, dynamic> data;
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '$base$_playlistRefreshMissingPath',
+        data: {'playlistGuid': playlistGuid},
+        options: Options(
+          headers: {..._authHeaders(), 'Content-Type': 'application/json'},
+          sendTimeout: const Duration(minutes: 1),
+          receiveTimeout: const Duration(minutes: 5),
+        ),
+      );
+      data = response.data ?? const {};
+    } on DioException catch (e) {
+      throw Exception(companionErrorText(e));
+    }
+    if (data['code'] != 0) {
+      throw Exception(data['msg'] as String? ?? '刷新失效歌曲失败');
+    }
+    final payload = data['data'];
+    if (payload is! Map<String, dynamic>) {
+      throw const FormatException('刷新失效歌曲响应格式错误');
+    }
+    int value(String key) => (payload[key] as num?)?.toInt() ?? 0;
+    return {
+      'total': value('total'),
+      'matched': value('matched'),
+      'ambiguous': value('ambiguous'),
+      'unmatched': value('unmatched'),
+      'cleaned': value('cleaned'),
+      'retained': value('retained'),
+    };
   }
 
   Map<String, String> _authHeaders() {

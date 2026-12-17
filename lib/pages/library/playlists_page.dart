@@ -426,6 +426,39 @@ class _PlaylistsPageState extends State<PlaylistsPage>
     await _load();
   }
 
+
+  Future<void> _refreshMissingTracks(FeiNiuPlaylist playlist) async {
+    if (!BackendMatchClient.instance.available) {
+      AppToast.show(context, '服务端增强不可达，无法刷新失效歌曲', type: ToastType.error);
+      return;
+    }
+    AppToast.show(context, '正在重新匹配失效歌曲…');
+    try {
+      final result = await BackendMatchClient.instance
+          .refreshMissingPlaylistTracks(playlist.guid);
+      if (!mounted) return;
+      final matched = result['matched'] ?? 0;
+      final ambiguous = result['ambiguous'] ?? 0;
+      final unmatched = result['unmatched'] ?? 0;
+      final cleaned = result['cleaned'] ?? 0;
+      final retained = result['retained'] ?? 0;
+      AppToast.show(
+        context,
+        '刷新完成：成功恢复 $matched 首'
+        '${cleaned > 0 ? '，清理占位歌曲 $cleaned 首' : ''}'
+        '${retained > 0 ? '，$retained 首因仍被其他数据引用而保留' : ''}'
+        '${ambiguous > 0 ? '，有 $ambiguous 首存在多个匹配项' : ''}'
+        '${unmatched > 0 ? '，$unmatched 首仍未找到' : ''}',
+        type: ToastType.success,
+      );
+      await _load(forceRefresh: true);
+    } catch (e) {
+      debugPrint('[PlaylistsPage] refresh missing tracks error: $e');
+      if (!mounted) return;
+      AppToast.show(context, '刷新失效歌曲失败：$e', type: ToastType.error);
+    }
+  }
+
   Future<void> _purgeInvalidTracks(FeiNiuPlaylist playlist) async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -461,6 +494,14 @@ class _PlaylistsPageState extends State<PlaylistsPage>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              AppListTile(
+                leading: const Icon(Icons.refresh_rounded),
+                title: '刷新失效歌曲',
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _refreshMissingTracks(playlist);
+                },
+              ),
               AppListTile(
                 leading: const Icon(Icons.cleaning_services_rounded),
                 title: '清除无效歌曲',
