@@ -542,7 +542,8 @@ class _SearchPageState extends State<SearchPage> {
           _SectionCard(
             title: '歌曲',
             child: Column(
-              children: (_category == SearchCategory.all
+              children: [
+                ...(_category == SearchCategory.all
                       ? _songs.take(5).toList()
                       : _songs)
                   .asMap()
@@ -583,6 +584,7 @@ class _SearchPageState extends State<SearchPage> {
                   padding: EdgeInsets.symmetric(vertical: 16),
                   child: Center(child: CircularProgressIndicator()),
                 ),
+              ],
             ),
           ),
 
@@ -593,7 +595,8 @@ class _SearchPageState extends State<SearchPage> {
           _SectionCard(
             title: '专辑',
             child: Column(
-              children: (_category == SearchCategory.all
+              children: [
+                ...(_category == SearchCategory.all
                       ? _albums.take(5)
                       : _albums)
                   .map((album) {
@@ -645,6 +648,7 @@ class _SearchPageState extends State<SearchPage> {
                   padding: EdgeInsets.symmetric(vertical: 16),
                   child: Center(child: CircularProgressIndicator()),
                 ),
+              ],
             ),
           ),
 
@@ -655,7 +659,8 @@ class _SearchPageState extends State<SearchPage> {
           _SectionCard(
             title: '歌手',
             child: Column(
-              children: (_category == SearchCategory.all
+              children: [
+                ...(_category == SearchCategory.all
                       ? _artists.take(5)
                       : _artists)
                   .map((artist) {
@@ -712,6 +717,7 @@ class _SearchPageState extends State<SearchPage> {
                   padding: EdgeInsets.symmetric(vertical: 16),
                   child: Center(child: CircularProgressIndicator()),
                 ),
+              ],
             ),
           ),
       ],
