@@ -1236,7 +1236,7 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage>
           if (_multiSelect.value) _toggleMultiSelect();
         },
         appBar: AppTopBar(
-          title: _multiSelect.value ? '已选 ${selectedCount} 首' : '',
+          title: '',
           centerTitle: true,
           backgroundColor: Colors.transparent,
           elevation: 0,
@@ -1254,8 +1254,7 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage>
           builder: (context) {
             final canReorder =
                 _multiSelect.value && _sortKey.value == 'default';
-            // 全选按已加载歌曲数判断（未加载的无法选中）；
-            // 头部播放计数用歌单真实总数（服务端 total），分页时仍显示完整数量。
+            // 全选按已加载歌曲数判断（未加载的无法选中）。
             final totalCount = _songs.value.length;
             final selectedCount = _selectedIds.value.length;
             final isAllSelected = totalCount > 0 && selectedCount == totalCount;
@@ -1269,7 +1268,7 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage>
                       children: [
                         LoadMoreCountText(
                           text:
-                              '已加载 ${_songs.value.length} / 共 $_total 首',
+                              '已加载 ${_songs.value.length} 首 · 点击加载更多',
                           style: TextStyle(
                             color: Theme.of(
                               context,
