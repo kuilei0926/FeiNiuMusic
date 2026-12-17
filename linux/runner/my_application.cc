@@ -2,6 +2,7 @@
 
 #include <flutter_linux/flutter_linux.h>
 #include <pango/pangocairo.h>
+#include <unistd.h>
 
 #include <algorithm>
 #include <string>
@@ -18,6 +19,9 @@ struct _MyApplication {
   char** dart_entrypoint_arguments;
   FlMethodChannel* system_fonts_channel;
   FlMethodChannel* tray_channel;
+  FlMethodChannel* app_exit_channel;
+  gboolean app_exit_ready;
+  gboolean exiting;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -36,7 +40,61 @@ static void window_added_cb(GtkApplication* application, GtkWindow* window,
   // 所以必须在 realize 之前就去掉边框。
   if (g_list_length(gtk_application_get_windows(application)) > 1) {
     gtk_window_set_decorated(window, FALSE);
+    // 子窗口的引擎单独销毁会让 Flutter 的任务队列访问已释放的内存；
+    // 歌词窗口只由应用自己显示/隐藏，不接受窗口管理器的关闭请求
+    // （GNOME「退出」会给每个窗口都发关闭）。
+    g_signal_connect(window, "delete-event", G_CALLBACK(gtk_true), nullptr);
   }
+}
+
+// 退出时不走 GTK 的逐个销毁窗口/引擎：mpv 线程还会回调已经关闭的 Dart
+// isolate，子窗口引擎的销毁也会访问已释放的任务队列，两者都会在退出时崩溃。
+// 和 macOS 一样先让 Dart 释放播放器并保存播放状态，然后直接结束进程。
+static void prepare_for_exit_cb(GObject* object, GAsyncResult* result,
+                                gpointer) {
+  g_autoptr(GError) error = nullptr;
+  g_autoptr(FlMethodResponse) response = fl_method_channel_invoke_method_finish(
+      FL_METHOD_CHANNEL(object), result, &error);
+  if (response == nullptr) {
+    g_warning("prepareForExit failed: %s", error->message);
+  } else if (!FL_IS_METHOD_SUCCESS_RESPONSE(response)) {
+    g_warning("prepareForExit did not succeed");
+  }
+  _exit(0);
+}
+
+static gboolean exit_timeout_cb(gpointer) {
+  g_warning("prepareForExit timed out");
+  _exit(0);
+  return G_SOURCE_REMOVE;
+}
+
+// 在 window_manager 之后运行：它拦下关闭（隐藏到托盘）时这里不会被调用。
+static gboolean main_window_delete_cb(GtkWidget*, GdkEvent*,
+                                      gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  if (self->exiting) return TRUE;
+  self->exiting = TRUE;
+  for (GList* link = gtk_application_get_windows(GTK_APPLICATION(self));
+       link != nullptr; link = link->next) {
+    gtk_widget_hide(GTK_WIDGET(link->data));
+  }
+  if (!self->app_exit_ready) _exit(0);
+  fl_method_channel_invoke_method(self->app_exit_channel, "prepareForExit",
+                                  nullptr, nullptr, prepare_for_exit_cb,
+                                  nullptr);
+  g_timeout_add_seconds(5, exit_timeout_cb, nullptr);
+  return TRUE;
+}
+
+static void app_exit_method_call_cb(FlMethodChannel*, FlMethodCall* call,
+                                    gpointer user_data) {
+  if (g_strcmp0(fl_method_call_get_name(call), "ready") != 0) {
+    fl_method_call_respond_not_implemented(call, nullptr);
+    return;
+  }
+  MY_APPLICATION(user_data)->app_exit_ready = TRUE;
+  fl_method_call_respond_success(call, nullptr, nullptr);
 }
 
 // 桌面歌词窗口的原生通道：window_manager 的 Linux 实现没有
@@ -248,6 +306,16 @@ static void my_application_activate(GApplication* application) {
   fl_method_channel_set_method_call_handler(self->tray_channel,
                                             tray_method_call_cb, nullptr,
                                             nullptr);
+  g_autoptr(FlStandardMethodCodec) app_exit_codec =
+      fl_standard_method_codec_new();
+  g_clear_object(&self->app_exit_channel);
+  self->app_exit_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "com.feiniu.music/app_exit", FL_METHOD_CODEC(app_exit_codec));
+  fl_method_channel_set_method_call_handler(
+      self->app_exit_channel, app_exit_method_call_cb, self, nullptr);
+  g_signal_connect_after(window, "delete-event",
+                         G_CALLBACK(main_window_delete_cb), self);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -307,6 +375,7 @@ static void my_application_dispose(GObject* object) {
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_object(&self->system_fonts_channel);
   g_clear_object(&self->tray_channel);
+  g_clear_object(&self->app_exit_channel);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 

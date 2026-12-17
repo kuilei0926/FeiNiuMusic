@@ -72,7 +72,8 @@ Future<void> main(List<String> args) async {
     await DebugLogService.instance.setEnabled(true);
   }
   unawaited(_recordLastExitReport());
-  if (Platform.isMacOS) {
+  // Linux 也由原生在退出前等待播放器释放，见 linux/runner/my_application.cc。
+  if (Platform.isMacOS || Platform.isLinux) {
     await MacosAppExitService(
       prepareForExit: () => PlayerService.instance.prepareForExit(),
     ).init();
