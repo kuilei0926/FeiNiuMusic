@@ -440,9 +440,13 @@ class _PlaylistsPageState extends State<PlaylistsPage>
       final matched = result['matched'] ?? 0;
       final ambiguous = result['ambiguous'] ?? 0;
       final unmatched = result['unmatched'] ?? 0;
+      final cleaned = result['cleaned'] ?? 0;
+      final retained = result['retained'] ?? 0;
       AppToast.show(
         context,
         '刷新完成：成功恢复 $matched 首'
+        '${cleaned > 0 ? '，清理占位歌曲 $cleaned 首' : ''}'
+        '${retained > 0 ? '，$retained 首因仍被其他数据引用而保留' : ''}'
         '${ambiguous > 0 ? '，有 $ambiguous 首存在多个匹配项' : ''}'
         '${unmatched > 0 ? '，$unmatched 首仍未找到' : ''}',
         type: ToastType.success,

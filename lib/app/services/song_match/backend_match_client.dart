@@ -610,6 +610,8 @@ class BackendMatchClient {
       'matched': value('matched'),
       'ambiguous': value('ambiguous'),
       'unmatched': value('unmatched'),
+      'cleaned': value('cleaned'),
+      'retained': value('retained'),
     };
   }
 
