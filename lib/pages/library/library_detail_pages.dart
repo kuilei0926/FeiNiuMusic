@@ -482,6 +482,7 @@ class _ArtistDetailPageState extends State<ArtistDetailPage>
                             isScrollControlled: true,
                             builder: (_) => SongDetailSheet(
                               song: song,
+                              onUpdated: (_) => _load(),
                               onOpenArtist: (artistName) {
                                 Navigator.of(context).push(
                                   buildAppPageRoute(
@@ -1035,6 +1036,7 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
                             isScrollControlled: true,
                             builder: (_) => SongDetailSheet(
                               song: song,
+                              onUpdated: (_) => _load(),
                               onOpenArtist: (artistName) {
                                 Navigator.of(context).push(
                                   buildAppPageRoute(

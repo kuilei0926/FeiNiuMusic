@@ -1055,7 +1055,10 @@ class _GenreDetailPageState extends State<GenreDetailPage>
                             context: context,
                             backgroundColor: Colors.transparent,
                             isScrollControlled: true,
-                            builder: (_) => SongDetailSheet(song: song),
+                            builder: (_) => SongDetailSheet(
+                              song: song,
+                              onUpdated: (_) => _load(),
+                            ),
                           );
                         },
                   child: Padding(

@@ -363,7 +363,10 @@ class _SearchPageState extends State<SearchPage> {
                       context: context,
                       backgroundColor: Colors.transparent,
                       isScrollControlled: true,
-                      builder: (_) => SongDetailSheet(song: song),
+                      builder: (_) => SongDetailSheet(
+                        song: song,
+                        onUpdated: (_) => _runSearch(),
+                      ),
                     );
                   },
                 );
