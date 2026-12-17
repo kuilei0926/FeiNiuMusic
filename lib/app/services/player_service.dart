@@ -32,6 +32,7 @@ import 'stats_service.dart';
 import 'listening_recorder_service.dart';
 import 'volume_schedule_service.dart';
 import '../state/settings_state.dart';
+import '../state/album_playback_skip_state.dart';
 import '../state/song_state.dart';
 import '../../components/feedback/app_toast.dart';
 export '../state/player_state.dart';
@@ -253,6 +254,10 @@ class PlayerService with WidgetsBindingObserver {
   Timer? _snapshotTimer;
   int _prefetchTriggeredIndex = -1;
   bool _recoveringCurrentSource = false;
+
+  /// 当前歌曲的专辑片头/片尾跳过只在本次播放周期内各执行一次。
+  String? _albumIntroSkipAppliedSongId;
+  String? _albumOutroSkipTriggeredSongId;
 
   /// roam 追加请求串行化：>0 表示有请求进行中或待处理
   int _roamAppendQueuedCount = 0;
@@ -625,6 +630,63 @@ class PlayerService with WidgetsBindingObserver {
     };
   }
 
+  /// 按当前歌曲所属专辑应用片头/片尾跳过设置。
+  Future<void> _maybeApplyAlbumPlaybackSkip(Duration currentPosition) async {
+    final song = currentSong.value;
+    final albumGuid = song?.albumGuid;
+    if (song == null || albumGuid == null || albumGuid.isEmpty ||
+        isCasting.value || _isSeeking) {
+      return;
+    }
+
+    final songId = song.id;
+    final settings = await AlbumPlaybackSkipSettings.get(albumGuid);
+    if (currentSong.value?.id != songId || isCasting.value || _isSeeking) {
+      return;
+    }
+
+    final knownDuration = duration.value ??
+        ((song.durationMs ?? 0) > 0
+            ? Duration(milliseconds: song.durationMs!)
+            : null);
+
+    // 首次位置事件即标记，避免手动拖回开头时重复跳过；恢复到中途播放也不会误跳。
+    if (_albumIntroSkipAppliedSongId != songId) {
+      _albumIntroSkipAppliedSongId = songId;
+      final introSeconds = settings.introSeconds;
+      if (introSeconds > 0 && currentPosition < const Duration(seconds: 1)) {
+        var targetSeconds = introSeconds;
+        final outroSeconds = settings.outroSeconds;
+        if (knownDuration != null && outroSeconds > 0) {
+          final maxTarget = (knownDuration.inSeconds - outroSeconds - 1)
+              .clamp(0, 180)
+              .toInt();
+          targetSeconds = targetSeconds.clamp(0, maxTarget).toInt();
+        } else if (knownDuration != null) {
+          targetSeconds = targetSeconds
+              .clamp(0, max(0, knownDuration.inSeconds - 1))
+              .toInt();
+        }
+        if (targetSeconds > 0) {
+          _debugLog('album intro skip ${song.title}: ${targetSeconds}s');
+          await seek(Duration(seconds: targetSeconds));
+          return;
+        }
+      }
+    }
+
+    final outroSeconds = settings.outroSeconds;
+    if (outroSeconds <= 0 || knownDuration == null ||
+        _albumOutroSkipTriggeredSongId == songId) {
+      return;
+    }
+    if (currentPosition >= knownDuration - Duration(seconds: outroSeconds)) {
+      _albumOutroSkipTriggeredSongId = songId;
+      _debugLog('album outro skip ${song.title}: ${outroSeconds}s');
+      await next();
+    }
+  }
+
   /// 订阅一个引擎的归一化流。每个处理器开头用 `identical(engine, _activeEngine)`
   /// 守卫：只有当前活跃引擎的事件才驱动状态，闲置引擎的静止事件
   /// （position 0 / playing false）不会覆盖 UI。
@@ -660,7 +722,15 @@ class PlayerService with WidgetsBindingObserver {
         _failSkipStreak = 0;
         _engineRebuiltForThisStreak = false;
       }
+      final previousPosition = position.value;
+      if (value < const Duration(seconds: 1) &&
+          previousPosition >= const Duration(seconds: 1)) {
+        // 同一首歌循环重播或用户拖回开头时，允许新一轮片头/片尾跳过。
+        _albumIntroSkipAppliedSongId = null;
+        _albumOutroSkipTriggeredSongId = null;
+      }
       position.value = value;
+      unawaited(_maybeApplyAlbumPlaybackSkip(value));
       _maybePrefetchByRemaining(value);
       _emitSnapshot();
     });
@@ -3980,7 +4050,11 @@ class PlayerService with WidgetsBindingObserver {
       final song = list[idx];
       final previousSongId = currentSong.value?.id;
       final songChanged = previousSongId != song.id;
-      if (songChanged) playbackTranscodeCodec.value = null;
+      if (songChanged) {
+        playbackTranscodeCodec.value = null;
+        _albumIntroSkipAppliedSongId = null;
+        _albumOutroSkipTriggeredSongId = null;
+      }
       currentSong.value = song;
       StreamCacheService.instance.currentSongId = song.id;
       if (songChanged) {

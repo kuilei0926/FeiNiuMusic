@@ -14,6 +14,7 @@ import '../../app/services/player_service.dart';
 
 import '../../app/state/settings_lyric_companion.dart';
 import '../../app/state/settings_playback_state.dart';
+import '../../app/state/album_playback_skip_state.dart';
 import '../../app/state/song_state.dart';
 import '../../components/index.dart';
 import '../../components/player/sleeve_artwork.dart';
@@ -764,6 +765,134 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
     );
   }
 
+  Future<void> _showAlbumPlaybackSkipSettings() async {
+    final albumGuid = widget.albumGuid;
+    if (albumGuid == null || albumGuid.isEmpty) return;
+    final current = await AlbumPlaybackSkipSettings.get(albumGuid);
+    if (!mounted) return;
+    var introSeconds = current.introSeconds;
+    var outroSeconds = current.outroSeconds;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          String formatSkipDuration(int seconds) {
+            final minutes = seconds ~/ 60;
+            final remainingSeconds = seconds % 60;
+            if (minutes == 0) return '$remainingSeconds 秒';
+            if (remainingSeconds == 0) return '$minutes 分钟';
+            return '$minutes 分 $remainingSeconds 秒';
+          }
+
+          Widget durationSetting({
+            required String title,
+            required String description,
+            required int value,
+            required ValueChanged<int> onChanged,
+          }) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+                    ),
+                    Text(
+                      value == 0 ? '关闭' : formatSkipDuration(value),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+                Text(
+                  description,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                Slider(
+                  value: value.toDouble(),
+                  min: 0,
+                  max: AlbumPlaybackSkipSettings.maxSeconds.toDouble(),
+                  divisions: AlbumPlaybackSkipSettings.maxSeconds,
+                  label: formatSkipDuration(value),
+                  onChanged: (next) => onChanged(next.round()),
+                ),
+              ],
+            );
+          }
+
+          return SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                22,
+                20,
+                16 + MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: Material(
+                color: Theme.of(context).colorScheme.surface,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('专辑播放设置', style: Theme.of(context).textTheme.titleLarge),
+                      const SizedBox(height: 6),
+                      Text(
+                        '设置仅对本专辑生效，播放本专辑歌曲时自动跳过。',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      durationSetting(
+                        title: '跳过片头',
+                        description: '从歌曲开头跳过指定秒数',
+                        value: introSeconds,
+                        onChanged: (value) => setSheetState(() => introSeconds = value),
+                      ),
+                      const SizedBox(height: 12),
+                      durationSetting(
+                        title: '跳过片尾',
+                        description: '播放到歌曲结尾前自动切换下一首',
+                        value: outroSeconds,
+                        onChanged: (value) => setSheetState(() => outroSeconds = value),
+                      ),
+                      const SizedBox(height: 18),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          onPressed: () async {
+                            await AlbumPlaybackSkipSettings.set(
+                              albumGuid,
+                              introSeconds: introSeconds,
+                              outroSeconds: outroSeconds,
+                            );
+                            if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+                          },
+                          child: const Text('保存设置'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   void _showMoreSheet() {
     showModalBottomSheet<void>(
       context: context,
@@ -850,6 +979,12 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
                   MultiSelectToggleButton(enabled: true, onTap: exitMultiSelect),
                 ]
               : [
+                  if (widget.albumGuid != null)
+                    IconButton(
+                      tooltip: '片头片尾跳过设置',
+                      icon: const Icon(Icons.timer_outlined),
+                      onPressed: _showAlbumPlaybackSkipSettings,
+                    ),
                   if (widget.albumGuid != null)
                     ValueListenableBuilder<bool>(
                       valueListenable: LyricCompanionSettings.enabled,
