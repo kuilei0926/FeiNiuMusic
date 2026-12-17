@@ -462,6 +462,48 @@ class _FavoritePageState extends State<FavoritePage>
         ),
         body: Column(
           children: [
+            LibraryDetailHeader(
+              artwork: Container(
+                width: 160,
+                height: 160,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(24),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xFFFF8A9A),
+                      Color(0xFFE84D78),
+                      Color(0xFFB83268),
+                    ],
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFFE84D78).withValues(alpha: 0.24),
+                      blurRadius: 24,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
+                ),
+                child: const Center(
+                  child: Icon(
+                    Icons.favorite_rounded,
+                    size: 84,
+                    color: Colors.white,
+                    shadows: [
+                      Shadow(
+                        color: Color(0x553D1024),
+                        blurRadius: 18,
+                        offset: Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              title: '我喜欢的音乐',
+              meta: '收藏每一首喜欢的旋律',
+              topPadding: 12,
+            ),
             if (_searchVisible)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
