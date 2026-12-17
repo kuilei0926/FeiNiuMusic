@@ -1,0 +1,153 @@
+name: Runner Queue Recovery
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: runner-queue-recovery
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Detect macOS runner allocation timeouts and retry affected jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          api="repos/$REPOSITORY"
+          now=$(date -u +%s)
+
+          # Preview builds use preview.yml; formal builds use build-release.yml.
+          # Inspect only the latest run of each workflow.
+          runs=$(gh api "$api/actions/runs?per_page=100" --jq '
+            [.workflow_runs[]
+              | select(.path == ".github/workflows/preview.yml"
+                    or .path == ".github/workflows/build-release.yml")]
+            | sort_by(.created_at) | reverse
+            | group_by(.path)[]
+            | .[0]
+            | [.id, .status, (.conclusion // ""), .event, .html_url]
+            | @tsv
+          ')
+
+          while IFS=$'\t' read -r run_id run_status run_conclusion event run_url; do
+            [ -n "${run_id:-}" ] || continue
+            case "$event" in
+              push|workflow_dispatch) ;;
+              *) continue ;;
+            esac
+
+            # Do not revive a run explicitly cancelled by a user.
+            if [ "$run_status" = "completed" ] && [ "$run_conclusion" = "cancelled" ]; then
+              continue
+            fi
+            [ "$run_status" = "in_progress" ] || {
+              [ "$run_status" = "completed" ] && [ "$run_conclusion" = "failure" ]
+            } || continue
+
+            jobs=$(gh api "$api/actions/runs/$run_id/jobs?per_page=100")
+            candidate_ids=()
+            candidate_names=()
+
+            # Actual no-runner signature observed in CI:
+            # runner_id=0, empty runner_name, macos-latest, no steps.
+            # A queued job is retried after 15 minutes; an automatically
+            # cancelled job is also recognized by its >=15-minute queue duration.
+            for target in build-macos build-ios; do
+              job=$(jq -c --arg suffix "$target" '
+                .jobs[]
+                | select((.name | endswith($suffix))
+                    and ((.runner_id // 0) == 0)
+                    and ((.runner_name // "") == "")
+                    and (.labels | index("macos-latest") != null)
+                    and ((.steps | length) == 0)
+                    and (
+                      (.status == "queued")
+                      or (.status == "completed" and .conclusion == "cancelled")
+                    ))
+              ' <<<"$jobs" | head -n1)
+              [ -n "$job" ] || continue
+
+              job_id=$(jq -r '.id' <<<"$job")
+              job_status=$(jq -r '.status' <<<"$job")
+              queued_at=$(jq -r '.created_at' <<<"$job")
+              queued_epoch=$(date -u -d "$queued_at" +%s)
+
+              if [ "$job_status" = "completed" ]; then
+                ended_at=$(jq -r '.completed_at' <<<"$job")
+                ended_epoch=$(date -u -d "$ended_at" +%s)
+                queued_minutes=$(( (ended_epoch - queued_epoch) / 60 ))
+              else
+                queued_minutes=$(( (now - queued_epoch) / 60 ))
+              fi
+
+              if [ "$queued_minutes" -lt 15 ]; then
+                continue
+              fi
+
+              echo "Confirmed macOS runner allocation timeout: run=$run_id job=$target queued=${queued_minutes}m url=$run_url"
+              candidate_ids+=("$job_id")
+              candidate_names+=("$target")
+            done
+
+            [ "${#candidate_ids[@]}" -gt 0 ] || continue
+
+            # Never interrupt Windows/Android builds that are still active or queued.
+            unrelated_active=$(jq '
+              [.jobs[]
+                | select((.name | test("build-(windows|android)$"))
+                    and (.status == "in_progress" or .status == "queued"))]
+              | length
+            ' <<<"$jobs")
+            if [ "$unrelated_active" -gt 0 ]; then
+              echo "Skip run=$run_id: Windows or Android build is still active/queued."
+              continue
+            fi
+
+            # A completed run can rerun the cancelled no-runner jobs directly.
+            # A still-running run must first be cancelled because queued jobs cannot be rerun.
+            if [ "$run_status" = "in_progress" ]; then
+              echo "Cancelling run $run_id to release queued macOS jobs."
+              gh api -X POST "$api/actions/runs/$run_id/cancel" >/dev/null
+            fi
+
+            for index in "${!candidate_ids[@]}"; do
+              job_id="${candidate_ids[$index]}"
+              target="${candidate_names[$index]}"
+
+              if [ "$run_status" = "in_progress" ]; then
+                completed=false
+                for attempt in $(seq 1 18); do
+                  status=$(gh api "$api/actions/jobs/$job_id" --jq '.status')
+                  if [ "$status" = "completed" ]; then
+                    completed=true
+                    break
+                  fi
+                  sleep 10
+                done
+                [ "$completed" = true ] || {
+                  echo "Timed out waiting for $target job $job_id to become rerunnable."
+                  continue
+                }
+
+                conclusion=$(gh api "$api/actions/jobs/$job_id" --jq '.conclusion // empty')
+                [ "$conclusion" = "cancelled" ] || {
+                  echo "Skip $target job $job_id: conclusion=$conclusion"
+                  continue
+                }
+              fi
+
+              echo "Retrying only timed-out $target job $job_id."
+              gh api -X POST "$api/actions/jobs/$job_id/rerun" >/dev/null
+            done
+          done <<<"$runs"
