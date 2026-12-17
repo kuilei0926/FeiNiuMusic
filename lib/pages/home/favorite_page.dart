@@ -556,8 +556,8 @@ class _FavoritePageState extends State<FavoritePage>
                     children: [
                       LibraryPlaybackActions(
                         enabled: songs.isNotEmpty,
-                        onPlay: () {
-                          _player.playQueueFilledToLimit(
+                        onPlay: () async {
+                          await _player.playQueueFilledToLimit(
                             songs,
                             0,
                             fetchMore: _searchQuery.isNotEmpty
