@@ -297,8 +297,7 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
                     label: '本地代理',
                     value: localUrl,
                     valueColor: theme.colorScheme.primary,
-                    onTap: () => ExternalUrlService.open(context, localUrl),
-                  ),
+                    onTap: () => ExternalUrlService.open(context, localUrl),                  ),
                 if (status.remote != null)
                   _P2pInfoLine(
                     label: 'P2P 对端',
@@ -597,8 +596,7 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
                       next.insert(newIndex, item);
                       _setConnectionOrder(next);
                     },
-                    itemCount: order.length,
-                    itemBuilder: (context, index) {
+                    itemCount: order.length,                    itemBuilder: (context, index) {
                       final group = order[index];
                       // ReorderableListView 要求每个 item 的**顶层 widget 带唯一
                       // key**（拖动重排/渲染识别依据）。disabledGroups 的
@@ -657,18 +655,6 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
             title: '安全',
             children: [
               ValueListenableBuilder<bool>(
-                valueListenable: AppFnConnectionSettings.p2pAllowLanAccess,
-                builder: (context, allowLanAccess, _) {
-                  return SwitchListTile(
-                    secondary: const Icon(Icons.lan_rounded),
-                    title: const Text('允许局域网访问 P2P 代理'),
-                    subtitle: const Text('开启后P2P端口监听所有网卡（0.0.0.0），局域网设备可通过本机 IP和端口访问；重新连接 P2P 后生效。'),
-                    value: allowLanAccess,
-                    onChanged: AppFnConnectionSettings.setP2pAllowLanAccess,
-                  );
-                },
-              ),
-              ValueListenableBuilder<bool>(
                 valueListenable: AppFnConnectionSettings.ignoreSsl,
                 builder: (context, ignoreSsl, _) {
                   return SwitchListTile(
@@ -678,6 +664,18 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
                     onChanged: (value) {
                       AppFnConnectionSettings.setIgnoreSsl(value);
                     },
+                  );
+                },
+              ),
+              ValueListenableBuilder<bool>(
+                valueListenable: AppFnConnectionSettings.p2pAllowLanAccess,
+                builder: (context, allowLanAccess, _) {
+                  return SwitchListTile(
+                    secondary: const Icon(Icons.lan_rounded),
+                    title: const Text('允许局域网访问 P2P 代理'),
+                    subtitle: const Text('开启后P2P端口监听所有网卡（0.0.0.0），局域网设备可通过本机 IP和端口访问；重新连接 P2P 后生效。'),
+                    value: allowLanAccess,
+                    onChanged: AppFnConnectionSettings.setP2pAllowLanAccess,
                   );
                 },
               ),
@@ -897,8 +895,7 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
   }
 
   void _toggleUnreachableGroup(ProbeCandidateGroup group) {
-    setState(() {
-      if (!_expandedUnreachableGroups.remove(group)) {
+    setState(() {      if (!_expandedUnreachableGroups.remove(group)) {
         _expandedUnreachableGroups.add(group);
       }
     });
