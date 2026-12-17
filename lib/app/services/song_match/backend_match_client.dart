@@ -236,7 +236,7 @@ class BackendMatchClient {
     try {
       final response = await _dio.get<Map<String, dynamic>>(
         '$base$_sourcesPath',
-        options: Options(headers: _authHeaders()),
+        options: Options(headers: await _authHeaders()),
       );
       data = response.data ?? const {};
     } on DioException catch (e) {
@@ -277,7 +277,7 @@ class BackendMatchClient {
           'pageSize': pageSize,
         },
         options: Options(
-          headers: {..._authHeaders(), 'Content-Type': 'application/json'},
+          headers: {...await _authHeaders(), 'Content-Type': 'application/json'},
         ),
       );
       data = response.data ?? const {};
@@ -333,7 +333,7 @@ class BackendMatchClient {
           'pageSize': pageSize,
         },
         options: Options(
-          headers: {..._authHeaders(), 'Content-Type': 'application/json'},
+          headers: {...await _authHeaders(), 'Content-Type': 'application/json'},
         ),
       );
       data = response.data ?? const {};
@@ -397,7 +397,7 @@ class BackendMatchClient {
             'filterRules': filterRules,
         },
         options: Options(
-          headers: {..._authHeaders(), 'Content-Type': 'application/json'},
+          headers: {...await _authHeaders(), 'Content-Type': 'application/json'},
         ),
       );
       data = response.data ?? const {};
@@ -452,7 +452,7 @@ class BackendMatchClient {
           if (lyricOptions != null) 'lyricOptions': lyricOptions,
         },
         options: Options(
-          headers: {..._authHeaders(), 'Content-Type': 'application/json'},
+          headers: {...await _authHeaders(), 'Content-Type': 'application/json'},
           // 多选匹配同样逐首处理，等待完整批次结果。
           sendTimeout: const Duration(minutes: 1),
           receiveTimeout: const Duration(minutes: 10),
@@ -500,7 +500,7 @@ class BackendMatchClient {
         '$base$path',
         data: body,
         options: Options(
-          headers: {..._authHeaders(), 'Content-Type': 'application/json'},
+          headers: {...await _authHeaders(), 'Content-Type': 'application/json'},
           // 批量刷新遍历全部歌曲/歌手，非常慢，需长超时（默认 30s 会超时）
           sendTimeout: const Duration(minutes: 1),
           receiveTimeout: const Duration(minutes: 10),
@@ -559,7 +559,7 @@ class BackendMatchClient {
         '$base$_playlistImportPath',
         data: {'url': url},
         options: Options(
-          headers: {..._authHeaders(), 'Content-Type': 'application/json'},
+          headers: {...await _authHeaders(), 'Content-Type': 'application/json'},
           sendTimeout: const Duration(minutes: 1),
           receiveTimeout: const Duration(minutes: 5),
         ),
@@ -588,7 +588,7 @@ class BackendMatchClient {
         '$base$_playlistRefreshMissingPath',
         data: {'playlistGuid': playlistGuid},
         options: Options(
-          headers: {..._authHeaders(), 'Content-Type': 'application/json'},
+          headers: {...await _authHeaders(), 'Content-Type': 'application/json'},
           sendTimeout: const Duration(minutes: 1),
           receiveTimeout: const Duration(minutes: 5),
         ),
@@ -615,12 +615,7 @@ class BackendMatchClient {
     };
   }
 
-  Map<String, String> _authHeaders() {
-    final api = FeiNiuApiClient.instance;
-    return {
-      'X-API-Key': api.token,
-      // 中继模式下需携带 mode=relay cookie(与主 API 一致)
-      if (api.relayMode) 'Cookie': 'mode=relay',
-    };
+  Future<Map<String, String>> _authHeaders() {
+    return FeiNiuApiClient.instance.companionAuthHeaders();
   }
 }

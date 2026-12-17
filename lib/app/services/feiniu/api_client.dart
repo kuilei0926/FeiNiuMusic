@@ -313,6 +313,15 @@ class FeiNiuApiClient {
     return {'Cookie': 'music-token=$_token', ...accessCodeHeaders()};
   }
 
+  /// 获取增强服务请求头：复用飞牛主 API 的完整认证信息。
+  ///
+  /// 除插件使用的 X-API-Key 外，还必须携带安全码请求头及飞牛 Cookie，
+  /// 否则开启系统访问码后会被 nginx 的 auth_request 拦截。
+  Future<Map<String, String>> companionAuthHeaders() async {
+    await AppFnConnectionSettings.ensureLoaded();
+    return {...authHeaders(), 'X-API-Key': _token};
+  }
+
   /// 获取图片/音频等资源请求认证头（静态方法，用于 CachedNetworkImage 等）
   ///
   /// 中继模式时需携带 mode=relay cookie 验证身份。

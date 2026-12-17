@@ -48,6 +48,17 @@ void main() {
     });
   });
 
+  group('companionAuthHeaders', () {
+    test('增强服务复用主 API 的安全码认证头', () async {
+      await AppFnConnectionSettings.setAccessCode('enhance-secret');
+      final headers = await FeiNiuApiClient.instance.companionAuthHeaders();
+      expect(headers['x-access-code'], base64.encode(utf8.encode('enhance-secret')));
+      expect(headers['x-access-source'], 'app');
+      expect(headers, contains('X-API-Key'));
+      expect(headers['Cookie'], contains('music-token='));
+    });
+  });
+
   group('requiresAccessCode', () {
     test('401 → 需要安全码', () async {
       AccessCodeService.instance.setDioForTest(_mockDio(status: 401));

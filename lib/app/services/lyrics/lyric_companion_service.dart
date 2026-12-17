@@ -62,15 +62,12 @@ class LyricCompanionService {
     await ensureEverConnectedLoaded();
     final base = baseUrl;
     if (base == null) return '未配置服务器地址';
-    final token = FeiNiuApiClient.instance.token;
+    final authHeaders = await FeiNiuApiClient.instance.companionAuthHeaders();
     try {
       final response = await _dio.get<Map<String, dynamic>>(
         '$base/health',
         options: Options(
-          headers: {
-            if (token.isNotEmpty) 'X-API-Key': token,
-            if (FeiNiuApiClient.instance.relayMode) 'Cookie': 'mode=relay',
-          },
+          headers: authHeaders,
         ),
       );
       final code = response.data?['code'];
@@ -164,7 +161,7 @@ class LyricCompanionService {
         data: {'guid': guid, 'content': content},
         options: Options(
           headers: {
-            ..._authHeaders(),
+            ...await FeiNiuApiClient.instance.companionAuthHeaders(),
             'Content-Type': 'application/json',
           },
         ),
@@ -186,12 +183,4 @@ class LyricCompanionService {
     await LyricsRepository().saveLrcToCache(guid, verify, overwrite: true);
   }
 
-  Map<String, String> _authHeaders() {
-    final api = FeiNiuApiClient.instance;
-    return {
-      'X-API-Key': api.token,
-      // 中继模式下需携带 mode=relay cookie(与主 API 一致)
-      if (api.relayMode) 'Cookie': 'mode=relay',
-    };
-  }
 }
