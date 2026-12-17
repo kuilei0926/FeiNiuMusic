@@ -466,6 +466,11 @@ class PlayerService with WidgetsBindingObserver {
     _shuttingDown = true;
     _queueGeneration++;
     await dispose();
+    // 统计是异步写库的，不等写完就结束进程会丢掉最后一笔。
+    await Future.wait([
+      _statsService.flushAndWait(),
+      _recorder.flushAndWait(),
+    ]);
   }
 
   @override
