@@ -722,6 +722,13 @@ class PlayerService with WidgetsBindingObserver {
         _failSkipStreak = 0;
         _engineRebuiltForThisStreak = false;
       }
+      final previousPosition = position.value;
+      if (value < const Duration(seconds: 1) &&
+          previousPosition >= const Duration(seconds: 1)) {
+        // 同一首歌循环重播或用户拖回开头时，允许新一轮片头/片尾跳过。
+        _albumIntroSkipAppliedSongId = null;
+        _albumOutroSkipTriggeredSongId = null;
+      }
       position.value = value;
       unawaited(_maybeApplyAlbumPlaybackSkip(value));
       _maybePrefetchByRemaining(value);
