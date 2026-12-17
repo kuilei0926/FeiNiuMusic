@@ -722,7 +722,7 @@ class _PlaylistsPageState extends State<PlaylistsPage>
                                 delegate: SliverChildBuilderDelegate(
                                   (context, index) {
                                     if (index >=
-                                        _filteredPlaylists.value.length) {
+                                        _playlists.value.length) {
                                       return const Center(
                                         child: Padding(
                                           padding: EdgeInsets.all(8),
@@ -736,7 +736,7 @@ class _PlaylistsPageState extends State<PlaylistsPage>
                                         ),
                                       );
                                     }
-                                    final p = _filteredPlaylists.value[index];
+                                    final p = _playlists.value[index];
                                     return InkWell(
                                       key: ValueKey(p.guid),
                                       borderRadius: BorderRadius.circular(16),
@@ -814,7 +814,7 @@ class _PlaylistsPageState extends State<PlaylistsPage>
                                     );
                                   },
                                   childCount:
-                                      _filteredPlaylists.value.length +
+                                      _playlists.value.length +
                                       (_loadingMore.value ? 1 : 0),
                                 ),
                                 gridDelegate: TvLayout.gridDelegate(
