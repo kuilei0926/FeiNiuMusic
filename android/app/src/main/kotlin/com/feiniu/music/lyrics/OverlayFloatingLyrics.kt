@@ -25,6 +25,7 @@ class OverlayFloatingLyrics(private val context: Context) {
     private var nextView: TextView? = null
     private var lockView: TextView? = null
     private var isLocked = prefs.getBoolean("locked", false)
+    var onClose: (() -> Unit)? = null
 
     fun hasOverlayPermission(): Boolean = Settings.canDrawOverlays(context)
 
@@ -81,11 +82,23 @@ class OverlayFloatingLyrics(private val context: Context) {
         val lock = TextView(context).apply {
             textSize = 16f
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(4), dp(4), dp(4))
+            setPadding(dp(6), dp(4), dp(2), dp(4))
             setOnClickListener {
                 isLocked = !isLocked
                 prefs.edit().putBoolean("locked", isLocked).apply()
                 updateLockIcon()
+            }
+        }
+        val close = TextView(context).apply {
+            text = "×"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(textColor)
+            contentDescription = "关闭悬浮歌词"
+            setPadding(dp(4), 0, dp(4), 0)
+            setOnClickListener {
+                hide()
+                onClose?.invoke()
             }
         }
         val next = TextView(context).apply {
@@ -97,6 +110,7 @@ class OverlayFloatingLyrics(private val context: Context) {
         }
         currentRow.addView(current, LinearLayout.LayoutParams(0, -2, 1f))
         currentRow.addView(lock, LinearLayout.LayoutParams(dp(32), dp(32)))
+        currentRow.addView(close, LinearLayout.LayoutParams(dp(28), dp(32)))
         container.addView(currentRow)
         container.addView(next, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(2) })
         currentView = current
