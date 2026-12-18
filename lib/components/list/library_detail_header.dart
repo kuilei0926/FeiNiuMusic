@@ -6,6 +6,7 @@ import '../../app/theme/album_disc_palette.dart';
 import 'package:flutter/physics.dart';
 
 import '../../app/services/player_service.dart';
+import '../../app/state/settings_layout_state.dart';
 import '../../app/state/settings_performance_state.dart';
 import '../../app/theme/app_tokens.dart';
 import '../../pages/player/widgets/player_background.dart';
