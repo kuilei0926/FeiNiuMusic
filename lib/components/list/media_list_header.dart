@@ -13,6 +13,7 @@ class MediaListHeader extends StatelessWidget {
   final VoidCallback onSort;
   final VoidCallback onToggleMultiSelect;
   final bool compact;
+  final bool showSort;
 
   const MediaListHeader({
     super.key,
@@ -24,6 +25,7 @@ class MediaListHeader extends StatelessWidget {
     required this.onSort,
     required this.onToggleMultiSelect,
     this.compact = false,
+    this.showSort = true,
   });
 
   @override
@@ -39,7 +41,7 @@ class MediaListHeader extends StatelessWidget {
     final trailing = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SortActionButton(onTap: onSort),
+        if (showSort) SortActionButton(onTap: onSort),
         MultiSelectToggleButton(
           enabled: multiSelect,
           onTap: onToggleMultiSelect,
