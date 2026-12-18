@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:signals_flutter/signals_flutter.dart' hide computed;
 
 import '../../app/services/island_lyric_service.dart';
+import '../../app/services/floating_lyrics_service.dart';
 import '../../app/services/lyrics/lyrics_service.dart';
 import '../../app/state/settings_island_lyric.dart';
 import '../../app/state/settings_state.dart';
@@ -206,6 +207,32 @@ class _LyricsSettingsPageState extends State<LyricsSettingsPage>
                     subtitle: '通过媒体会话发送歌词，供车载蓝牙播放器显示',
                     value: _carBluetoothLyrics.value,
                     onChanged: _setCarBluetoothLyrics,
+                  ),
+                ],
+              ),
+              AppSettingSection(
+                title: '手机悬浮歌词',
+                children: [
+                  ValueListenableBuilder<bool>(
+                    valueListenable: FloatingLyricsSettings.enabled,
+                    builder: (context, enabled, _) => AppSettingSwitchTile(
+                      title: '悬浮歌词',
+                      subtitle: '在其他应用上层显示当前歌词，需授予悬浮窗权限',
+                      value: enabled,
+                      onChanged: (value) async {
+                        if (value && !await FloatingLyricsService.hasOverlayPermission()) {
+                          final opened = await FloatingLyricsService.openOverlaySettings();
+                          if (!context.mounted) return;
+                          AppToast.show(
+                            context,
+                            opened ? '请在系统设置中允许飞牛音乐显示在其他应用上层，然后返回开启' : '无法打开悬浮窗权限设置',
+                            type: opened ? ToastType.info : ToastType.error,
+                          );
+                          return;
+                        }
+                        await FloatingLyricsSettings.setEnabled(value);
+                      },
+                    ),
                   ),
                 ],
               ),

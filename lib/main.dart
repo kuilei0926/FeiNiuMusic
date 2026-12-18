@@ -17,6 +17,7 @@ import 'app/services/debug_log_service.dart';
 import 'app/services/desktop_tray_service.dart';
 import 'app/services/fn_auto_reconnect_service.dart';
 import 'app/services/island_lyric_service.dart';
+import 'app/services/floating_lyrics_service.dart';
 import 'app/services/macos_status_bar_service.dart';
 import 'app/services/macos_app_exit_service.dart';
 import 'app/services/player/media_kit_bootstrap.dart';
@@ -211,6 +212,10 @@ Future<void> main(List<String> args) async {
   await IslandLyricSettings.ensureLoaded();
   if (Platform.isAndroid && !kTvLite) {
     IslandLyricService.start();
+  }
+  // Android 系统级悬浮歌词：独立于桌面歌词与通知歌词。
+  if (Platform.isAndroid && !kTvLite) {
+    FloatingLyricsService.start();
   }
   // 数据源匹配设置 + 服务端增强（FnMusicEnhance）设置：启动时加载。
   await MatchSettings.ensureLoaded();

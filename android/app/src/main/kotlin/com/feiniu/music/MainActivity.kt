@@ -33,6 +33,7 @@ import io.github.proify.lyricon.provider.LyriconProvider
 import com.feiniu.music.island.IslandLyricNotification
 import com.feiniu.music.island.shizuku.ShizukuManager
 import com.feiniu.music.track_change.OverlayTrackChange
+import com.feiniu.music.lyrics.OverlayFloatingLyrics
 import com.feiniu.music.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -355,6 +356,31 @@ class MainActivity : AudioServiceActivity() {
         }
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
+            "com.feiniu.music/floating_lyrics"
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "update" -> {
+                    val currentLine = call.argument<String>("currentLine") ?: ""
+                    val nextLine = call.argument<String>("nextLine") ?: ""
+                    val progress = call.argument<Number>("progress")?.toFloat() ?: 0f
+                    val textColor = call.argument<Number>("textColor")?.toInt() ?: Color.WHITE
+                    val highlightColor = call.argument<Number>("highlightColor")?.toInt() ?: 0xFF59F7E7.toInt()
+                    val fontSize = call.argument<Number>("fontSize")?.toFloat() ?: 18f
+                    floatingLyrics.update(currentLine, nextLine, progress, textColor, highlightColor, fontSize)
+                    result.success(null)
+                }
+                "hide" -> {
+                    floatingLyrics.hide()
+                    result.success(null)
+                }
+                "hasOverlayPermission" -> result.success(floatingLyrics.hasOverlayPermission())
+                "openOverlaySettings" -> result.success(floatingLyrics.openOverlaySettings())
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
             "com.feiniu.music/track_change_overlay"
         ).setMethodCallHandler { call, result ->
             when (call.method) {
@@ -517,6 +543,10 @@ class MainActivity : AudioServiceActivity() {
 
     private val overlayTrackChange: OverlayTrackChange by lazy {
         OverlayTrackChange(applicationContext)
+    }
+
+    private val floatingLyrics: OverlayFloatingLyrics by lazy {
+        OverlayFloatingLyrics(applicationContext)
     }
 
     /** Shizuku 授权探测作用域（后台协程，避免阻塞主线程导致授权时闪退）。 */
