@@ -346,24 +346,10 @@ class _RecentPlaybackPageState extends State<RecentPlaybackPage>
           backgroundColor: Colors.transparent,
           elevation: 0,
           actions: isMultiSelecting
-              ? [
-                  SelectAllButton(
-                    isAllSelected: selectedCount == multiSelectSongs.length,
-                    selectedCount: selectedCount,
-                    totalCount: multiSelectSongs.length,
-                    onTap: toggleSelectAll,
-                  ),
-                  MultiSelectToggleButton(
-                    enabled: true,
-                    onTap: exitMultiSelect,
-                  ),
-                ]
+              ? const []
               : [
-                  MultiSelectToggleButton(
-                    enabled: false,
-                    onTap: toggleMultiSelect,
-                  ),
                   IconButton(
+                    tooltip: _searchVisible ? '关闭搜索' : '搜索最近播放',
                     icon: Icon(_searchVisible ? Icons.search_off : Icons.search),
                     onPressed: () {
                       setState(() {
@@ -380,6 +366,48 @@ class _RecentPlaybackPageState extends State<RecentPlaybackPage>
         ),
         body: Column(
           children: [
+            LibraryDetailHeader(
+              artwork: Container(
+                width: 160,
+                height: 160,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(24),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xFF8298E8),
+                      Color(0xFF5969C8),
+                      Color(0xFF343D83),
+                    ],
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF5969C8).withValues(alpha: 0.24),
+                      blurRadius: 24,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
+                ),
+                child: const Center(
+                  child: Icon(
+                    Icons.history_rounded,
+                    size: 84,
+                    color: Colors.white,
+                    shadows: [
+                      Shadow(
+                        color: Color(0x553D1024),
+                        blurRadius: 18,
+                        offset: Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              title: '最近播放',
+              meta: '回顾听过的每一段旋律',
+              topPadding: 12,
+            ),
             if (_searchVisible)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
@@ -458,37 +486,59 @@ class _RecentPlaybackPageState extends State<RecentPlaybackPage>
 
                   return Column(
                     children: [
-                      Container(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                          child: Row(
-                            children: [
-                              InkWell(
-                                borderRadius: BorderRadius.circular(16),
-                                onTap: () => _playShuffleFilled(),
-                                child: Padding(
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: Icon(
-                                    Icons.shuffle_rounded,
-                                    size: 18,
-                                    color: scheme.primary,
-                                  ),
+                      LibraryPlaybackActions(
+                        enabled: songs.isNotEmpty,
+                        onPlay: () async {
+                          await _player.playQueueFilledToLimit(
+                            songs,
+                            0,
+                            fetchMore: _searchQuery.isNotEmpty
+                                ? null
+                                : _fetchHistoryPage,
+                          );
+                        },
+                        onShuffle: _playShuffleFilled,
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '歌曲',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
                                 ),
                               ),
+                            ),
+                            if (_hasMore && _total > 0)
                               LoadMoreCountText(
-                                text: '共 ${_allSongs.value.length} 首',
+                                text: '加载更多',
                                 style: TextStyle(
-                                  color: scheme.onSurfaceVariant,
-                                  fontSize: 13,
+                                  color: scheme.primary,
+                                  fontSize: 12,
                                 ),
-                                onTap: (_hasMore && _total > 0)
-                                    ? _showLoadMoreDialog
-                                    : null,
+                                onTap: _showLoadMoreDialog,
                               ),
-                            ],
-                          ),
+                            MediaListHeader(
+                              compact: true,
+                              showSort: false,
+                              multiSelect: isMultiSelecting,
+                              isAllSelected: selectedCount ==
+                                      multiSelectSongs.length &&
+                                  multiSelectSongs.isNotEmpty,
+                              selectedCount: selectedCount,
+                              totalCount: multiSelectSongs.length,
+                              onToggleSelectAll: toggleSelectAll,
+                              onSort: () {},
+                              onToggleMultiSelect: toggleMultiSelect,
+                            ),
+                          ],
                         ),
-                        Expanded(
-                          child: RefreshIndicator(
+                      ),
+                      const Divider(height: 1, thickness: 0.5),
+                      Expanded(
+                        child: RefreshIndicator(
                             onRefresh: _loadHistory,
                             child: ListView.builder(
                               controller: _scrollController,
