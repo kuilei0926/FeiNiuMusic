@@ -354,10 +354,12 @@ class MainActivity : AudioServiceActivity() {
                 else -> result.notImplemented()
             }
         }
-        MethodChannel(
+        val floatingLyricsChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "com.feiniu.music/floating_lyrics"
-        ).setMethodCallHandler { call, result ->
+        )
+        floatingLyrics.onClose = { floatingLyricsChannel.invokeMethod("closed", null) }
+        floatingLyricsChannel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "update" -> {
                     val currentLine = call.argument<String>("currentLine") ?: ""
