@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,8 +31,9 @@ List<TextStyle> _resolvedStylesOf(WidgetTester tester, String text) {
   expect(finder, findsWidgets, reason: '未找到歌词文本 $text');
   final styles = <TextStyle>[];
   for (var index = 0; index < finder.evaluate().length; index++) {
-    final inherited = DefaultTextStyle.of(tester.element(finder.at(index)))
-        .style;
+    final inherited = DefaultTextStyle.of(
+      tester.element(finder.at(index)),
+    ).style;
     final own = tester.widget<Text>(finder.at(index)).style;
     styles.add(own == null ? inherited : inherited.merge(own));
   }
@@ -153,6 +156,74 @@ void main() {
     expect(gesture.onPanEnd, isNull);
     expect(find.byTooltip('解锁歌词'), findsOneWidget);
   });
+
+  testWidgets(
+    'Linux 锁定后只留小锁接收鼠标，不轮询指针，解锁后恢复整窗',
+    (tester) async {
+      const nativeChannel = MethodChannel(
+        'com.feiniu.music/desktop_lyrics_window/native',
+      );
+      const cursorChannel = MethodChannel(
+        'dev.leanflutter.plugins/screen_retriever',
+      );
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final regions = <Object?>[];
+      var cursorCalls = 0;
+      messenger.setMockMethodCallHandler(nativeChannel, (call) async {
+        expectSync(call.method, 'setInputRegion');
+        regions.add(call.arguments);
+        return null;
+      });
+      messenger.setMockMethodCallHandler(cursorChannel, (_) async {
+        cursorCalls++;
+        return {'dx': 0.0, 'dy': 0.0};
+      });
+      addTearDown(() {
+        messenger.setMockMethodCallHandler(nativeChannel, null);
+        messenger.setMockMethodCallHandler(cursorChannel, null);
+      });
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(760, 112);
+      addTearDown(tester.view.reset);
+
+      final state = DesktopLyricsWindowState()..update(_payload());
+      await tester.pumpWidget(
+        DesktopLyricsWindow(state: state, onLockChanged: (_) async {}),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(regions, [null]);
+
+      state.update(_payload(position: 'locked'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(regions, hasLength(2));
+      final region = (regions.last! as List).cast<int>();
+      // 原生保留的区域必须正好盖住按钮，否则锁定后点不到。
+      expect(
+        Rect.fromLTWH(
+          region[0].toDouble(),
+          region[1].toDouble(),
+          region[2].toDouble(),
+          region[3].toDouble(),
+        ),
+        tester.getRect(find.byKey(const ValueKey('desktop-lyrics-lock'))),
+      );
+
+      // 锁定与解锁在同一次原生调用返回前交替，最终以最后的状态为准。
+      state.update(_payload());
+      await tester.pump();
+      state.update(_payload(position: 'locked'));
+      await tester.pump();
+      state.update(_payload());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(regions.last, isNull);
+      expect(cursorCalls, 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+    skip: !Platform.isLinux,
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+  );
 
   testWidgets('只有自由拖动模式接收拖动手势', (tester) async {
     final state = DesktopLyricsWindowState()

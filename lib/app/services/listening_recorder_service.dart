@@ -40,7 +40,7 @@ class ListeningRecorderService {
   int _playMs = 0;
   DateTime? _lastTickAt;
 
-  bool _flushRunning = false;
+  Future<void>? _draining;
 
   /// 收到播放快照，累计当前歌曲的播放时长。
   ///
@@ -92,6 +92,14 @@ class ListeningRecorderService {
   void flush() {
     _finalizeCurrent();
     _pruneIfNeeded();
+  }
+
+  /// 退出前调用：结束当前 session，并等全部记录写入数据库。
+  Future<void> flushAndWait() async {
+    _finalizeCurrent();
+    while (_pending.isNotEmpty || _draining != null) {
+      await _drain();
+    }
   }
 
   /// 生命周期兜底：App 切后台/被杀时调用。
@@ -161,12 +169,13 @@ class ListeningRecorderService {
     _drain();
   }
 
-  Future<void> _drain() async {
-    if (_flushRunning) return;
+  Future<void> _drain() =>
+      _draining ??= _writePending().whenComplete(() => _draining = null);
+
+  Future<void> _writePending() async {
     final batch = List<Map<String, dynamic>>.from(_pending);
     if (batch.isEmpty) return;
     _pending.clear();
-    _flushRunning = true;
     try {
       final db = await DbHelper.instance.database;
       await db.transaction((txn) async {
@@ -180,8 +189,6 @@ class ListeningRecorderService {
       if (kDebugMode) {
         debugPrint('ListeningRecorderService drain failed: $e');
       }
-    } finally {
-      _flushRunning = false;
     }
   }
 
@@ -211,8 +218,9 @@ class ListeningRecorderService {
   Future<void> _prune() async {
     try {
       final db = await DbHelper.instance.database;
-      final cutoff =
-          DateTime.now().subtract(retentionWindow).millisecondsSinceEpoch;
+      final cutoff = DateTime.now()
+          .subtract(retentionWindow)
+          .millisecondsSinceEpoch;
       await db.delete(
         DbConstants.tableReportEvents,
         where: 'sessionEndMs < ?',

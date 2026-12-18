@@ -1,9 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 // sqflite_common_ffi 已 re-export sqflite 的 openDatabase/Database 等符号。
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../utils/app_data_directory.dart';
 import 'db_constants.dart';
 
 class DbHelper {
@@ -13,14 +13,18 @@ class DbHelper {
 
   Database? _db;
 
-  /// 是否已为 Windows 一次性接入 sqflite ffi factory（系统 winsqlite3.dll）。
+  /// 是否已为 Windows/Linux 一次性接入 sqflite ffi factory（系统 SQLite 库）。
   static bool _ffiFactoryReady = false;
 
-  /// 桌面端（Windows）sqflite 无原生实现，需切到 ffi factory。
+  /// 桌面端（Windows/Linux）sqflite 无原生实现，需切到 ffi factory。
   ///
   /// 幂等：只初始化一次。Android/iOS 走原 platform channel，不触碰这里。
-  static void _ensureFfiFactoryForWindows() {
-    if (defaultTargetPlatform != TargetPlatform.windows || kIsWeb) return;
+  static void _ensureFfiFactoryForDesktop() {
+    if (kIsWeb) return;
+    if (defaultTargetPlatform != TargetPlatform.windows &&
+        defaultTargetPlatform != TargetPlatform.linux) {
+      return;
+    }
     if (_ffiFactoryReady) return;
     _ffiFactoryReady = true;
     sqfliteFfiInit();
@@ -34,7 +38,7 @@ class DbHelper {
     return _db!;
   }
 
-  /// 测试专用：注入数据库文件路径（覆盖 getApplicationDocumentsDirectory），
+  /// 测试专用：注入数据库文件路径（覆盖 [appDataDirectory]），
   /// 并重置已缓存的连接。用于在内存/临时目录中验证真实迁移逻辑。
   @visibleForTesting
   void resetForTest({String? overridePath}) {
@@ -70,13 +74,13 @@ class DbHelper {
   }
 
   Future<Database> _openDb() async {
-    _ensureFfiFactoryForWindows();
+    _ensureFfiFactoryForDesktop();
     final override = _pathOverride;
     final String path;
     if (override != null) {
       path = override;
     } else {
-      final directory = await getApplicationDocumentsDirectory();
+      final directory = await appDataDirectory();
       path = p.join(directory.path, DbConstants.dbName);
     }
     return openDatabase(

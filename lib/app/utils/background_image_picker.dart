@@ -4,8 +4,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart';
 
+import 'app_data_directory.dart';
 import 'image_crop_helper.dart';
 
 Future<String?> pickBackgroundImage(
@@ -56,7 +56,7 @@ Future<String?> pickBackgroundImage(
   // into our app documents dir so the background survives across launches.
   // Desktop platforms return the original file, so keep its extension
   // instead of labelling JPEG/HEIC bytes as PNG.
-  final docs = await getApplicationDocumentsDirectory();
+  final docs = await appDataDirectory();
   final extension = path.extension(cropped.path);
   final targetPath = path.join(
     docs.path,

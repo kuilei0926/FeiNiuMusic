@@ -16,7 +16,7 @@ const _desktopLyricsChannel = WindowMethodChannel(
   mode: ChannelMode.bidirectional,
 );
 
-/// 桌面歌词窗口的原生通道（仅 macOS 注册）。
+/// 桌面歌词窗口的原生通道（macOS / Linux 注册）。
 const _desktopLyricsNativeChannel = MethodChannel(
   'com.feiniu.music/desktop_lyrics_window/native',
 );
@@ -37,10 +37,11 @@ const _baseTextStyle = TextStyle(
 /// NSApp.activate(ignoringOtherApps:)，而歌词状态每次播放进度更新都会触发一次
 /// 显示，会把主窗口的键盘焦点反复抢走（输入框无法获得/保持焦点）。
 /// 原生通道用 orderFrontRegardless() 只把窗口提到最前，不激活应用、不抢 key。
-/// Windows/Linux 没有该通道，退化为「仅在窗口隐藏时显示一次」，避免
+/// Linux 的原生通道在窗口不接受焦点的前提下直接显示。
+/// Windows 没有该通道，退化为「仅在窗口隐藏时显示一次」，避免
 /// window_manager.show()（Windows 会 SetForegroundWindow）被反复调用。
 Future<void> _showWindow() async {
-  if (Platform.isMacOS) {
+  if (Platform.isMacOS || Platform.isLinux) {
     try {
       await _desktopLyricsNativeChannel
           .invokeMethod<void>('showPassive')
@@ -56,14 +57,37 @@ Future<void> _showWindow() async {
   await windowManager.show();
 }
 
+const _windowSize = Size(760, 112);
+const _lockInset = 8.0;
+const _lockSize = 40.0;
+
+/// 点击穿透开关。window_manager 的 Linux 实现没有 setIgnoreMouseEvents
+/// （调用会抛 MissingPluginException），Linux 走原生通道设置输入区域：
+/// 穿透时只留小锁按钮那一块接收鼠标，其余点击交给下层窗口。
+Future<void> _setIgnoreMouseEvents(bool ignore) {
+  if (Platform.isLinux) {
+    return _desktopLyricsNativeChannel.invokeMethod<void>(
+      'setInputRegion',
+      ignore
+          ? Int32List.fromList([
+              (_windowSize.width - _lockInset - _lockSize).toInt(),
+              _lockInset.toInt(),
+              _lockSize.toInt(),
+              _lockSize.toInt(),
+            ])
+          : null,
+    );
+  }
+  return windowManager.setIgnoreMouseEvents(ignore);
+}
+
 /// 第二个 Flutter 引擎中的桌面歌词窗口。
 Future<void> runDesktopLyricsWindow(WindowController controller) async {
   await windowManager.ensureInitialized();
-  const windowSize = Size(760, 112);
   final windowOptions = WindowOptions(
-    size: windowSize,
-    minimumSize: windowSize,
-    maximumSize: windowSize,
+    size: _windowSize,
+    minimumSize: _windowSize,
+    maximumSize: _windowSize,
     center: true,
     alwaysOnTop: true,
     // macOS 上 window_manager 把 skipTaskbar 实现为
@@ -77,15 +101,20 @@ Future<void> runDesktopLyricsWindow(WindowController controller) async {
     windowButtonVisibility: false,
   );
   await windowManager.waitUntilReadyToShow(windowOptions, () async {
-    // Windows 隐藏标题栏后仍保留系统边框，需要显式启用无边框模式。
-    if (Platform.isWindows) {
+    // Windows 隐藏标题栏后仍保留系统边框，GNOME 下仍有 GTK 标题栏，
+    // 都需要显式启用无边框模式。
+    if (Platform.isWindows || Platform.isLinux) {
       await windowManager.setAsFrameless();
     }
-    await windowManager.setHasShadow(false);
+    // window_manager 的 Linux 实现没有 setHasShadow，调用会抛异常并跳过
+    // 后面的透明背景设置。
+    if (!Platform.isLinux) {
+      await windowManager.setHasShadow(false);
+    }
     // setAsFrameless() 在 macOS window_manager 0.5.x 会把 isOpaque 设回 true，
     // 导致背景透明度看起来始终不生效。隐藏标题栏已足够无边框，这里显式保留透明窗口。
     await windowManager.setBackgroundColor(Colors.transparent);
-    await windowManager.setIgnoreMouseEvents(false);
+    await _setIgnoreMouseEvents(false);
   });
 
   final state = DesktopLyricsWindowState();
@@ -217,8 +246,6 @@ class _DesktopLyricsSurface extends StatefulWidget {
 
 class _DesktopLyricsSurfaceState extends State<_DesktopLyricsSurface>
     with WindowListener {
-  static const _lockInset = 8.0;
-  static const _lockSize = 40.0;
   Timer? _savePositionTimer;
   Timer? _pointerTimer;
   bool _checkingPointer = false;
@@ -252,7 +279,9 @@ class _DesktopLyricsSurfaceState extends State<_DesktopLyricsSurface>
     if (widget.onLockChanged == null) return;
     _pointerTimer?.cancel();
     _pointerTimer = null;
-    if (_locked && !_hidden) {
+    // Linux 的小锁区域始终接收鼠标，悬停事件正常可用，不需要轮询；
+    // Wayland 也不提供全局指针位置，轮询会导致锁定后再也点不到小锁。
+    if (_locked && !_hidden && !Platform.isLinux) {
       // 穿透后 Flutter 收不到悬停事件，轮询屏幕指针以保留解锁按钮的点击能力。
       _pointerTimer = Timer.periodic(
         const Duration(milliseconds: 100),
@@ -266,7 +295,7 @@ class _DesktopLyricsSurfaceState extends State<_DesktopLyricsSurface>
 
   Future<void> _setIgnoreMouse(bool ignore) async {
     if (_ignoringMouse == ignore) return;
-    await windowManager.setIgnoreMouseEvents(ignore);
+    await _setIgnoreMouseEvents(ignore);
     _ignoringMouse = ignore;
   }
 
@@ -274,6 +303,15 @@ class _DesktopLyricsSurfaceState extends State<_DesktopLyricsSurface>
     if (_checkingPointer) return;
     _checkingPointer = true;
     try {
+      if (Platform.isLinux) {
+        // 没有轮询兜底：等待期间锁定/显示状态变了，就按最新状态再设一次。
+        bool ignore;
+        do {
+          ignore = _locked && !_hidden;
+          await _setIgnoreMouse(ignore);
+        } while (mounted && ignore != (_locked && !_hidden));
+        return;
+      }
       if (!_locked || _hidden) {
         await _setIgnoreMouse(false);
         return;

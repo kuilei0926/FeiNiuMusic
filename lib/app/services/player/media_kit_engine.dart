@@ -159,7 +159,8 @@ class MediaKitEngine implements PlayerEngine {
     // 应用自己的 StreamCacheService 仍负责完整歌曲落盘，Flutter UI
     // 使用服务器封面，因此禁用 mpv 封面显示不会影响播放页。
     if (defaultTargetPlatform == TargetPlatform.macOS ||
-        defaultTargetPlatform == TargetPlatform.windows) {
+        defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.linux) {
       final dynamic nativePlayer = player.platform;
       await configureMediaKitDesktopAudioOnly(
         setProperty: (property, value) async {

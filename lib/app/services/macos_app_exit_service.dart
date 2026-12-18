@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'debug_log_service.dart';
 
 /// 原生退出必须等到 mpv 的回调注销完成后才允许销毁 Flutter 引擎。
+/// macOS 和 Linux 共用（Linux 原生侧在 prepareForExit 完成后直接结束进程）。
 class MacosAppExitService {
   MacosAppExitService({required this.prepareForExit});
 

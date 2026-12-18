@@ -49,3 +49,26 @@ jobs:
       - name: Test
         if: matrix.check == 'test'
         run: flutter test --no-pub --reporter expanded
+
+  # 只编译不打包：改到桌面歌词、托盘等共用代码时，及时发现 Linux 编译不过。
+  build-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev libayatana-appindicator3-dev
+      - uses: subosito/flutter-action@v2.24.0
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Build Linux
+        run: flutter build linux --release --no-pub

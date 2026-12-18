@@ -77,7 +77,7 @@ class StatsService {
   int _pendingSongPlayCount = 0;
   int _pendingDayListenMs = 0;
   int _pendingDayPlayCount = 0;
-  bool _flushRunning = false;
+  Future<void>? _flushing;
 
   void onSnapshot(PlaybackSnapshot snapshot) {
     final song = snapshot.song;
@@ -294,8 +294,16 @@ class StatsService {
     return int.tryParse(value.toString()) ?? 0;
   }
 
-  Future<void> _flushPending() async {
-    if (_flushRunning) return;
+  /// 退出前调用：等正在进行的写库完成，再写入这期间新累计的部分。
+  Future<void> flushAndWait() async {
+    await _flushing;
+    await _flushPending();
+  }
+
+  Future<void> _flushPending() =>
+      _flushing ??= _writePending().whenComplete(() => _flushing = null);
+
+  Future<void> _writePending() async {
     final songId = _currentSongId;
     final songListenMs = _pendingSongListenMs;
     final songPlayCount = _pendingSongPlayCount;
@@ -312,7 +320,6 @@ class StatsService {
     _pendingSongPlayCount = 0;
     _pendingDayListenMs = 0;
     _pendingDayPlayCount = 0;
-    _flushRunning = true;
     try {
       final db = await DbHelper.instance.database;
       final now = DateTime.now();
@@ -392,8 +399,6 @@ class StatsService {
       if (kDebugMode) {
         debugPrint('StatsService flush failed: $e');
       }
-    } finally {
-      _flushRunning = false;
     }
   }
 

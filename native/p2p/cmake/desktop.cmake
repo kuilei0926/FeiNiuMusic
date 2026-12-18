@@ -1,3 +1,12 @@
+# FLUTTER_ROOT 只在 flutter/ 子目录的作用域里定义，这里读不到，从生成的配置里取。
+if(NOT FLUTTER_ROOT)
+  function(fn_p2p_read_flutter_root out)
+    include("${CMAKE_SOURCE_DIR}/flutter/ephemeral/generated_config.cmake")
+    set(${out} "${FLUTTER_ROOT}" PARENT_SCOPE)
+  endfunction()
+  fn_p2p_read_flutter_root(FLUTTER_ROOT)
+endif()
+
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(ARM64|arm64|aarch64|ARMV8|armv8)$" OR CMAKE_GENERATOR_PLATFORM STREQUAL "ARM64")
   set(FN_P2P_ARCH "arm64")
 else()
