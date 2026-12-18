@@ -119,7 +119,7 @@ class FloatingLyricsService {
     final lyrics = LyricsService.instance;
     final lines = lyrics.controller.lyricNotifier.value?.lines ?? const [];
     final index = lyrics.controller.activeIndexNotifiter.value;
-    final current = lyrics.currentLineText.value.trim();
+    final current = lyrics.currentLineText.value?.trim() ?? '';
     final next = index >= 0 && index + 1 < lines.length ? lines[index + 1].text.trim() : '';
     final payload = buildPayload(
       enabled: FloatingLyricsSettings.enabled.value && PlayerService.instance.isPlaying.value,
