@@ -362,11 +362,9 @@ class MainActivity : AudioServiceActivity() {
                 "update" -> {
                     val currentLine = call.argument<String>("currentLine") ?: ""
                     val nextLine = call.argument<String>("nextLine") ?: ""
-                    val progress = call.argument<Number>("progress")?.toFloat() ?: 0f
                     val textColor = call.argument<Number>("textColor")?.toInt() ?: Color.WHITE
-                    val highlightColor = call.argument<Number>("highlightColor")?.toInt() ?: 0xFF59F7E7.toInt()
                     val fontSize = call.argument<Number>("fontSize")?.toFloat() ?: 18f
-                    floatingLyrics.update(currentLine, nextLine, progress, textColor, highlightColor, fontSize)
+                    floatingLyrics.update(currentLine, nextLine, textColor, fontSize)
                     result.success(null)
                 }
                 "hide" -> {
