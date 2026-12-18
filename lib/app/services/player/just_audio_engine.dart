@@ -313,7 +313,11 @@ class JustAudioEngine implements PlayerEngine {
           final gain = (requested + inputGainDb)
               .clamp(parameters.minDecibels, parameters.maxDecibels)
               .toDouble();
-          await band.setGain(gain);
+          // 拖动单个频段时只写入实际变化的 band，避免每次都向原生
+          // AudioEffect 连续发送全部频段参数，造成播放链路短暂中断。
+          if ((band.gain - gain).abs() >= 0.01) {
+            await band.setGain(gain);
+          }
         }
         if (!_equalizer.enabled) {
           await _equalizer.setEnabled(true);
@@ -321,22 +325,31 @@ class JustAudioEngine implements PlayerEngine {
 
         // 输出增益独立于 EQ 频段：正增益由 LoudnessEnhancer 提升，
         // 负增益由播放器最终音量衰减，不会改变 EQ 曲线。
-        _outputGainDb = outputGainDb.clamp(-12.0, 12.0).toDouble();
-        await _outputGain.setTargetGain(_outputGainDb.clamp(0.0, 12.0));
-        if (_outputGainDb > 0.0) {
+        final previousAttenuationDb = math.min(_outputGainDb, 0.0);
+        final nextOutputGainDb = outputGainDb.clamp(-12.0, 12.0).toDouble();
+        final nextEnhancerGain = nextOutputGainDb.clamp(0.0, 12.0);
+        if ((_outputGain.targetGain - nextEnhancerGain).abs() >= 0.01) {
+          await _outputGain.setTargetGain(nextEnhancerGain);
+        }
+        if (nextOutputGainDb > 0.0) {
           if (!_outputGain.enabled) {
             await _outputGain.setEnabled(true);
           }
         } else if (_outputGain.enabled && !_player.playing) {
           await _outputGain.setEnabled(false);
         }
+        _outputGainDb = nextOutputGainDb;
         _equalizerKeptFlatWhilePlaying = false;
+        // 只有输出负增益衰减确实变化时才更新播放器音量；
+        // EQ 频段滑块变化不应反复调用 setVolume。
+        if ((previousAttenuationDb - math.min(_outputGainDb, 0.0)).abs() >=
+            0.01) {
+          await _applyOutputVolume();
+        }
       } finally {
         if (shouldFadeIn) {
           await Future<void>.delayed(_equalizerEffectSettleDelay);
           await _fadePlayerVolume(_player.volume, _targetPlayerVolume());
-        } else {
-          await _applyOutputVolume();
         }
       }
     } catch (error) {

@@ -76,11 +76,12 @@ class _PlaylistsPageState extends State<PlaylistsPage>
         _ => 0.88,
       };
     }
-    if (cols == 2) return 0.76;
-    if (cols == 3) return 0.65;
-    if (cols == 5) return 0.52;
-    if (cols == 6) return 0.5;
-    return 0.57;
+    if (cols == 2) return 0.86;
+    if (cols == 3) return 0.80;
+    if (cols == 4) return 0.75;
+    if (cols == 5) return 0.70;
+    if (cols == 6) return 0.67;
+    return 0.75;
   }
 
   /// 平板/Windows 大屏下按可用宽度自适应列数（手机端仍用用户手动选择）。

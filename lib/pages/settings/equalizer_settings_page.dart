@@ -137,32 +137,6 @@ class _EqualizerSettingsPageState extends State<EqualizerSettingsPage> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.only(left: 16, right: 4),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '预设',
-                            style: AppType.footnote.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: context.tokens.textSecondary,
-                            ),
-                          ),
-                        ),
-                        TextButton.icon(
-                          onPressed: EqualizerSettings.reset,
-                          icon: const Icon(Icons.restart_alt_rounded, size: 18),
-                          label: const Text('重置'),
-                          style: TextButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
-                            minimumSize: const Size(0, 32),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                   AppSettingSection(
                     children: [
                       Padding(
@@ -182,7 +156,7 @@ class _EqualizerSettingsPageState extends State<EqualizerSettingsPage> {
                                       if (i > start) const SizedBox(width: 8),
                                       Expanded(
                                         child: SizedBox(
-                                          height: 36,
+                                          height: 44,
                                           child: ChoiceChip(
                                             visualDensity: VisualDensity.compact,
                                             materialTapTargetSize:
@@ -191,7 +165,7 @@ class _EqualizerSettingsPageState extends State<EqualizerSettingsPage> {
                                             labelPadding: EdgeInsets.zero,
                                             showCheckmark: false,
                                             label: SizedBox(
-                                              height: 36,
+                                              height: 44,
                                               child: Center(
                                                 child: Row(
                                                   mainAxisSize: MainAxisSize.min,
@@ -234,8 +208,11 @@ class _EqualizerSettingsPageState extends State<EqualizerSettingsPage> {
           const SizedBox(height: 12),
           ValueListenableBuilder<List<double>>(
             valueListenable: EqualizerSettings.gains,
-            builder: (context, values, _) => AppSettingSection(
-              title: '频段增益',
+            builder: (context, values, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _sectionHeading('频段增益', () => EqualizerSettings.applyPreset('平直')),
+                AppSettingSection(
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -281,12 +258,17 @@ class _EqualizerSettingsPageState extends State<EqualizerSettingsPage> {
                 ),
               ],
             ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           ValueListenableBuilder<double>(
             valueListenable: EqualizerSettings.inputGain,
-            builder: (context, value, _) => AppSettingSection(
-              title: '输入增益',
+            builder: (context, value, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _sectionHeading('输入增益', () => EqualizerSettings.setInputGain(0)),
+                AppSettingSection(
               children: [
                 AppSettingSlider(
                   title: '输入增益',
@@ -300,12 +282,17 @@ class _EqualizerSettingsPageState extends State<EqualizerSettingsPage> {
                 ),
               ],
             ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           ValueListenableBuilder<double>(
             valueListenable: EqualizerSettings.outputGain,
-            builder: (context, value, _) => AppSettingSection(
-              title: '输出增益',
+            builder: (context, value, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _sectionHeading('输出增益', () => EqualizerSettings.setOutputGain(0)),
+                AppSettingSection(
               children: [
                 AppSettingSlider(
                   title: '输出增益',
@@ -317,6 +304,8 @@ class _EqualizerSettingsPageState extends State<EqualizerSettingsPage> {
                   valueText: '${value.toStringAsFixed(1)} dB',
                   onChanged: EqualizerSettings.setOutputGain,
                 ),
+              ],
+            ),
               ],
             ),
           ),
@@ -339,8 +328,11 @@ class _EqualizerSettingsPageState extends State<EqualizerSettingsPage> {
           ),
           ValueListenableBuilder<double>(
             valueListenable: LoudnessNormalizationSettings.targetLufs,
-            builder: (context, value, _) => AppSettingSection(
-              title: '目标响度',
+            builder: (context, value, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _sectionHeading('目标响度', () => LoudnessNormalizationSettings.setTargetLufs(-16)),
+                AppSettingSection(
               children: [
                 AppSettingSlider(
                   title: '目标响度',
@@ -354,11 +346,16 @@ class _EqualizerSettingsPageState extends State<EqualizerSettingsPage> {
                 ),
               ],
             ),
+              ],
+            ),
           ),
           ValueListenableBuilder<double>(
             valueListenable: LoudnessNormalizationSettings.peakCeilingDb,
-            builder: (context, value, _) => AppSettingSection(
-              title: '峰值限制',
+            builder: (context, value, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _sectionHeading('峰值限制', () => LoudnessNormalizationSettings.setPeakCeilingDb(-1)),
+                AppSettingSection(
               children: [
                 AppSettingSlider(
                   title: 'True Peak 上限',
@@ -372,16 +369,47 @@ class _EqualizerSettingsPageState extends State<EqualizerSettingsPage> {
                 ),
               ],
             ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Text(
-              '说明：响度标准化使用 FFmpeg loudnorm 单遍动态模式，不需要预扫描或完整下载远程歌曲。移动端开启后统一使用 media_kit，并暂时绕过服务器转码；目标响度和峰值限制会应用于实时播放音频。',
+              '响度标准化使用单遍动态处理，无需预扫描或完整下载歌曲。部分播放方式暂不支持此功能。',
               style: TextStyle(
                 fontSize: 12,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionHeading(String title, VoidCallback onReset) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 16, right: 4, bottom: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: AppType.footnote.copyWith(
+                fontWeight: FontWeight.w600,
+                color: context.tokens.textSecondary,
+              ),
+            ),
+          ),
+          TextButton.icon(
+            onPressed: onReset,
+            icon: const Icon(Icons.restart_alt_rounded, size: 18),
+            label: const Text('重置'),
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: const Size(0, 36),
             ),
           ),
         ],
