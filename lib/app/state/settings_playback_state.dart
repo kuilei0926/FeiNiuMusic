@@ -148,11 +148,13 @@ class PlayerBottomActionSettings {
   static const String _prefsShowSleepTimer = 'player_bottom_show_sleep_timer';
   static const String _prefsShowPlaylist = 'player_bottom_show_playlist';
   static const String _prefsShowMore = 'player_bottom_show_more';
+  static const String _prefsShowEqualizer = 'player_bottom_show_equalizer';
   static const String _prefsActionOrder = 'player_bottom_action_order';
 
   static const List<String> _defaultActionOrder = [
     'playback_mode',
     'sleep_timer',
+    'equalizer',
     'playlist',
     'more',
   ];
@@ -161,6 +163,7 @@ class PlayerBottomActionSettings {
   static final ValueNotifier<bool> showSleepTimer = ValueNotifier(true);
   static final ValueNotifier<bool> showPlaylist = ValueNotifier(true);
   static final ValueNotifier<bool> showMore = ValueNotifier(true);
+  static final ValueNotifier<bool> showEqualizer = ValueNotifier(true);
   static final ValueNotifier<List<String>> actionOrder = ValueNotifier(
     _defaultActionOrder,
   );
@@ -175,6 +178,7 @@ class PlayerBottomActionSettings {
     showSleepTimer.value = prefs.getBool(_prefsShowSleepTimer) ?? true;
     showPlaylist.value = prefs.getBool(_prefsShowPlaylist) ?? true;
     showMore.value = prefs.getBool(_prefsShowMore) ?? true;
+    showEqualizer.value = prefs.getBool(_prefsShowEqualizer) ?? true;
     actionOrder.value = _normalizeOrder(prefs.getStringList(_prefsActionOrder));
   }
 
@@ -194,6 +198,15 @@ class PlayerBottomActionSettings {
           result.add(key);
         }
       }
+    }
+    // 旧版本没有均衡器入口：迁移到定时与播放队列之间，保持新默认顺序。
+    if (raw != null && seen.add('equalizer')) {
+      final sleepIndex = result.indexOf('sleep_timer');
+      final playlistIndex = result.indexOf('playlist');
+      final insertAt = sleepIndex >= 0
+          ? sleepIndex + 1
+          : (playlistIndex >= 0 ? playlistIndex : result.length);
+      result.insert(insertAt, 'equalizer');
     }
     for (final key in _defaultActionOrder) {
       if (seen.add(key)) {
@@ -225,6 +238,12 @@ class PlayerBottomActionSettings {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_prefsShowMore, enabled);
     showMore.value = enabled;
+  }
+
+  static Future<void> setShowEqualizer(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_prefsShowEqualizer, enabled);
+    showEqualizer.value = enabled;
   }
 }
 

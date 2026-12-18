@@ -21,6 +21,7 @@ import 'player_audio_spec.dart';
 import 'player_background.dart';
 import 'player_seek_track.dart';
 import 'player_typography.dart';
+import '../../settings/equalizer_settings_page.dart';
 
 class PlayerBottomPanel extends StatelessWidget {
   final PlayerService player;
@@ -502,6 +503,7 @@ class BottomActions extends StatelessWidget {
             PlayerBottomActionSettings.showSleepTimer,
             PlayerBottomActionSettings.showPlaylist,
             PlayerBottomActionSettings.showMore,
+            PlayerBottomActionSettings.showEqualizer,
             PlayerBottomActionSettings.actionOrder,
           ]),
           builder: (context, _) {
@@ -547,6 +549,23 @@ class BottomActions extends StatelessWidget {
                     );
                   }
                   break;
+                case 'equalizer':
+                  if (PlayerBottomActionSettings.showEqualizer.value) {
+                    actions.add(
+                      IconButton(
+                        tooltip: '均衡器',
+                        icon: Icon(Icons.equalizer_rounded, color: iconColor),
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            buildAppPageRoute(
+                              (_) => const EqualizerSettingsPage(),
+                            ),
+                          );
+                        },
+                      ),
+                    );
+                  }
+                  break;
                 case 'playlist':
                   if (PlayerBottomActionSettings.showPlaylist.value) {
                     actions.add(
@@ -572,12 +591,20 @@ class BottomActions extends StatelessWidget {
             if (actions.isEmpty) {
               return const SizedBox.shrink();
             }
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: actions,
-              ),
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                // 车机/平板横屏会将播放页缩放为左右分栏；底栏增加均衡器后
+                // 五个 48px 操作按钮在窄列中会超出约几个像素。窄列收紧外边距，
+                // 保留每个按钮完整的 48px 触控区域。
+                final horizontalPadding = constraints.maxWidth < 300 ? 12.0 : 20.0;
+                return Padding(
+                  padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: actions,
+                  ),
+                );
+              },
             );
           },
         );

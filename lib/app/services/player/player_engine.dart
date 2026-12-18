@@ -41,6 +41,17 @@ abstract interface class PlayerEngine {
   Future<void> setLoopMode(EngineLoopMode mode);
   Future<void> setVolume(double volume);
 
+  /// 设置 10 段均衡器；各引擎映射到自身可用的音频处理能力。
+  Future<void> setEqualizer({
+    required bool enabled,
+    required List<double> gainsDb,
+    required double inputGainDb,
+    required double outputGainDb,
+    required bool loudnessNormalizationEnabled,
+    required double targetLufs,
+    required double peakCeilingDb,
+  });
+
   /// 设置播放速度倍率（1.0 为正常）。引擎内部保持音调不变。
   Future<void> setSpeed(double speed);
 
