@@ -1479,6 +1479,13 @@ class PlayerService with WidgetsBindingObserver {
   }
 
   Future<void> _applyEqualizer(PlayerEngine engine) {
+    // 预设/频段配置在均衡器关闭时只保存在设置层，不应触碰原生音效链路。
+    // 否则 just_audio 会进入关闭均衡器的淡出/AudioEffect 切换流程，
+    // 即使用户只是切换一个未启用的预设，也会造成播放中断。
+    if (!EqualizerSettings.enabled.value &&
+        !LoudnessNormalizationSettings.enabled.value) {
+      return Future<void>.value();
+    }
     if (!engine.hasLoadedSource) return Future<void>.value();
     // 串行执行原生滤镜更新，避免快速拖动时旧参数晚于新参数写入。
     final apply = _equalizerApplyQueue.catchError((_) {}).then((_) async {
