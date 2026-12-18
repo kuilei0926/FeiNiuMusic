@@ -377,7 +377,7 @@ class _EqualizerSettingsPageState extends State<EqualizerSettingsPage> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Text(
-              '说明：响度标准化使用 FFmpeg loudnorm 单遍动态模式，不需要预扫描或完整下载远程歌曲。移动端开启后统一使用 media_kit，并暂时绕过服务器转码；目标响度和峰值限制会应用于实时播放音频。',
+              '响度标准化使用单遍动态处理，无需预扫描或完整下载歌曲。部分播放方式暂不支持此功能。',
               style: TextStyle(
                 fontSize: 12,
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
