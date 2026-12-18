@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/state/settings_layout_state.dart';
+
 /// TV 焦点环包装：给可聚焦控件加一圈明显的主题色描边 + 轻微放大，
 /// 并在获得焦点时响应遥控器确认键（Enter/Space/Select）。
 ///
@@ -114,6 +116,47 @@ class _TvFocusableState extends State<TvFocusable> {
                 )
               : widget.child,
         ),
+      ),
+    );
+  }
+}
+
+
+/// TV 遥控器菜单键操作：只响应当前获得焦点的列表项。
+class TvContextMenuIntent extends Intent {
+  const TvContextMenuIntent();
+}
+
+class TvContextMenuAction extends StatelessWidget {
+  final Widget child;
+  final VoidCallback? onInvoke;
+
+  const TvContextMenuAction({
+    super.key,
+    required this.child,
+    required this.onInvoke,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!AppLayoutSettings.tvMode.value || onInvoke == null) return child;
+    return Shortcuts(
+      shortcuts: const <ShortcutActivator, Intent>{
+        SingleActivator(LogicalKeyboardKey.contextMenu):
+            TvContextMenuIntent(),
+        SingleActivator(LogicalKeyboardKey.f10, shift: true):
+            TvContextMenuIntent(),
+      },
+      child: Actions(
+        actions: <Type, Action<Intent>>{
+          TvContextMenuIntent: CallbackAction<TvContextMenuIntent>(
+            onInvoke: (_) {
+              onInvoke!.call();
+              return null;
+            },
+          ),
+        },
+        child: child,
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:signals_flutter/signals_flutter.dart' hide computed;
 
 import '../../components/index.dart';
+import '../../components/focus/tv_focusable.dart';
 import '../../app/services/feiniu/api_client.dart';
 import '../../app/services/feiniu/favorite_service.dart';
 import '../../app/services/feiniu/track_service.dart';
@@ -639,65 +640,70 @@ class _FavoritePageState extends State<FavoritePage>
                               }
                               final song = songs[index];
                               final selected = isSongSelected(song.id);
-                              return InkWell(
-                                onTap: () => isMultiSelecting
-                                    ? toggleSongSelection(song.id)
-                                    : _playSong(index),
-                                onLongPress: isMultiSelecting
+                              return TvContextMenuAction(
+                                onInvoke: isMultiSelecting
                                     ? null
                                     : () => _showSongDetail(song),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 6,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      if (isMultiSelecting) ...[
-                                        Icon(
-                                          selected
-                                              ? Icons.check_circle
-                                              : Icons.circle_outlined,
-                                          size: 20,
-                                          color: selected
-                                              ? scheme.primary
-                                              : theme.disabledColor,
+                                child: InkWell(
+                                  onTap: () => isMultiSelecting
+                                      ? toggleSongSelection(song.id)
+                                      : _playSong(index),
+                                  onLongPress: isMultiSelecting
+                                      ? null
+                                      : () => _showSongDetail(song),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 6,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        if (isMultiSelecting) ...[
+                                          Icon(
+                                            selected
+                                                ? Icons.check_circle
+                                                : Icons.circle_outlined,
+                                            size: 20,
+                                            color: selected
+                                                ? scheme.primary
+                                                : theme.disabledColor,
+                                          ),
+                                          const SizedBox(width: 12),
+                                        ],
+                                        ArtworkWidget(
+                                          song: song,
+                                          size: 48,
+                                          borderRadius: 8,
                                         ),
                                         const SizedBox(width: 12),
-                                      ],
-                                      ArtworkWidget(
-                                        song: song,
-                                        size: 48,
-                                        borderRadius: 8,
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              song.title,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w600,
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                song.title,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                               ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              song.artistDisplayName,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                color: scheme.onSurfaceVariant,
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                song.artistDisplayName,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  color: scheme.onSurfaceVariant,
+                                                ),
                                               ),
-                                            ),
-                                          ],
+                                            ],
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
                               );

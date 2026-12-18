@@ -187,6 +187,7 @@ class _PlayingSleeveState extends State<PlayingSleeve>
         player.currentSong,
         PlayerCoverColor.instance.color,
         AppPerformanceSettings.streamlinedMode,
+        AppLayoutSettings.tvMode,
       ]),
       builder: (context, _) {
         final current = player.currentSong.value;
@@ -204,8 +205,9 @@ class _PlayingSleeveState extends State<PlayingSleeve>
           .22,
         )!;
         // 流畅模式下不构建 3D 唱片盒；专辑详情页可显式保留实体模型。
-        if (widget.respectStreamlinedMode &&
-            AppPerformanceSettings.streamlinedMode.value) {
+        if (AppLayoutSettings.tvMode.value ||
+            (widget.respectStreamlinedMode &&
+                AppPerformanceSettings.streamlinedMode.value)) {
           return SizedBox(
             width: widget.size * 2,
             height: widget.size * 1.18,

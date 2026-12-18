@@ -12,6 +12,7 @@ import '../../app/services/player_service.dart';
 import '../../app/state/song_state.dart';
 import '../../app/theme/app_styles.dart';
 import '../../components/index.dart';
+import '../../components/focus/tv_focusable.dart';
 import '../library/library_detail_pages.dart';
 import '../songs/song_detail_sheet.dart';
 
@@ -551,30 +552,39 @@ class _SearchPageState extends State<SearchPage> {
                   .map((entry) {
                 final i = entry.key;
                 final song = entry.value;
-                return ListTile(
-                  leading: ArtworkWidget(song: song, size: 48, borderRadius: 6),
-                  title: Text(
-                    song.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                void showSongDetail() {
+                  showModalBottomSheet<void>(
+                    context: context,
+                    backgroundColor: Colors.transparent,
+                    isScrollControlled: true,
+                    builder: (_) => SongDetailSheet(
+                      song: song,
+                      onUpdated: (_) => _runSearch(),
+                    ),
+                  );
+                }
+
+                return TvContextMenuAction(
+                  onInvoke: showSongDetail,
+                  child: ListTile(
+                    leading: ArtworkWidget(
+                      song: song,
+                      size: 48,
+                      borderRadius: 6,
+                    ),
+                    title: Text(
+                      song.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(
+                      _artistNames(song.artist),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onTap: () => _playSong(i),
+                    onLongPress: showSongDetail,
                   ),
-                  subtitle: Text(
-                    _artistNames(song.artist),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  onTap: () => _playSong(i),
-                  onLongPress: () {
-                    showModalBottomSheet<void>(
-                      context: context,
-                      backgroundColor: Colors.transparent,
-                      isScrollControlled: true,
-                      builder: (_) => SongDetailSheet(
-                        song: song,
-                        onUpdated: (_) => _runSearch(),
-                      ),
-                    );
-                  },
                 );
               }).toList(),
               if (_category == SearchCategory.all && _songTotal > 5)

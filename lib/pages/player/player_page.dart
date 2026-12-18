@@ -13,12 +13,14 @@ import '../../app/router/app_router.dart';
 import '../../app/services/lyrics/lyrics_service.dart';
 import '../../app/services/player_service.dart';
 import '../../app/state/settings_state.dart';
+import '../../app/state/settings_layout_state.dart';
 import '../../components/player/player_spectrum.dart';
 import '../../app/state/song_state.dart';
 import '../../app/theme/app_tokens.dart';
 import '../../app/tv/tv_ui_scale.dart';
 import '../../app/utils/route_visibility.dart';
 import '../../components/common/artwork_widget.dart';
+import '../../components/focus/tv_focusable.dart';
 import '../../components/player/lyric_preview.dart';
 import '../../components/player/sleeve_artwork.dart';
 import '../../components/player/vinyl_record.dart';
@@ -690,11 +692,21 @@ class _LandscapePlayerLayoutState extends State<_LandscapePlayerLayout> {
       key: const ValueKey('short-landscape-artwork-area'),
       children: [
         Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _toggleControls,
-            child: Center(child: _artwork()),
-          ),
+          child: AppLayoutSettings.tvMode.value
+              ? TvFocusable(
+                  borderRadius: BorderRadius.circular(12),
+                  onActivate: _toggleControls,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _toggleControls,
+                    child: Center(child: _artwork()),
+                  ),
+                )
+              : GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _toggleControls,
+                  child: Center(child: _artwork()),
+                ),
         ),
         Positioned(
           left: 0,
@@ -826,11 +838,21 @@ class _PosterPlayerLayout extends StatelessWidget {
                     Expanded(
                       child: Skeletonizer(
                         enabled: song == null,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: onTapLyrics,
-                          child: _PosterLyricsPreview(),
-                        ),
+                        child: AppLayoutSettings.tvMode.value
+                            ? TvFocusable(
+                                borderRadius: BorderRadius.circular(12),
+                                onActivate: onTapLyrics,
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: onTapLyrics,
+                                  child: _PosterLyricsPreview(),
+                                ),
+                              )
+                            : GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: onTapLyrics,
+                                child: _PosterLyricsPreview(),
+                              ),
                       ),
                     ),
                     const SizedBox(height: 12),
