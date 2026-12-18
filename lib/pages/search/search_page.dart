@@ -392,23 +392,25 @@ class _SearchPageState extends State<SearchPage> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _buildCategoryChip(
                     SearchCategory.all,
                     '全部',
                     Icons.apps_rounded,
                   ),
+                  const SizedBox(width: 8),
                   _buildCategoryChip(
                     SearchCategory.song,
                     '歌曲',
                     Icons.music_note_rounded,
                   ),
+                  const SizedBox(width: 8),
                   _buildCategoryChip(
                     SearchCategory.album,
                     '专辑',
                     Icons.album_rounded,
                   ),
+                  const SizedBox(width: 8),
                   _buildCategoryChip(
                     SearchCategory.artist,
                     '歌手',
