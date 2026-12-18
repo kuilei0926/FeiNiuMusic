@@ -24,10 +24,12 @@ import 'network_connection_service.dart';
 import 'player/just_audio_engine.dart';
 import 'player/media_kit_bootstrap.dart';
 import 'player/media_kit_engine.dart';
+import 'player/playback_network_monitor.dart';
 import 'player/playback_router.dart';
 import 'player/player_engine.dart';
 import 'player/playback_session_store.dart';
 import 'player/tail_stall_watchdog.dart';
+import 'player/transcode_retry_budget.dart';
 import 'stats_service.dart';
 import 'listening_recorder_service.dart';
 import 'volume_schedule_service.dart';
@@ -45,9 +47,24 @@ bool shouldTryForcedTranscodeBeforeOriginalCache({
   required bool transcodeFailed,
 }) => isForcedTranscode && !forceDirect && !transcodeFailed;
 
+/// 曲目元数据时长与转码输出时长的允许误差。
+@visibleForTesting
+const Duration transcodeBufferedEndSlack = Duration(seconds: 3);
+
+/// 在线转码 HLS 是否已缓冲到结尾：此后播放不再走网络，后台下载（转码回填、
+/// 下一首预缓存）才不会和它抢带宽。
+///
+/// [total] 只能用曲目元数据时长：引擎对边转边播的列表上报的是已转码部分。
+@visibleForTesting
+bool isTranscodeBufferedToEnd(Duration buffered, Duration? total) {
+  if (total == null || total <= Duration.zero) return false;
+  return buffered >= total - transcodeBufferedEndSlack;
+}
+
 class PlayerService with WidgetsBindingObserver {
   static final PlayerService instance = PlayerService._internal();
   static const Duration _resolvedSourceTtl = Duration(minutes: 10);
+
   /// 播放中定期保存进度的间隔。每次保存都会把整个队列写进 SharedPreferences
   /// （Android 上会重写整个配置文件），过于频繁会持续耗电；暂停、切歌、
   /// 切到后台等时刻另有立即保存。
@@ -94,11 +111,14 @@ class PlayerService with WidgetsBindingObserver {
   /// 能救回的）后标记，不再对这首歌重转码，回退直连（防死循环）。
   final Set<String> _transcodeFailedSongIds = {};
 
-  /// 构建播放源时解析为在线转码 HLS 的歌曲（id → 地址 + codec）：该歌播完时
-  /// 后台拼接下载成完整文件（`StreamCacheService.cacheTranscodedSong`），第二次
-  /// 起零流量；也用于判断当前歌是否在线转码。同一 run 内的歌曲会并发解析，
+  /// 构建播放源时解析为在线转码 HLS 的歌曲（id → 地址 + codec）：该歌缓冲到
+  /// 结尾时后台拼接下载成完整文件（`StreamCacheService.cacheTranscodedSong`），
+  /// 第二次起零流量；也用于判断当前歌是否在线转码。同一 run 内的歌曲会并发解析，
   /// 且 run 内自动切歌不会重建源，所以必须按歌曲记录，不能只记最后一个地址。
   final Map<String, ({String url, String codec})> _transcodeHlsSources = {};
+
+  /// 已按「缓冲到结尾」触发过转码回填的歌曲 id，避免每次缓冲进度更新都重复触发。
+  String? _transcodeBackfillTriggeredId;
 
   /// 当前歌曲实际播放的服务器转码格式；null 表示直连原始音源。
   final ValueNotifier<String?> playbackTranscodeCodec = ValueNotifier(null);
@@ -174,6 +194,27 @@ class PlayerService with WidgetsBindingObserver {
     ),
     onStall: _handleTranscodeTailStall,
   );
+
+  /// 转码歌播出过声音后网络出错：按原音质原地重试的额度。
+  final TranscodeRetryBudget _transcodeRetryBudget = TranscodeRetryBudget();
+
+  /// 当前转码 HLS 已进入 ready 的歌曲 id：之后的 `Source error` 视为网络问题，
+  /// 不是设备解不了该音质。切歌时清空。
+  String? _transcodeReadySongId;
+
+  /// 每安排一次转码重试加一；等待结束时不是最新的那次就放弃，避免叠加重载。
+  /// 断网等待恢复也用它，换歌或新的重试会让旧的等待作废。
+  int _transcodeRetryToken = 0;
+
+  /// 播放报加载失败时判断是否断网、等服务器恢复；测试可替换。
+  @visibleForTesting
+  PlaybackNetworkMonitor networkMonitor = PlaybackNetworkMonitor();
+
+  /// 断网后最多等这么久；超过就停在断开的位置，等用户手动播放。
+  static const Duration _networkWaitTimeout = Duration(minutes: 30);
+
+  /// 播放中进入缓冲的时间，用于日志里记录每次「加载中」持续多久。
+  DateTime? _bufferingSince;
 
   /// Wi-Fi/蜂窝切换会改变转码路由。短暂防抖后保留当前进度重载当前 run，
   /// 避免 just_audio 已预载的后续歌曲继续沿用切换前的直连/转码策略。
@@ -769,6 +810,7 @@ class PlayerService with WidgetsBindingObserver {
       // 投屏遥控模式：忽略本机引擎的缓冲进度。
       if (isCasting.value) return;
       bufferedPosition.value = value;
+      _maybeStartTranscodeBackfill();
       _emitSnapshot(force: true);
     });
     engine.playbackStateStream.listen((state) {
@@ -784,6 +826,12 @@ class PlayerService with WidgetsBindingObserver {
           state.processingState == EngineProcessingState.buffering;
       if (loading != isLoading.value) {
         isLoading.value = loading;
+      }
+      _logBufferingTransition(waiting: loading && state.playing);
+      if (state.processingState == EngineProcessingState.ready &&
+          _pendingLoadLogicalIndex == null &&
+          _isCurrentTranscodeHls) {
+        _transcodeReadySongId = currentSong.value?.id;
       }
       _emitSnapshot(force: true);
       if (wasPlaying && !state.playing) {
@@ -881,18 +929,13 @@ class PlayerService with WidgetsBindingObserver {
     if (_shuttingDown || !identical(engine, _activeEngine)) return;
     if (playbackMode.value == PlaybackMode.single) return; // 引擎自行重复
     _recorder.markCompleted(); // 完整播完：报告埋点标记 completed=1
-    // 当前歌播完：若它是转码 HLS，后台把全部分片拼接下载成完整文件，
-    // 第二次重播命中本地零流量。fire-and-forget，不阻塞切歌。
+    // 当前歌播完：若它是转码 HLS，确保已回填成本地完整文件。正常情况下
+    // 缓冲到结尾时已经开始（_maybeStartTranscodeBackfill），这里只会复用在途
+    // 下载或命中已有文件；只有没等到缓冲到结尾（如末尾卡住）才在此补做。
     final curSong = currentSong.value;
-    final activeHls = curSong == null
-        ? null
-        : _transcodeHlsSources.remove(curSong.id);
-    if (curSong != null && activeHls != null) {
-      StreamCacheService.instance.cacheTranscodedSong(
-        curSong.id,
-        activeHls.codec,
-        activeHls.url,
-      );
+    if (curSong != null) {
+      unawaited(_startTranscodeBackfill(curSong));
+      _transcodeHlsSources.remove(curSong.id);
     }
     playbackTranscodeCodec.value = null;
     final list = queue.value;
@@ -1072,12 +1115,16 @@ class PlayerService with WidgetsBindingObserver {
         if (!_forceDirectSongIds.contains(s.id) &&
             !_transcodeFailedSongIds.contains(s.id) &&
             await FeiNiuTranscodeService.instance.shouldTranscode(s)) {
-          _debugLog('engineKind ${s.title} -> justAudio (transcode)');
           return (kind: EngineKind.justAudio, transcode: true);
         }
         final kind = await routeForSong(s);
         return (kind: kind, transcode: false);
       }),
+    );
+    _debugLog(
+      'engineKinds songs=${songs.length} '
+      'transcode=${results.where((r) => r.transcode).length} '
+      'mediaKit=${results.where((r) => r.kind == EngineKind.mediaKit).length}',
     );
     return (
       kinds: results.map((r) => r.kind).toList(growable: false),
@@ -1701,7 +1748,13 @@ class PlayerService with WidgetsBindingObserver {
     }
   }
 
-  /// 链式预缓存下一首：当前歌曲缓存下载完成后才自动缓存下一首（非时间触发）。
+  /// 链式预缓存下一首：当前歌曲不再需要网络后才缓存下一首（非时间触发）。
+  ///
+  /// - 当前歌直连：等它的缓存下载完成；
+  /// - 当前歌在线转码：等它缓冲到结尾、回填完成。播放中途开始下载会和正在
+  ///   拉取的 HLS 分片抢带宽，弱网下直接表现为播放卡顿；
+  /// - 下一首要走转码：不下它的原始文件。切过去播的是转码流，原始文件用不上，
+  ///   弱网下也下不完，还会和下一首的转码 HLS 抢带宽。
   ///
   /// 漫游/随机模式同样生效：新模型下队列即真源（顺序播放，_extendRoamQueue
   /// 已把下一首追加到队尾），_nextSongForIndex 返回的正是即将播放的下一首。
@@ -1713,20 +1766,112 @@ class PlayerService with WidgetsBindingObserver {
     if (!AppCacheSettings.precacheNextSong.value) return;
     if (!_precacheChainInFlight.add(current.id)) return; // 去重
     try {
-      // 链式节点：等待当前歌缓存下载完成（已完整则立即返回）。
-      // 漫游模式下若当前曲尚未被缓存（在线播放），等待其流式下载完成，
-      // 完成后立即预加载下一曲的文件，切歌时无缝衔接。
-      await StreamCacheService.instance.waitForComplete(
-        current.id,
-        song: current,
-      );
+      // 先等当前歌的播放源解析完：_activateSong 早于源解析调用，此时既不知道
+      // 它走不走在线转码，直连的缓存源也还没登记（waitForComplete 会直接返回，
+      // 下一首的下载随即和当前歌抢带宽）。
+      await _loadQueueLock;
+      if (_transcodeHlsSources.containsKey(current.id)) {
+        _debugLog(
+          'precache next waits for transcode buffer song=${current.title}',
+        );
+        if (!await _waitForTranscodeBufferedToEnd(current)) return;
+        await _startTranscodeBackfill(current);
+      } else {
+        // 链式节点：等待当前歌缓存下载完成（已完整则立即返回）。
+        await StreamCacheService.instance.waitForComplete(
+          current.id,
+          song: current,
+        );
+      }
       if (!AppCacheSettings.precacheNextSong.value) return; // 等待中开关被关
       final next = _nextSongForIndex(list, index);
       if (next == null || next.id == current.id) return; // 队列尾/防御
+      if (await _willPlayTranscoded(next)) {
+        _debugLog('precache next skipped (will transcode) song=${next.title}');
+        return;
+      }
       StreamCacheService.instance.precacheSong(next);
     } finally {
       _precacheChainInFlight.remove(current.id);
     }
+  }
+
+  /// 这首歌播放时是否会走服务器转码（与 [_computeEngineKinds] 的判定一致）。
+  Future<bool> _willPlayTranscoded(SongEntity song) async {
+    if (_forceDirectSongIds.contains(song.id) ||
+        _transcodeFailedSongIds.contains(song.id)) {
+      return false;
+    }
+    return FeiNiuTranscodeService.instance.shouldTranscode(song);
+  }
+
+  /// 当前在线转码歌是否已缓冲到结尾。
+  bool _currentTranscodeBufferedToEnd() {
+    // 新源装载完成前，缓冲进度可能还是上一首的。
+    if (_pendingLoadLogicalIndex != null) return false;
+    final ms = currentSong.value?.durationMs;
+    return isTranscodeBufferedToEnd(
+      bufferedPosition.value,
+      ms == null ? null : Duration(milliseconds: ms),
+    );
+  }
+
+  /// 等在线转码的 [song] 缓冲到结尾；切歌、停止播放时返回 false。
+  ///
+  /// 转码登记暂时缺失不算放弃：漫游追加队列会在切歌后立即重载当前歌，
+  /// 重新解析播放源期间登记会被短暂移除。
+  Future<bool> _waitForTranscodeBufferedToEnd(SongEntity song) {
+    final done = Completer<bool>();
+    void check() {
+      if (done.isCompleted) return;
+      if (currentSong.value?.id != song.id) {
+        done.complete(false);
+      } else if (_transcodeHlsSources.containsKey(song.id) &&
+          _currentTranscodeBufferedToEnd()) {
+        done.complete(true);
+      }
+    }
+
+    bufferedPosition.addListener(check);
+    currentSong.addListener(check);
+    check();
+    return done.future.whenComplete(() {
+      bufferedPosition.removeListener(check);
+      currentSong.removeListener(check);
+    });
+  }
+
+  /// 当前在线转码歌缓冲到结尾时，开始把它回填成本地完整文件。
+  ///
+  /// 这时播放已不再走网络、服务端也已转完，回填不和播放抢带宽；比播完再回填
+  /// 更早，避开切歌时下一首起播的网络高峰，也不会被切歌时释放转码会话打断。
+  void _maybeStartTranscodeBackfill() {
+    final song = currentSong.value;
+    if (song == null || _transcodeBackfillTriggeredId == song.id) return;
+    if (!StreamCacheService.instance.isEnabled) return;
+    if (!_transcodeHlsSources.containsKey(song.id)) return;
+    if (!_currentTranscodeBufferedToEnd()) return;
+    _transcodeBackfillTriggeredId = song.id;
+    _debugLog('transcode backfill start (buffered to end) song=${song.title}');
+    unawaited(_startTranscodeBackfill(song));
+  }
+
+  /// 把在线转码歌的 HLS 回填成本地完整文件，第二次播放起零流量。不是在线
+  /// 转码时什么也不做；重复调用复用在途下载。
+  Future<void> _startTranscodeBackfill(SongEntity song) {
+    final hls = _transcodeHlsSources[song.id];
+    if (hls == null) return Future<void>.value();
+    final live = currentSong.value;
+    final ms =
+        (live?.id == song.id ? live?.durationMs : null) ?? song.durationMs;
+    return StreamCacheService.instance.cacheTranscodedSong(
+      song.id,
+      hls.codec,
+      hls.url,
+      minDuration: ms != null && ms > 0
+          ? Duration(milliseconds: ms) - transcodeBufferedEndSlack
+          : null,
+    );
   }
 
   Future<void> removeSongsById(
@@ -2042,6 +2187,50 @@ class PlayerService with WidgetsBindingObserver {
           ? position.value
           : Duration.zero;
 
+      // 断网（电梯、地库）时 ExoPlayer 报 Source error。此时重试、降级 mp3、
+      // 退直连都要网络，几秒内全部失败，还会把这首歌标成转码失败，网络回来
+      // 也不会再自动播放。先探测服务器：连不上就原地等重连，恢复后从断开的
+      // 位置接着播，不消耗重试额度、不降级。
+      if (!isMediaKitError &&
+          TranscodeRetryBudget.isSourceError(errorMsg) &&
+          failedIndex == currentIndex.value &&
+          !await networkMonitor.isServerReachable()) {
+        unawaited(
+          _resumeAfterReconnect(
+            failedSong,
+            position: seekPos,
+            wasPlaying: wasPlaying,
+          ),
+        );
+        return;
+      }
+
+      // 转码歌已经播出过声音，之后才报加载失败：是网络抖动或转码会话断了，
+      // 不是设备解不了这个音质。按原音质原地重试，不降级 mp3、不退直连。
+      if (!isMediaKitError &&
+          TranscodeRetryBudget.isSourceError(errorMsg) &&
+          _transcodeReadySongId == failedSong.id &&
+          FeiNiuTranscodeService.instance.activeTranscodeIds.contains(
+            failedSong.id,
+          )) {
+        final attempt = _transcodeRetryBudget.take(failedSong.id, seekPos);
+        if (attempt != null) {
+          // 不在恢复锁里等待：等待期间用户切到别的歌，新歌的报错要能正常处理。
+          unawaited(
+            _retryTranscodeAfterNetworkError(
+              failedSong,
+              attempt: attempt,
+              position: seekPos,
+              wasPlaying: wasPlaying,
+            ),
+          );
+          return;
+        }
+        _debugLog(
+          'transcode ${failedSong.title} network retries used up -> fallback',
+        );
+      }
+
       // 转码歌（just_audio 播 HLS）解析失败：优先降级音质，而非直接升级/跳过。
       // - 生效 codec 是 opus（或旧配置遗留的 flac）且未降级 → 降级 mp3
       //   重新转码（opus/flac→mp3→直连）。
@@ -2140,6 +2329,150 @@ class PlayerService with WidgetsBindingObserver {
     } finally {
       _recoveringCurrentSource = false;
     }
+  }
+
+  /// 转码歌网络出错后的一次重试：等一会儿再从出错位置重载同一音质。前两次
+  /// 复用原转码会话（服务端已转好的分片还在，最快）；最后一次换一个同音质的
+  /// 新会话，应对会话已被服务端回收（如后台心跳没发出去）。
+  Future<void> _retryTranscodeAfterNetworkError(
+    SongEntity song, {
+    required int attempt,
+    required Duration position,
+    required bool wasPlaying,
+  }) async {
+    final maxAttempts = _transcodeRetryBudget.maxAttempts;
+    final freshSession = attempt >= maxAttempts;
+    final delay = TranscodeRetryBudget.delayFor(attempt);
+    _debugLog(
+      'transcode ${song.title} network error -> retry $attempt/$maxAttempts '
+      'in ${delay.inSeconds}s pos=${_secondsLabel(position)}'
+      '${freshSession ? ' new session' : ''}',
+    );
+    final token = ++_transcodeRetryToken;
+    isLoading.value = true;
+    _emitSnapshot(force: true);
+    await Future<void>.delayed(delay);
+    if (_shuttingDown || token != _transcodeRetryToken) return;
+    final list = queue.value;
+    final index = currentIndex.value;
+    if (index < 0 || index >= list.length || list[index].id != song.id) {
+      _debugLog('transcode ${song.title} retry skipped (song changed)');
+      return;
+    }
+    if (_recoveringCurrentSource) return;
+    // 等待期间用户暂停了就不自动续播。
+    final resume = wasPlaying && isPlaying.value;
+    _recoveringCurrentSource = true;
+    try {
+      if (freshSession) _quitTranscodeFor(song.id);
+      await _activateLogicalIndex(
+        index,
+        initialPosition: position > Duration.zero ? position : null,
+      );
+      if (resume) await _startPlayback();
+    } catch (e) {
+      _debugLog('transcode ${song.title} retry failed: $e');
+    } finally {
+      _recoveringCurrentSource = false;
+    }
+  }
+
+  /// 断网后等服务器重新可达，再从断开的位置重新加载当前歌。
+  ///
+  /// 断网期间转码会话收不到心跳，大概率已被服务端回收，恢复后开新会话；
+  /// 网络切换（内网 ↔ 中继）后服务器地址可能变了，播放地址一并重新解析。
+  Future<void> _resumeAfterReconnect(
+    SongEntity song, {
+    required Duration position,
+    required bool wasPlaying,
+  }) async {
+    final token = ++_transcodeRetryToken;
+    _debugLog(
+      'network lost while playing ${song.title} '
+      'pos=${_secondsLabel(position)} -> wait for server',
+    );
+    isLoading.value = true;
+    _emitSnapshot(force: true);
+
+    bool songStillCurrent() {
+      final list = queue.value;
+      final index = currentIndex.value;
+      return index >= 0 && index < list.length && list[index].id == song.id;
+    }
+
+    final reconnected = await networkMonitor.waitUntilReconnected(
+      timeout: _networkWaitTimeout,
+      isCancelled: () =>
+          _shuttingDown || token != _transcodeRetryToken || !songStillCurrent(),
+    );
+    if (_shuttingDown || token != _transcodeRetryToken) return;
+    if (!songStillCurrent()) {
+      _debugLog('network wait for ${song.title} dropped (song changed)');
+      return;
+    }
+    if (!reconnected) {
+      _debugLog(
+        'server unreachable for ${_networkWaitTimeout.inMinutes}min '
+        '-> stop at ${_secondsLabel(position)}',
+      );
+      isLoading.value = false;
+      await _pausePlayback();
+      _emitSnapshot(force: true);
+      return;
+    }
+    if (_recoveringCurrentSource) return;
+    // 等待期间用户暂停了就不自动续播。
+    final resume = wasPlaying && isPlaying.value;
+    _recoveringCurrentSource = true;
+    try {
+      final list = queue.value;
+      final index = currentIndex.value;
+      _debugLog(
+        'server back -> reload ${song.title} at ${_secondsLabel(position)}',
+      );
+      _quitTranscodeFor(song.id);
+      await _resolvePlayableUri(song, forceRefresh: true);
+      _applyEngineKinds(await _computeEngineKinds(list));
+      _applyLogicalQueue(list, index);
+      await _activateLogicalIndex(
+        index,
+        initialPosition: position > Duration.zero ? position : null,
+      );
+      if (resume) {
+        await _startPlayback();
+      } else {
+        await _pausePlayback();
+      }
+    } catch (e) {
+      _debugLog('reload ${song.title} after reconnect failed: $e');
+    } finally {
+      _recoveringCurrentSource = false;
+    }
+  }
+
+  static String _secondsLabel(Duration d) =>
+      '${(d.inMilliseconds / 1000).toStringAsFixed(1)}s';
+
+  void _logBufferingTransition({required bool waiting}) {
+    final since = _bufferingSince;
+    if (waiting) {
+      if (since != null) return;
+      _bufferingSince = DateTime.now();
+      _debugLog(
+        'buffering start song=${currentSong.value?.title} '
+        'hls=$_isCurrentTranscodeHls pos=${_secondsLabel(position.value)} '
+        'buffered=${_secondsLabel(bufferedPosition.value)}',
+      );
+      return;
+    }
+    if (since == null) return;
+    _bufferingSince = null;
+    _debugLog(
+      'buffering end song=${currentSong.value?.title} '
+      'waited=${DateTime.now().difference(since).inMilliseconds}ms '
+      'pos=${_secondsLabel(position.value)} '
+      'buffered=${_secondsLabel(bufferedPosition.value)}',
+    );
   }
 
   /// 清除某首歌的转码状态并释放服务器转码会话（播放出错强制刷新时调用）。
@@ -4043,8 +4376,10 @@ class PlayerService with WidgetsBindingObserver {
   /// 歌曲激活：更新当前歌曲 UI 状态（封面/歌名/进度）、统计上报、预热与预缓存。
   /// 由 _indexSub（真实切歌/重建）调用。
   void _activateSong(int idx) {
+    // just_audio 每次缓冲进度事件都会重发同一个 currentIndex；只有位置或歌曲
+    // 真的变了才重置预取去重，否则曲末 30 秒内每 0.5 秒预取一次。
+    if (currentIndex.value != idx) _prefetchTriggeredIndex = -1;
     currentIndex.value = idx;
-    _prefetchTriggeredIndex = -1;
     final list = queue.value;
     if (idx >= 0 && idx < list.length) {
       final song = list[idx];
@@ -4058,6 +4393,9 @@ class PlayerService with WidgetsBindingObserver {
       currentSong.value = song;
       StreamCacheService.instance.currentSongId = song.id;
       if (songChanged) {
+        _prefetchTriggeredIndex = -1;
+        _transcodeReadySongId = null;
+        _transcodeBackfillTriggeredId = null;
         final restoredPosition = _restoreSessionForSong(song)?.position;
         position.value = restoredPosition ?? Duration.zero;
         bufferedPosition.value = Duration.zero;
@@ -4390,14 +4728,10 @@ class PlayerService with WidgetsBindingObserver {
       // 需要转码但转码请求失败 → 标记失败，本会话不再重试转码（回落
       // routeForSong：DSF→mediaKit 直连，普通→just_audio 直连）。
       _transcodeFailedSongIds.add(song.id);
-      if (kDebugMode) {
-        debugPrint('[PlayerService] transcode ${song.title} FAILED -> direct');
-      }
+      _debugLog('transcode ${song.title} request failed -> direct');
       return null;
     }
-    if (kDebugMode) {
-      debugPrint('[PlayerService] transcode ${song.title} -> HLS $hlsUrl');
-    }
+    _debugLog('transcode ${song.title} -> HLS $codec');
     // 记录转码 HLS 地址：播完该歌时后台拼接下载成完整文件（第二次起零流量）。
     // 不在构建源时立即下载，避免首次播放双倍带宽。
     _transcodeHlsSources[song.id] = (url: hlsUrl, codec: codec);

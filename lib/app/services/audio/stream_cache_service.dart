@@ -54,12 +54,21 @@ class StreamCacheService {
   /// 缓存始终开启；上限为 0 时仅关闭自动淘汰，不关闭缓存。
   bool get isEnabled => true;
 
+  /// 上次运行遗留 `.part` 的清理任务：每个进程只跑一次。
+  ///
+  /// 不能每次 [_ensureDir] 都清：那时其它歌曲可能正在下载，它们的 `.part`
+  /// 会被删掉——下载完成时改名失败，播放器按路径读已缓存区间也会读不到。
+  Future<void>? _stalePartsCleanup;
+
   Future<Directory> _ensureDir() async {
-    await _resolveDir();
-    await _cleanupStaleParts(_dir!);
+    final dir = await _resolveDir();
+    await (_stalePartsCleanup ??= _cleanupStaleParts(dir));
     await evictIfNeeded();
     return _dir!;
   }
+
+  @visibleForTesting
+  Future<Directory> ensureDirForTest() => _ensureDir();
 
   /// 仅解析缓存目录（含建目录），不做任何扫描/淘汰维护。
   ///
@@ -103,6 +112,8 @@ class StreamCacheService {
     _scheduledDownloadIds.clear();
     _pendingDownloads.clear();
     _activeDownloads = 0;
+    _transcodeBackfills.clear();
+    _stalePartsCleanup = null;
     _dir = null;
     _initFuture = null;
     currentSongId = null;
@@ -261,47 +272,101 @@ class StreamCacheService {
     return null;
   }
 
+  /// 进行中的转码回填（`songId|codec` → 下载 Future）。同一首歌同一格式只跑
+  /// 一个下载：播放器会在「缓冲到结尾」和「播完」两处触发回填，并发写同一个
+  /// `.part` 会把文件写坏。
+  final Map<String, Future<void>> _transcodeBackfills = {};
+
   /// 后台把转码 HLS 流（m3u8 的 init.mp4 + 各 m4s 分片）下载拼接成单个
-  /// 完整文件（fire-and-forget，不阻塞播放）。
+  /// 完整文件，第二次起命中本地 [transcodeCompleteFileFor] 零流量。
   ///
-  /// 首次播放转码 HLS 完成后调用；第二次起命中本地 [transcodeCompleteFileFor]
-  /// 零流量。失败静默忽略（保留半截文件在 `.part`，下次重试前清理）。
-  void cacheTranscodedSong(String songId, String codec, String hlsUrl) {
-    if (!isEnabled) return;
-    unawaited(_cacheTranscodedSongAsync(songId, codec, hlsUrl));
+  /// 同一首歌同一格式进行中时直接复用在途下载。失败静默忽略（删除 `.part`，
+  /// 不写半截完整文件）。
+  ///
+  /// [minDuration] 非空时要求播放列表已完整：带 `#EXT-X-ENDLIST`，或分片时长
+  /// 合计不短于它。边转码边播的列表在转完前只有部分分片，此时拼出来的是
+  /// 半首歌，一旦落成完整缓存，之后每次重播都会被截断。
+  Future<void> cacheTranscodedSong(
+    String songId,
+    String codec,
+    String hlsUrl, {
+    Duration? minDuration,
+  }) {
+    if (!isEnabled) return Future<void>.value();
+    final key = '$songId|$codec';
+    final inflight = _transcodeBackfills[key];
+    if (inflight != null) return inflight;
+    final future = _cacheTranscodedSongAsync(
+      songId,
+      codec,
+      hlsUrl,
+      minDuration,
+    );
+    _transcodeBackfills[key] = future;
+    unawaited(future.whenComplete(() => _transcodeBackfills.remove(key)));
+    return future;
   }
 
   Future<void> _cacheTranscodedSongAsync(
     String songId,
     String codec,
     String hlsUrl,
+    Duration? minDuration,
   ) async {
     try {
       await _ensureDir();
       final finalFile = File('${_transcodeFileBase(songId, codec)}.mp4');
       if (await finalFile.exists()) return; // 已缓存
+      final m3u8 = await FeiNiuApiClient.instance.fetchM3u8Text(hlsUrl);
+      if (m3u8 == null) return;
+      if (minDuration != null && !transcodePlaylistCovers(m3u8, minDuration)) {
+        _log('transcode backfill skipped, playlist incomplete: $songId');
+        return;
+      }
       final partFile = File('${finalFile.path}.part');
       final raf = await partFile.open(mode: FileMode.write);
+      var completed = false;
       try {
-        final m3u8 = await FeiNiuApiClient.instance.fetchM3u8Text(hlsUrl);
-        if (m3u8 == null) return;
         for (final uri in _parseTranscodeM3u8(m3u8, hlsUrl)) {
           final bytes = await FeiNiuApiClient.instance.fetchBytes(uri);
           if (bytes == null) return; // 任一失败 → 不写半截完整文件
           await raf.writeFrom(bytes);
         }
-        await raf.close();
-        await partFile.rename(finalFile.path);
-        unawaited(evictIfNeeded());
-      } catch (_) {
+        completed = true;
+      } finally {
         try {
           await raf.close();
         } catch (_) {}
-        try {
-          if (await partFile.exists()) await partFile.delete();
-        } catch (_) {}
+        if (!completed) {
+          try {
+            if (await partFile.exists()) await partFile.delete();
+          } catch (_) {}
+        }
       }
-    } catch (_) {}
+      await partFile.rename(finalFile.path);
+      _log('transcode backfill done: $songId');
+      unawaited(evictIfNeeded());
+    } catch (e) {
+      _log('transcode backfill failed for $songId: $e');
+    }
+  }
+
+  /// release 版同样输出（同 PlayerService._debugLog），设置页开启调试模式后
+  /// 可在日志里确认转码回填的结果。
+  static void _log(String message) => debugPrint('[StreamCache] $message');
+
+  /// 转码播放列表是否已完整：带 `#EXT-X-ENDLIST`，或 `#EXTINF` 时长合计
+  /// 不短于 [minDuration]。
+  @visibleForTesting
+  static bool transcodePlaylistCovers(String m3u8, Duration minDuration) {
+    if (m3u8.contains('#EXT-X-ENDLIST')) return true;
+    var totalMs = 0.0;
+    for (final match in RegExp(
+      r'#EXTINF:\s*([0-9]+(?:\.[0-9]+)?)',
+    ).allMatches(m3u8)) {
+      totalMs += double.parse(match.group(1)!) * 1000;
+    }
+    return totalMs >= minDuration.inMilliseconds;
   }
 
   /// 解析转码 VOD m3u8 的分片顺序（init.mp4 + 各 media segment），并解析为
