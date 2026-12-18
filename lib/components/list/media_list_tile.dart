@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/state/settings_state.dart';
 import '../../app/theme/app_tokens.dart';
+import '../focus/tv_focusable.dart';
 
 /// 列表行：歌曲、歌手、排行榜共用。
 ///
@@ -65,56 +66,59 @@ class MediaListTile extends StatelessWidget {
         trailing ??
         (more != null && !multiSelect ? _MoreButton(onPressed: more) : null);
 
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: isTv ? tvHeight : height),
-          child: Padding(
-            padding:
-                padding ?? const EdgeInsets.symmetric(horizontal: AppSpace.md),
-            child: Row(
-              children: [
-                if (leadingWidget != null) ...[
-                  leadingWidget,
-                  const SizedBox(width: AppSpace.sm),
-                ],
-                Expanded(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppType.body.copyWith(
-                          color: isHighlighted
-                              ? tokens.accent
-                              : tokens.textPrimary,
-                        ),
-                      ),
-                      if (subtitleText != null && subtitleText.isNotEmpty) ...[
-                        const SizedBox(height: 2),
+    return TvContextMenuAction(
+      onInvoke: more,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          onLongPress: onLongPress,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: isTv ? tvHeight : height),
+            child: Padding(
+              padding:
+                  padding ?? const EdgeInsets.symmetric(horizontal: AppSpace.md),
+              child: Row(
+                children: [
+                  if (leadingWidget != null) ...[
+                    leadingWidget,
+                    const SizedBox(width: AppSpace.sm),
+                  ],
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          subtitleText,
+                          title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: AppType.footnote.copyWith(
-                            color: tokens.textSecondary,
+                          style: AppType.body.copyWith(
+                            color: isHighlighted
+                                ? tokens.accent
+                                : tokens.textPrimary,
                           ),
                         ),
+                        if (subtitleText != null && subtitleText.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitleText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppType.footnote.copyWith(
+                              color: tokens.textSecondary,
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                if (trailingWidget != null) ...[
-                  const SizedBox(width: AppSpace.xs),
-                  trailingWidget,
+                  if (trailingWidget != null) ...[
+                    const SizedBox(width: AppSpace.xs),
+                    trailingWidget,
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
