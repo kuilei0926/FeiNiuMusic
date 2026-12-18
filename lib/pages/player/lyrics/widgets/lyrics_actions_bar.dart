@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../app/state/settings_layout_state.dart';
+import '../../../../components/focus/tv_focusable.dart';
+
 class LyricsActionsBar extends StatelessWidget {
   final bool hasTranslation;
   final bool showTranslation;
@@ -61,7 +64,7 @@ class _LyricsBadge extends StatelessWidget {
         ? (color.computeLuminance() > 0.5 ? Colors.black : Colors.white)
         : color;
 
-    return GestureDetector(
+    final badge = GestureDetector(
       onTap: onTap,
       child: Container(
         color: Colors.transparent,
@@ -86,6 +89,12 @@ class _LyricsBadge extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (!AppLayoutSettings.tvMode.value) return badge;
+    return TvFocusable(
+      borderRadius: BorderRadius.circular(6),
+      onActivate: onTap,
+      child: badge,
     );
   }
 }

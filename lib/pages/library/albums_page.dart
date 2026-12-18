@@ -16,6 +16,7 @@ import '../../app/tv/tv_layout.dart';
 import '../../app/utils/api_cache_manager.dart';
 import '../../app/utils/deferred_page_init_mixin.dart';
 import '../../components/index.dart';
+import '../../components/focus/tv_focusable.dart';
 import '../../pages/search/search_page.dart';
 import 'library_detail_pages.dart';
 import 'library_metadata.dart';
@@ -551,23 +552,29 @@ class _AlbumsPageState extends State<AlbumsPage>
                     );
                   }
                   final g = _groups.value[index];
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () {
-                      Navigator.of(context).push(
-                        buildAppPageRoute(
-                          (_) => AlbumDetailPage(
-                            albumName: g.name,
-                            albumGuid: g.album.guid,
-                            onMetadataChanged: (metadata) {
-                              if (!mounted) return;
-                              _applyMetadataUpdate(g.album.guid, metadata);
-                            },
-                          ),
+                  void openAlbum() {
+                    Navigator.of(context).push(
+                      buildAppPageRoute(
+                        (_) => AlbumDetailPage(
+                          albumName: g.name,
+                          albumGuid: g.album.guid,
+                          onMetadataChanged: (metadata) {
+                            if (!mounted) return;
+                            _applyMetadataUpdate(g.album.guid, metadata);
+                          },
                         ),
-                      );
-                    },
-                    onLongPress: () {},
+                      ),
+                    );
+                  }
+
+                  return TvFocusable(
+                    enabled: AppLayoutSettings.tvMode.value,
+                    borderRadius: BorderRadius.circular(16),
+                    onActivate: openAlbum,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: openAlbum,
+                      onLongPress: () {},
                     child: Padding(
                       padding: const EdgeInsets.all(4),
                       child: LayoutBuilder(
@@ -632,6 +639,7 @@ class _AlbumsPageState extends State<AlbumsPage>
                           );
                         },
                       ),
+                    ),
                     ),
                   );
                 }, childCount: _groups.value.length + (_loadingMore.value ? 1 : 0)),

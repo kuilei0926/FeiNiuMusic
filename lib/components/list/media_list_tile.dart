@@ -68,12 +68,20 @@ class MediaListTile extends StatelessWidget {
 
     return TvContextMenuAction(
       onInvoke: more,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          child: ConstrainedBox(
+      child: TvFocusable(
+        enabled: isTv,
+        allowDescendants: true,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        onActivate: onTap,
+        child: Focus(
+          canRequestFocus: false,
+          child: Material(
+            type: MaterialType.transparency,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onTap,
+              onLongPress: onLongPress,
+              child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: isTv ? tvHeight : height),
             child: Padding(
               padding:
@@ -118,6 +126,8 @@ class MediaListTile extends StatelessWidget {
                     trailingWidget,
                   ],
                 ],
+              ),
+            ),
               ),
             ),
           ),

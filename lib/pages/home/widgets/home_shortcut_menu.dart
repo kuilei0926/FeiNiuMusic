@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../app/state/settings_layout_state.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../app/tv/tv_layout.dart';
+import '../../../components/focus/tv_focusable.dart';
 import 'home_panel.dart';
 
 /// 首页快捷入口数据。
@@ -76,9 +77,13 @@ class _ShortcutPill extends StatelessWidget {
         side: BorderSide(color: tokens.textPrimary.withValues(alpha: 0.16)),
       ),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: item.onTap,
-        child: Padding(
+      child: TvFocusable(
+        enabled: AppLayoutSettings.tvMode.value,
+        borderRadius: const BorderRadius.all(Radius.circular(99)),
+        onActivate: item.onTap,
+        child: InkWell(
+          onTap: item.onTap,
+          child: Padding(
           padding: EdgeInsets.symmetric(
             horizontal: 14 * scale,
             vertical: 10 * scale,
@@ -101,6 +106,7 @@ class _ShortcutPill extends StatelessWidget {
           ),
         ),
       ),
+      ),
     );
   }
 }
@@ -121,9 +127,13 @@ class _GridItem extends StatelessWidget {
     return HomePanel(
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(AppRadius.lg),
-      child: InkWell(
-        onTap: item.onTap,
-        child: Padding(
+      child: TvFocusable(
+        enabled: AppLayoutSettings.tvMode.value,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        onActivate: item.onTap,
+        child: InkWell(
+          onTap: item.onTap,
+          child: Padding(
           padding: EdgeInsets.symmetric(vertical: 12 * scale),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -155,6 +165,7 @@ class _GridItem extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

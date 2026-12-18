@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../app/state/settings_layout_state.dart';
+
 class AppDialog extends StatelessWidget {
   final String title;
   final Widget? content;
@@ -95,6 +97,7 @@ class AppDialog extends StatelessWidget {
                         child: SizedBox(
                           height: 44,
                           child: TextButton(
+                            autofocus: AppLayoutSettings.tvMode.value,
                             style: TextButton.styleFrom(
                               backgroundColor: isDark
                                   ? Colors.white.withAlpha(20)
@@ -119,6 +122,7 @@ class AppDialog extends StatelessWidget {
                       child: SizedBox(
                         height: 44,
                         child: ElevatedButton(
+                          autofocus: AppLayoutSettings.tvMode.value && !showCancel,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: isDestructive
                                 ? Theme.of(context).colorScheme.error

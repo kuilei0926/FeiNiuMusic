@@ -25,18 +25,24 @@ import '../../app/state/settings_layout_state.dart';
 ///   的可聚焦元素。
 class TvFocusable extends StatefulWidget {
   final Widget child;
+  final bool enabled;
+  final bool allowDescendants;
   final BorderRadius? borderRadius;
   final double ringWidth;
   final bool autofocus;
   final VoidCallback? onActivate;
+  final bool Function(LogicalKeyboardKey)? onDirectionalKey;
 
   const TvFocusable({
     super.key,
     required this.child,
+    this.enabled = true,
+    this.allowDescendants = false,
     this.borderRadius,
     this.ringWidth = 3,
     this.autofocus = false,
     this.onActivate,
+    this.onDirectionalKey,
   });
 
   @override
@@ -58,6 +64,15 @@ class _TvFocusableState extends State<TvFocusable> {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
+    if (widget.onDirectionalKey != null &&
+        (key == LogicalKeyboardKey.arrowUp ||
+            key == LogicalKeyboardKey.arrowDown ||
+            key == LogicalKeyboardKey.arrowLeft ||
+            key == LogicalKeyboardKey.arrowRight)) {
+      return widget.onDirectionalKey!(key)
+          ? KeyEventResult.handled
+          : KeyEventResult.ignored;
+    }
     final isActivate = key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.select ||
         key == LogicalKeyboardKey.space;
@@ -68,12 +83,13 @@ class _TvFocusableState extends State<TvFocusable> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.enabled) return widget.child;
     final scheme = Theme.of(context).colorScheme;
     return Focus(
       focusNode: _ownNode,
       autofocus: widget.autofocus,
-      descendantsAreFocusable: false,
-      descendantsAreTraversable: false,
+      descendantsAreFocusable: widget.allowDescendants,
+      descendantsAreTraversable: widget.allowDescendants,
       onFocusChange: (focused) => setState(() => _focused = focused),
       onKeyEvent: _handleKey,
       child: AnimatedScale(

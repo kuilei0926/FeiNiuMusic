@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderOffstage, RenderOpacity;
 
@@ -175,6 +177,9 @@ class _TvFocusScopeState extends State<TvFocusScope> {
       _focusAndReveal(target);
       return;
     }
+    // 当前视口没有更多已构建的焦点项时，先滚动最近的同轴列表，再聚焦新构建的项目。
+    if (_scrollForFocus(current, dir)) return;
+
     // 移不动 → 边缘动作
     if (dir == TraversalDirection.left) {
       final leftmost = _focusLeftmost();
@@ -183,6 +188,55 @@ class _TvFocusScopeState extends State<TvFocusScope> {
     } else if (dir == TraversalDirection.right) {
       AppNavigator.pushNamed(AppRoutes.player);
     }
+  }
+
+  /// 当前方向没有已构建的焦点目标时，滚动最近的同轴列表以构建下一批项目。
+  /// 返回 true 表示已发起滚动；滚动完成后重新计算焦点目标。
+  bool _scrollForFocus(FocusNode current, TraversalDirection dir) {
+    final context = current.context;
+    if (context == null || !context.mounted) return false;
+    final isVertical = dir == TraversalDirection.up ||
+        dir == TraversalDirection.down;
+    final scrollable = Scrollable.maybeOf(
+      context,
+      axis: isVertical ? Axis.vertical : Axis.horizontal,
+    );
+    if (scrollable == null) return false;
+
+    final position = scrollable.position;
+
+    final screenDirection = switch (dir) {
+      TraversalDirection.up || TraversalDirection.left => -1.0,
+      TraversalDirection.down || TraversalDirection.right => 1.0,
+    };
+    final pixelDirection = switch (position.axisDirection) {
+      AxisDirection.down || AxisDirection.right => screenDirection,
+      AxisDirection.up || AxisDirection.left => -screenDirection,
+    };
+    final delta = pixelDirection * position.viewportDimension * 0.65;
+    final targetOffset =
+        (position.pixels + delta)
+            .clamp(position.minScrollExtent, position.maxScrollExtent)
+            .toDouble();
+    if ((targetOffset - position.pixels).abs() < 1) return false;
+
+    unawaited(
+      position
+          .animateTo(
+            targetOffset,
+            duration: const Duration(milliseconds: 140),
+            curve: Curves.easeOutCubic,
+          )
+          .then((_) {
+            if (!mounted) return;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              final target = _moveFocus(current, dir);
+              if (target != null) _focusAndReveal(target);
+            });
+          }),
+    );
+    return true;
   }
 
   /// 聚焦 [node] 并把它滚入视野。

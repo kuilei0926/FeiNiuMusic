@@ -4,6 +4,8 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:signals_flutter/signals_flutter.dart' hide computed;
 
 import '../../../app/state/settings_state.dart';
+import '../../../app/state/settings_layout_state.dart';
+import '../../../components/focus/tv_focusable.dart';
 import '../../../app/router/app_router.dart';
 import 'player_background.dart';
 import '../../settings/player_background_image_settings.dart';
@@ -242,10 +244,14 @@ Future<void> showPlayerStylePicker(
                                   for (final preset in PlayerStylePreset.values)
                                     SizedBox(
                                       width: itemWidth,
-                                      child: GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
-                                        onTap: () => PlayerStyleSettings.setStylePreset(preset),
-                                        child: Column(
+                                      child: TvFocusable(
+                                        enabled: AppLayoutSettings.tvMode.value,
+                                        borderRadius: BorderRadius.circular(14),
+                                        onActivate: () => PlayerStyleSettings.setStylePreset(preset),
+                                        child: GestureDetector(
+                                          behavior: HitTestBehavior.opaque,
+                                          onTap: () => PlayerStyleSettings.setStylePreset(preset),
+                                          child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
                                             Stack(
@@ -314,6 +320,7 @@ Future<void> showPlayerStylePicker(
                                               ),
                                             ),
                                           ],
+                                          ),
                                         ),
                                       ),
                                     ),

@@ -12,6 +12,7 @@ import '../../app/services/player_service.dart';
 import '../../app/state/song_state.dart';
 import '../../app/theme/app_styles.dart';
 import '../../components/index.dart';
+import '../../app/state/settings_layout_state.dart';
 import '../../components/focus/tv_focusable.dart';
 import '../library/library_detail_pages.dart';
 import '../songs/song_detail_sheet.dart';
@@ -440,17 +441,21 @@ class _SearchPageState extends State<SearchPage> {
         ? colors.onPrimaryContainer
         : colors.onSurfaceVariant;
 
-    return Padding(
-      padding: EdgeInsets.zero,
-      child: Material(
-        color: selected
-            ? colors.primaryContainer
-            : theme.appPanelColor.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
+    return TvFocusable(
+      enabled: AppLayoutSettings.tvMode.value,
+      borderRadius: BorderRadius.circular(16),
+      onActivate: () => _openCategory(category),
+      child: Padding(
+        padding: EdgeInsets.zero,
+        child: Material(
+          color: selected
+              ? colors.primaryContainer
+              : theme.appPanelColor.withValues(alpha: 0.72),
           borderRadius: BorderRadius.circular(16),
-          onTap: () => _openCategory(category),
-          child: AnimatedContainer(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => _openCategory(category),
+            child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             curve: Curves.easeOut,
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
@@ -485,6 +490,7 @@ class _SearchPageState extends State<SearchPage> {
                   Icon(Icons.check_rounded, size: 14, color: colors.primary),
                 ],
               ],
+            ),
             ),
           ),
         ),

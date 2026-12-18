@@ -14,6 +14,7 @@ class AppListTile extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final bool dense;
+  final bool autofocus;
   final Color? backgroundColor;
 
   const AppListTile({
@@ -29,6 +30,7 @@ class AppListTile extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.dense = true,
+    this.autofocus = false,
     this.backgroundColor,
   });
 
@@ -45,6 +47,7 @@ class AppListTile extends StatelessWidget {
       color: backgroundColor ?? Colors.transparent,
       child: ListTile(
         dense: isTv ? false : dense,
+        autofocus: isTv && autofocus,
         // TV 端加大列表行高度，方便遥控器聚焦命中与 3 米外阅读。
         minVerticalPadding: isTv ? 16 : null,
         contentPadding: isTv

@@ -106,10 +106,12 @@ class _SortSheetState extends State<SortSheet> {
       required String label,
       required IconData icon,
       required bool selected,
+      required bool autofocus,
       required VoidCallback onTap,
     }) {
       final color = selected ? primaryColor : secondaryTextColor;
       return AppListTile(
+        autofocus: autofocus,
         leading: Icon(icon, size: 20, color: color),
         title: label,
         titleColor: color,
@@ -128,6 +130,7 @@ class _SortSheetState extends State<SortSheet> {
               label: option.label,
               icon: option.icon,
               selected: _currentKey == option.key,
+              autofocus: option == widget.options.first,
               onTap: () => updateKey(option.key),
             ),
           const SheetSectionTitle('排序方式'),
@@ -135,12 +138,14 @@ class _SortSheetState extends State<SortSheet> {
             label: '升序',
             icon: Icons.arrow_upward,
             selected: _ascending,
+            autofocus: false,
             onTap: () => updateAscending(true),
           ),
           optionRow(
             label: '降序',
             icon: Icons.arrow_downward,
             selected: !_ascending,
+            autofocus: false,
             onTap: () => updateAscending(false),
           ),
           if (widget.extra != null) widget.extra!,

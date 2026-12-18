@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path/path.dart' as path;
 
 import '../../app/state/settings_state.dart';
 import '../../app/tv/tv_layout.dart';
 import '../../app/utils/background_image_picker.dart';
 import '../../components/index.dart';
+import '../../components/focus/tv_focusable.dart';
 import '../../components/player/mini_player/desktop_mini_player_style_picker.dart';
 
 class AppAppearanceSettingsPage extends StatefulWidget {
@@ -58,10 +60,14 @@ class _AppAppearanceSettingsPageState extends State<AppAppearanceSettingsPage> {
         ? scheme.primary.withAlpha(31)
         : Colors.transparent;
     return Expanded(
-      child: InkWell(
+      child: TvFocusable(
+        enabled: AppLayoutSettings.tvMode.value,
         borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Container(
+        onActivate: onTap,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Container(
           padding: const EdgeInsets.symmetric(vertical: 12),
           decoration: BoxDecoration(
             color: background,
@@ -78,7 +84,8 @@ class _AppAppearanceSettingsPageState extends State<AppAppearanceSettingsPage> {
           ),
         ),
       ),
-    );
+    ),
+  );
   }
 
   Widget _modeRow(
@@ -141,11 +148,15 @@ class _AppAppearanceSettingsPageState extends State<AppAppearanceSettingsPage> {
     required VoidCallback onTap,
   }) {
     final scheme = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: onTap,
+    return TvFocusable(
+      enabled: AppLayoutSettings.tvMode.value,
       borderRadius: BorderRadius.circular(14),
-      child: Container(
-        width: 44,
+      onActivate: onTap,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          width: 44,
         height: 44,
         decoration: BoxDecoration(
           color: scheme.surface,
@@ -156,6 +167,7 @@ class _AppAppearanceSettingsPageState extends State<AppAppearanceSettingsPage> {
           ),
         ),
         child: Center(child: child),
+        ),
       ),
     );
   }
@@ -707,7 +719,7 @@ class _ThemeColorPickerDialogState extends State<_ThemeColorPickerDialog> {
               LayoutBuilder(
                 builder: (context, constraints) {
                   final size = constraints.maxWidth;
-                  return GestureDetector(
+                  final picker = GestureDetector(
                     onPanDown: (details) =>
                         _updateSaturationValue(details.localPosition, size),
                     onPanUpdate: (details) =>
@@ -744,6 +756,38 @@ class _ThemeColorPickerDialogState extends State<_ThemeColorPickerDialog> {
                         ),
                       ],
                     ),
+                  );
+                  return TvFocusable(
+                    enabled: AppLayoutSettings.tvMode.value,
+                    borderRadius: BorderRadius.circular(8),
+                    onActivate: () {},
+                    onDirectionalKey: (key) {
+                      setState(() {
+                        _hsv = _hsv
+                            .withSaturation(
+                              (_hsv.saturation +
+                                      (key == LogicalKeyboardKey.arrowRight
+                                          ? 0.02
+                                          : key == LogicalKeyboardKey.arrowLeft
+                                              ? -0.02
+                                              : 0))
+                                  .clamp(0.0, 1.0)
+                                  .toDouble(),
+                            )
+                            .withValue(
+                              (_hsv.value +
+                                      (key == LogicalKeyboardKey.arrowUp
+                                          ? 0.02
+                                          : key == LogicalKeyboardKey.arrowDown
+                                              ? -0.02
+                                              : 0))
+                                  .clamp(0.0, 1.0)
+                                  .toDouble(),
+                            );
+                      });
+                      return true;
+                    },
+                    child: picker,
                   );
                 },
               ),
@@ -830,7 +874,7 @@ class _RainbowHueSliderState extends State<_RainbowHueSlider> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        return GestureDetector(
+        final slider = GestureDetector(
           behavior: HitTestBehavior.translucent,
           onPanDown: (details) => _updateValue(details.localPosition.dx, width),
           onPanUpdate: (details) =>
@@ -879,6 +923,22 @@ class _RainbowHueSliderState extends State<_RainbowHueSlider> {
               ],
             ),
           ),
+        );
+        return TvFocusable(
+          enabled: AppLayoutSettings.tvMode.value,
+          borderRadius: BorderRadius.circular(8),
+          onActivate: () {},
+          onDirectionalKey: (key) {
+            final delta = key == LogicalKeyboardKey.arrowRight
+                ? 3.0
+                : key == LogicalKeyboardKey.arrowLeft
+                    ? -3.0
+                    : 0.0;
+            if (delta == 0) return false;
+            _updateValue((displayValue + delta) / 360 * width, width);
+            return true;
+          },
+          child: slider,
         );
       },
     );

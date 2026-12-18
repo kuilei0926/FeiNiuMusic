@@ -15,6 +15,7 @@ import '../../app/services/player_service.dart';
 import '../../app/state/settings_state.dart';
 import '../../app/state/song_state.dart';
 import '../../components/common/app_list_tile.dart';
+import '../../components/focus/tv_focusable.dart';
 import '../../components/dialog/app_dialog.dart';
 import '../../components/feedback/app_toast.dart';
 import '../library/folders_page.dart';
@@ -197,6 +198,8 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
                               ),
                             );
                       return ListTile(
+                        autofocus: AppLayoutSettings.tvMode.value &&
+                            name == names.first,
                         leading: avatar,
                         title: Text(
                           name,
@@ -437,6 +440,7 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
               AppListTile(
                 leading: const Icon(Icons.queue_play_next),
                 title: '下首播放',
+                autofocus: !widget.showPlayerControls,
                 onTap: () async {
                   final api = FeiNiuApiClient.instance;
                   final streamUrl = api.baseUrl.isNotEmpty
@@ -798,6 +802,7 @@ class _SleepTimerActionTile extends StatelessWidget {
         return AppListTile(
           leading: const Icon(Icons.bedtime_outlined),
           title: '定时关闭',
+          autofocus: true,
           onTap: () {
             // 先关掉「更多」面板再打开定时面板，避免两层底部面板叠在一起。
             final navigator = Navigator.of(context);
@@ -822,7 +827,7 @@ class _DecoderTag extends StatelessWidget {
     final color = isMediaKit
         ? const Color(0xFF6750A4) // 紫：FFmpeg 软解
         : const Color(0xFF00897B); // 青绿：系统解码器
-    return InkWell(
+    final tag = InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(6),
       child: Container(
@@ -841,6 +846,12 @@ class _DecoderTag extends StatelessWidget {
           ),
         ),
       ),
+    );
+    return TvFocusable(
+      enabled: AppLayoutSettings.tvMode.value && onTap != null,
+      borderRadius: BorderRadius.circular(6),
+      onActivate: onTap,
+      child: tag,
     );
   }
 }
@@ -863,6 +874,7 @@ class _DecoderPickerSheet extends StatelessWidget {
     Widget tile(EngineKind kind, String title, String subtitle, Color color) {
       final selected = kind == current;
       return AppListTile(
+        autofocus: kind == EngineKind.justAudio,
         leading: Icon(
           selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
           color: selected ? color : secondaryTextColor,
@@ -958,6 +970,7 @@ class _TranscodeFormatPickerSheet extends StatelessWidget {
       required Color accent,
     }) {
       return AppListTile(
+        autofocus: choice == _TranscodeChoice.direct,
         leading: Icon(
           selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
           color: selected ? accent : secondaryTextColor,
@@ -1109,6 +1122,7 @@ class _SongDeleteSheet extends StatelessWidget {
               ),
             ),
             AppListTile(
+              autofocus: true,
               leading: const Icon(Icons.library_music_outlined),
               title: '仅从音乐库移除',
               subtitle: '保留 NAS 上的音频文件',

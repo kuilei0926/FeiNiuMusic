@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/router/app_page_route.dart';
 import '../../app/services/backup/backup_service.dart';
+import '../../app/state/settings_layout_state.dart';
 import '../../components/index.dart';
 import 'webdav_folder_picker_page.dart';
 
@@ -215,6 +216,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
             ),
             for (final n in BackupService.keepCountOptions)
               ListTile(
+                autofocus: n == BackupService.keepCountOptions.first,
                 title: Text('保留最近 $n 份'),
                 trailing: _keepCount == n
                     ? const Icon(Icons.check_rounded)
@@ -258,6 +260,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
               ),
               for (final t in _targets)
                 ListTile(
+                  autofocus: t == _targets.first,
                   leading: const Icon(Icons.cloud_outlined),
                   title: Text(t.name.isNotEmpty ? t.name : t.endpoint),
                   subtitle: Text(
@@ -318,6 +321,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                     itemBuilder: (context, i) {
                       final e = entries[i];
                       return ListTile(
+                        autofocus: i == 0,
                         leading: Icon(
                           e.isCurrentDevice
                               ? Icons.smartphone_rounded
@@ -358,6 +362,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
         content: const Text('将以「智能合并」方式导入：账号按身份合并、听歌统计累加、设置按需覆盖。是否继续？'),
         actions: [
           TextButton(
+            autofocus: AppLayoutSettings.tvMode.value,
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('取消'),
           ),

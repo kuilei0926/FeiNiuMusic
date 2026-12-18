@@ -19,6 +19,7 @@ import '../../app/utils/api_cache_manager.dart';
 import '../../app/utils/deferred_page_init_mixin.dart';
 import '../../app/utils/primary_tab_refresh_mixin.dart';
 import '../../components/index.dart';
+import '../../components/focus/tv_focusable.dart';
 import '../search/search_page.dart';
 import '../library/library_detail_pages.dart';
 import '../library/folders_page.dart';
@@ -574,15 +575,20 @@ class _SongsPageState extends State<SongsPage>
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                       child: Row(
                         children: [
-                          InkWell(
+                          TvFocusable(
+                            enabled: AppLayoutSettings.tvMode.value,
                             borderRadius: BorderRadius.circular(16),
-                            onTap: () => _player.startRoamPlayback(),
-                            child: Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: Icon(
-                                Icons.shuffle_rounded,
-                                size: 18,
-                                color: scheme.primary,
+                            onActivate: () => _player.startRoamPlayback(),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: () => _player.startRoamPlayback(),
+                              child: Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: Icon(
+                                  Icons.shuffle_rounded,
+                                  size: 18,
+                                  color: scheme.primary,
+                                ),
                               ),
                             ),
                           ),
@@ -596,18 +602,23 @@ class _SongsPageState extends State<SongsPage>
                           ),
                           const Spacer(),
                           // 文件夹视图入口（官方共享音乐库）
-                          InkWell(
+                          TvFocusable(
+                            enabled: AppLayoutSettings.tvMode.value,
                             borderRadius: BorderRadius.circular(16),
-                            onTap: _openFolders,
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 4,
-                              ),
-                              child: Icon(
-                                Icons.folder_outlined,
-                                size: 20,
-                                color: scheme.onSurfaceVariant,
+                            onActivate: _openFolders,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: _openFolders,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 4,
+                                ),
+                                child: Icon(
+                                  Icons.folder_outlined,
+                                  size: 20,
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
                           ),

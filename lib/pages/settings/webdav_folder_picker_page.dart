@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 
 import '../../app/services/backup/backup_service.dart';
+import '../../app/state/settings_layout_state.dart';
 import '../../components/index.dart';
 
 /// WebDAV 文件夹选择器：浏览服务器目录，选择当前所在位置作为备份目录。
@@ -96,6 +97,7 @@ class _WebDavFolderPickerPageState extends State<WebDavFolderPickerPage> {
         elevation: 0,
         actions: [
           TextButton(
+            autofocus: AppLayoutSettings.tvMode.value,
             onPressed: _loading
                 ? null
                 : () => Navigator.pop(context, _path),

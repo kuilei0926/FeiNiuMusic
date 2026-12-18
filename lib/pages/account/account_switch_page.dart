@@ -4,6 +4,7 @@ import '../../app/services/feiniu/account_entry.dart';
 import '../../app/services/feiniu/account_store.dart';
 import '../../app/services/feiniu/auth_service.dart';
 import '../../app/services/player_service.dart';
+import '../../app/state/settings_layout_state.dart';
 import '../../components/index.dart';
 import '../login/login_page.dart';
 
@@ -210,6 +211,7 @@ class _AccountSwitchPageState extends State<AccountSwitchPage> {
     final scheme = Theme.of(context).colorScheme;
     final isCurrent = account.id == AccountStore.instance.currentAccountId.value;
     return AppListTile(
+      autofocus: AppLayoutSettings.tvMode.value && isCurrent,
       leading: CircleAvatar(
         radius: 17,
         backgroundColor: scheme.primary.withValues(alpha: 0.12),
