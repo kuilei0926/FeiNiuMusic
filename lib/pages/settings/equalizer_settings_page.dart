@@ -211,7 +211,7 @@ class _EqualizerSettingsPageState extends State<EqualizerSettingsPage> {
             builder: (context, values, _) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _sectionHeading('频段增益', EqualizerSettings.reset),
+                _sectionHeading('频段增益', () => EqualizerSettings.applyPreset('平直')),
                 AppSettingSection(
               children: [
                 Padding(
