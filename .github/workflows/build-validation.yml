@@ -18,8 +18,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # 与正式构建使用同一 Flutter 3.47.9 stable 版本。
+  # Android/iOS/Linux 继续使用稳定版；Windows/macOS 固定到已验证桌面渲染修复的 Flutter commit。
   FLUTTER_VERSION: 3.47.9
+  FLUTTER_DESKTOP_VERSION: c9a3037309
   GITHUB_TOKEN: ${{ github.token }}
 
 jobs:
@@ -92,8 +93,9 @@ jobs:
           git config --global core.symlinks false
       - uses: subosito/flutter-action@v2.24.0
         with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          # Flutter 3.51.0-0.3.pre（c9a3037309）：修复第二个 Engine 的 ANGLE 崩溃和 macOS Intel Impeller 闪屏。
+          channel: master
+          flutter-version: ${{ env.FLUTTER_DESKTOP_VERSION }}
           cache: true
       - run: flutter pub get
       - name: Build and package Windows
@@ -135,8 +137,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2.24.0
         with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
+          # Flutter 3.51.0-0.3.pre（c9a3037309）：修复第二个 Engine 的 ANGLE 崩溃和 macOS Intel Impeller 闪屏。
+          channel: master
+          flutter-version: ${{ env.FLUTTER_DESKTOP_VERSION }}
           cache: true
       - run: flutter pub get
       - name: Prepare latest P2P core (macOS)
