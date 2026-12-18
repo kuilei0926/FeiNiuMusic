@@ -20,7 +20,7 @@ void main() {
               children: [
                 Focus(
                   focusNode: firstNode,
-                  child: InkWell(
+                  child: GestureDetector(
                     onTap: () {},
                     child: const SizedBox(width: 100, height: 60, child: Text('首页')),
                   ),
@@ -28,7 +28,7 @@ void main() {
                 const SizedBox(width: 20),
                 Focus(
                   focusNode: secondNode,
-                  child: InkWell(
+                  child: GestureDetector(
                     onTap: () {},
                     child: const SizedBox(width: 100, height: 60, child: Text('歌单')),
                   ),
