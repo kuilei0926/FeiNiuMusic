@@ -8,6 +8,7 @@ on:
       # Flutter 3.47.9 SDK rollback verification only.
       - fix/flutter-3.47.9
       - fix/p2p-all-platform-packages
+      - codex/flutter-3.51-desktop-render-fix
   workflow_dispatch:
 
 permissions:
