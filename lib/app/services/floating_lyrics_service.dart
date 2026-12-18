@@ -43,6 +43,11 @@ class FloatingLyricsService {
     if (!supported || _started) return;
     await FloatingLyricsSettings.ensureLoaded();
     _started = true;
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'closed') {
+        await FloatingLyricsSettings.setEnabled(false);
+      }
+    });
     for (final notifier in <Listenable>[
       FloatingLyricsSettings.enabled,
       LyricsService.instance.currentLineText,
