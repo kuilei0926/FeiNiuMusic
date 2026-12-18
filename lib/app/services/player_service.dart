@@ -34,6 +34,8 @@ import 'stats_service.dart';
 import 'listening_recorder_service.dart';
 import 'volume_schedule_service.dart';
 import '../state/settings_state.dart';
+import '../state/equalizer_settings.dart';
+import '../state/loudness_normalization_settings.dart';
 import '../state/album_playback_skip_state.dart';
 import '../state/song_state.dart';
 import '../../components/feedback/app_toast.dart';
@@ -72,6 +74,8 @@ class PlayerService with WidgetsBindingObserver {
   static const Duration _idlePersistDelay = Duration(milliseconds: 200);
 
   final _state = AppPlayerState.instance;
+  Timer? _equalizerApplyTimer;
+  Future<void> _equalizerApplyQueue = Future<void>.value();
 
   /// 常驻的 just_audio 引擎（ExoPlayer/MediaCodec）：MP3/AAC/Opus 等。
   /// 与 [_mediaKitEngine] 并列，避免反复重建 ExoPlayer。
@@ -347,6 +351,10 @@ class PlayerService with WidgetsBindingObserver {
 
   bool get hasLoadedAudioSource => _activeEngine.hasLoadedSource;
 
+  /// 当前 just_audio 播放会话 ID，供 Android 系统音效面板绑定当前播放。
+  Future<int?> get currentAndroidAudioSessionId =>
+      _justAudioEngine.currentAudioSessionId();
+
   /// media_kit 不暴露独立 AudioSession ID，使用 Android Visualizer 的输出混音会话 0。
   Stream<int?> get androidAudioSessionIds =>
       _activeEngine.kind == EngineKind.justAudio
@@ -564,6 +572,8 @@ class PlayerService with WidgetsBindingObserver {
   Future<void> _init() async {
     _restoringState = true;
     _persistTimer?.cancel();
+    _equalizerApplyTimer?.cancel();
+    _equalizerApplyTimer = null;
     _debugLog('init start');
     await AppPlaybackVolumeSettings.ensureLoaded();
     await AppPlaybackSpeedSettings.ensureLoaded();
@@ -573,6 +583,8 @@ class PlayerService with WidgetsBindingObserver {
     await AppLaunchPlaybackSettings.ensureLoaded();
     await AppPlaybackQueueSettings.ensureLoaded();
     await AppPlaybackAudioFocusSettings.ensureLoaded();
+    await EqualizerSettings.ensureLoaded();
+    await LoudnessNormalizationSettings.ensureLoaded();
     final session = await AudioSession.instance;
     _audioSession = session;
     await _applyAudioSessionConfiguration();
@@ -597,8 +609,16 @@ class PlayerService with WidgetsBindingObserver {
     _wireEngine(_activeEngine);
     AppPlaybackVolumeSettings.volume.addListener(_handleAppVolumeChanged);
     AppPlaybackSpeedSettings.speed.addListener(_handlePlaybackSpeedChanged);
+    EqualizerSettings.enabled.addListener(_handleEqualizerEnabledChanged);
+    EqualizerSettings.gains.addListener(_handleEqualizerChanged);
+    EqualizerSettings.inputGain.addListener(_handleEqualizerChanged);
+    EqualizerSettings.outputGain.addListener(_handleEqualizerChanged);
+    LoudnessNormalizationSettings.enabled.addListener(_handleEqualizerEnabledChanged);
+    LoudnessNormalizationSettings.targetLufs.addListener(_handleEqualizerChanged);
+    LoudnessNormalizationSettings.peakCeilingDb.addListener(_handleEqualizerChanged);
     await _applyAppVolume(AppPlaybackVolumeSettings.volume.value);
     await _applyEngineSpeed(_activeEngine);
+    await _applyEqualizer(_activeEngine);
     // 用户可能在播放器初始化完成前就点了首页漫游（playQueue 递增
     // _queueGeneration）。_restorePlaybackState 内部按 generation 判断，
     // 一旦用户已开始新播放就跳过恢复，避免覆盖用户刚选的漫游队列/模式。
@@ -1322,6 +1342,7 @@ class PlayerService with WidgetsBindingObserver {
             preload: false,
           )
           .timeout(MediaKitEngine.openTimeout + const Duration(seconds: 2));
+      await _applyEqualizer(target);
     } catch (e) {
       _pendingLoadLogicalIndex = null;
       if (kDebugMode) {
@@ -1455,6 +1476,47 @@ class PlayerService with WidgetsBindingObserver {
         AppPlaybackVolumeSettings.volume.value.clamp(0, 1),
       );
     } catch (_) {}
+  }
+
+  Future<void> _applyEqualizer(PlayerEngine engine) {
+    if (!engine.hasLoadedSource) return Future<void>.value();
+    // 串行执行原生滤镜更新，避免快速拖动时旧参数晚于新参数写入。
+    final apply = _equalizerApplyQueue.catchError((_) {}).then((_) async {
+      if (!engine.hasLoadedSource) return;
+      try {
+        await engine.setEqualizer(
+          enabled: EqualizerSettings.enabled.value,
+          gainsDb: List<double>.from(EqualizerSettings.gains.value),
+          inputGainDb: EqualizerSettings.inputGain.value,
+          outputGainDb: EqualizerSettings.outputGain.value,
+          loudnessNormalizationEnabled: LoudnessNormalizationSettings.enabled.value,
+          targetLufs: LoudnessNormalizationSettings.targetLufs.value,
+          peakCeilingDb: LoudnessNormalizationSettings.peakCeilingDb.value,
+        );
+      } catch (error) {
+        _debugLog('equalizer apply failed on ${engine.kind}: $error');
+      }
+    });
+    _equalizerApplyQueue = apply;
+    return apply;
+  }
+
+  void _handleEqualizerEnabledChanged() {
+    if (_shuttingDown) return;
+    // 音效开关只更新当前引擎的处理参数，不重载音源或切换解码引擎。
+    // 尤其不能因开启响度标准化而销毁正在使用的服务器转码 HLS 会话。
+    _handleEqualizerChanged();
+  }
+
+  void _handleEqualizerChanged() {
+    if (_shuttingDown) return;
+    // 滑块拖动会连续触发 ValueNotifier；合并短时间内的更新，
+    // 只把最后一组参数写入原生音频引擎。
+    _equalizerApplyTimer?.cancel();
+    _equalizerApplyTimer = Timer(const Duration(milliseconds: 90), () {
+      _equalizerApplyTimer = null;
+      unawaited(_applyEqualizer(_activeEngine));
+    });
   }
 
   /// 把当前持久化倍速应用到指定引擎。任何倍速变更都经这里落引擎。
@@ -4753,6 +4815,8 @@ class PlayerService with WidgetsBindingObserver {
   Future<void> dispose() async {
     _shuttingDown = true;
     _persistTimer?.cancel();
+    _equalizerApplyTimer?.cancel();
+    _equalizerApplyTimer = null;
     _snapshotTimer?.cancel();
     _cancelSlowNetworkTimer();
     _tailStallWatchdog.cancel();
@@ -4769,6 +4833,13 @@ class PlayerService with WidgetsBindingObserver {
     unawaited(FeiNiuTranscodeService.instance.quitAll());
     AppPlaybackVolumeSettings.volume.removeListener(_handleAppVolumeChanged);
     AppPlaybackSpeedSettings.speed.removeListener(_handlePlaybackSpeedChanged);
+    EqualizerSettings.enabled.removeListener(_handleEqualizerEnabledChanged);
+    EqualizerSettings.gains.removeListener(_handleEqualizerChanged);
+    EqualizerSettings.inputGain.removeListener(_handleEqualizerChanged);
+    EqualizerSettings.outputGain.removeListener(_handleEqualizerChanged);
+    LoudnessNormalizationSettings.enabled.removeListener(_handleEqualizerEnabledChanged);
+    LoudnessNormalizationSettings.targetLufs.removeListener(_handleEqualizerChanged);
+    LoudnessNormalizationSettings.peakCeilingDb.removeListener(_handleEqualizerChanged);
     AppPlaybackAudioFocusSettings.exclusiveFocus.removeListener(
       _handleExclusiveFocusChanged,
     );
@@ -4778,6 +4849,8 @@ class PlayerService with WidgetsBindingObserver {
     _statsFlushTimer?.cancel();
     _statsService.flush();
     _stopBackgroundAudioKeepAlive();
+    // 等待已进入原生层的均衡器更新结束，再释放对应播放器，避免 dispose 竞态。
+    await _equalizerApplyQueue.catchError((_) {});
     await _interruptionSub?.cancel();
     await _becomingNoisySub?.cancel();
     // 在 Flutter 引擎仍存活时完成 mpv 的 stop 和回调注销。

@@ -40,6 +40,14 @@ class _PlayerControlsSettingsPageState
           notifier: PlayerBottomActionSettings.showSleepTimer,
           onChanged: PlayerBottomActionSettings.setShowSleepTimer,
         );
+      case 'equalizer':
+        return _BottomActionConfig(
+          key: key,
+          title: '均衡器按钮',
+          subtitle: '在播放页底栏打开均衡器',
+          notifier: PlayerBottomActionSettings.showEqualizer,
+          onChanged: PlayerBottomActionSettings.setShowEqualizer,
+        );
       case 'playlist':
         return _BottomActionConfig(
           key: key,

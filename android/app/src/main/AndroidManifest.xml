@@ -159,6 +159,12 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- 系统均衡器与小米音效面板：查询对应系统 Activity 是否存在。 -->
+        <package android:name="com.android.musicfx" />
+        <package android:name="com.miui.misound" />
+        <intent>
+            <action android:name="android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

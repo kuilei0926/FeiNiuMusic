@@ -8,6 +8,9 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.graphics.Bitmap
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.media.audiofx.AudioEffect
 import android.graphics.Color
 import android.net.Uri
 import android.os.PowerManager
@@ -84,6 +87,20 @@ class MainActivity : AudioServiceActivity() {
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
+            "com.feiniu.music/audio_diagnostics"
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getAudioDiagnostics" -> {
+                    val audioSessionId =
+                        call.argument<Number>("audioSessionId")?.toInt() ?: 0
+                    result.success(getAudioDiagnostics(audioSessionId))
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
             channelName
         ).setMethodCallHandler { call, result ->
             when (call.method) {
@@ -144,6 +161,28 @@ class MainActivity : AudioServiceActivity() {
             when (call.method) {
                 "getAndroidSdkInt" -> {
                     result.success(Build.VERSION.SDK_INT)
+                }
+                "getAudioEffectAvailability" -> {
+                    result.success(
+                        mapOf(
+                            "systemEqualizer" to canResolveSystemEqualizer(),
+                            "miSound" to canResolveAudioEffectIntent(
+                                "intent:#Intent;launchFlags=0x10100000;extendedLaunchFlags=0x4;component=com.miui.misound/.HeadsetSettingsActivity;end"
+                            )
+                        )
+                    )
+                }
+                "openSystemEqualizer" -> {
+                    val audioSessionId =
+                        call.argument<Number>("audioSessionId")?.toInt() ?: 0
+                    result.success(openSystemEqualizer(audioSessionId))
+                }
+                "openMiSound" -> {
+                    result.success(
+                        openAudioEffectIntent(
+                            "intent:#Intent;launchFlags=0x10100000;extendedLaunchFlags=0x4;component=com.miui.misound/.HeadsetSettingsActivity;end"
+                        )
+                    )
                 }
                 "takeLastExitReport" -> {
                     val appContext = applicationContext
@@ -396,6 +435,65 @@ class MainActivity : AudioServiceActivity() {
                 }
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    private fun canResolveSystemEqualizer(): Boolean {
+        return try {
+            Intent("android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL")
+                .resolveActivity(packageManager) != null
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun canResolveAudioEffectIntent(uri: String): Boolean {
+        return try {
+            val intent = Intent.parseUri(uri, Intent.URI_INTENT_SCHEME)
+            intent.resolveActivity(packageManager) != null
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun openSystemEqualizer(audioSessionId: Int): Boolean {
+        // Android 官方通用音效控制面板入口。不要绑定 MusicFX 等厂商组件：
+        // 不同 ROM 可以由不同 Activity 实现同一个标准 Action。
+        val intent = Intent(
+            "android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL"
+        ).apply {
+            if (audioSessionId > 0) {
+                putExtra("android.media.extra.AUDIO_SESSION", audioSessionId)
+            }
+            putExtra("android.media.extra.CONTENT_TYPE", 0) // CONTENT_TYPE_MUSIC
+        }
+        return try {
+            // AudioEffect 官方文档要求使用 startActivityForResult，
+            // 以便控制面板识别调用应用并按应用保存音效设置。
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, 0xEA01)
+            true
+        } catch (error: Throwable) {
+            android.util.Log.w(
+                "MainActivity",
+                "系统未提供可用的通用音效控制面板，sessionId=$audioSessionId",
+                error
+            )
+            false
+        }
+    }
+
+    private fun openAudioEffectIntent(uri: String): Boolean {
+        return try {
+            val intent = Intent.parseUri(uri, Intent.URI_INTENT_SCHEME)
+            if (intent.resolveActivity(packageManager) == null) {
+                false
+            } else {
+                startActivity(intent)
+                true
+            }
+        } catch (_: Throwable) {
+            false
         }
     }
 
@@ -881,6 +979,56 @@ class MainActivity : AudioServiceActivity() {
         val manager =
             getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.cancel(notificationId)
+    }
+
+    private fun getAudioDiagnostics(audioSessionId: Int): Map<String, Any?> {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { device ->
+            mapOf(
+                "id" to device.id,
+                "type" to device.type,
+                "typeName" to audioDeviceTypeName(device.type),
+                "productName" to device.productName.toString()
+            )
+        }
+        val effects = try {
+            AudioEffect.queryEffects()?.map { effect ->
+                mapOf(
+                    "name" to effect.name,
+                    "implementor" to effect.implementor,
+                    "type" to effect.type.toString(),
+                    "uuid" to effect.uuid.toString(),
+                    "connectMode" to effect.connectMode
+                )
+            } ?: emptyList()
+        } catch (error: Throwable) {
+            listOf(mapOf("queryError" to (error.message ?: error.javaClass.simpleName)))
+        }
+        return mapOf(
+            "audioSessionId" to audioSessionId,
+            "availableOutputs" to outputs,
+            "availableEffects" to effects
+        )
+    }
+
+    private fun audioDeviceTypeName(type: Int): String = when (type) {
+        AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "built-in-earpiece"
+        AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "built-in-speaker"
+        AudioDeviceInfo.TYPE_WIRED_HEADSET -> "wired-headset"
+        AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "wired-headphones"
+        AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "bluetooth-sco"
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "bluetooth-a2dp"
+        AudioDeviceInfo.TYPE_HDMI -> "hdmi"
+        AudioDeviceInfo.TYPE_USB_DEVICE -> "usb-device"
+        AudioDeviceInfo.TYPE_USB_HEADSET -> "usb-headset"
+        AudioDeviceInfo.TYPE_DOCK -> "dock"
+        AudioDeviceInfo.TYPE_LINE_ANALOG -> "analog-line"
+        AudioDeviceInfo.TYPE_LINE_DIGITAL -> "digital-line"
+        AudioDeviceInfo.TYPE_AUX_LINE -> "aux-line"
+        AudioDeviceInfo.TYPE_BLE_HEADSET -> "ble-headset"
+        AudioDeviceInfo.TYPE_BLE_SPEAKER -> "ble-speaker"
+        AudioDeviceInfo.TYPE_BLE_BROADCAST -> "ble-broadcast"
+        else -> "other"
     }
 
     private fun ensureNotificationChannel() {

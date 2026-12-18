@@ -13,6 +13,46 @@ class AndroidPlatformService {
 
   int? _sdkInt;
 
+  Future<({bool systemEqualizer, bool miSound})>
+  audioEffectAvailability() async {
+    if (!Platform.isAndroid) {
+      return (systemEqualizer: false, miSound: false);
+    }
+    try {
+      final result = await _channel.invokeMapMethod<String, bool>(
+        'getAudioEffectAvailability',
+      );
+      return (
+        systemEqualizer: result?['systemEqualizer'] ?? false,
+        miSound: result?['miSound'] ?? false,
+      );
+    } catch (_) {
+      return (systemEqualizer: false, miSound: false);
+    }
+  }
+
+  Future<bool> openSystemEqualizer({int? audioSessionId}) async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>(
+            'openSystemEqualizer',
+            {'audioSessionId': audioSessionId ?? 0},
+          ) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> openMiSound() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('openMiSound') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<int> sdkInt() async {
     if (!Platform.isAndroid) return 0;
     final cached = _sdkInt;
