@@ -142,15 +142,7 @@ class _ThemeStageState extends State<ThemeStage>
                 ),
                 Expanded(
                   child: widget.lines.isEmpty
-                      ? Center(
-                          child: FractionallySizedBox(
-                            heightFactor: .78,
-                            child: AspectRatio(
-                              aspectRatio: 1,
-                              child: ClipOval(child: cover),
-                            ),
-                          ),
-                        )
+                      ? const SizedBox.expand()
                       : _DialLyrics(
                           lines: widget.lines,
                           active: widget.active,
