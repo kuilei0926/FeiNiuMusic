@@ -89,7 +89,31 @@ void RegisterSystemFontsChannel(flutter::FlutterEngine* engine) {
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
 
-FlutterWindow::~FlutterWindow() {}
+FlutterWindow::~FlutterWindow() {
+#ifndef NDEBUG
+  std::fprintf(stderr, "[Win32Exit] FlutterWindow destructor begin tick=%llu\\n",
+               GetTickCount64());
+  std::fflush(stderr);
+#endif
+  if (flutter_controller_) {
+#ifndef NDEBUG
+    std::fprintf(stderr, "[Win32Exit] FlutterViewController reset begin tick=%llu\\n",
+                 GetTickCount64());
+    std::fflush(stderr);
+#endif
+    flutter_controller_.reset();
+#ifndef NDEBUG
+    std::fprintf(stderr, "[Win32Exit] FlutterViewController reset end tick=%llu\\n",
+                 GetTickCount64());
+    std::fflush(stderr);
+#endif
+  }
+#ifndef NDEBUG
+  std::fprintf(stderr, "[Win32Exit] FlutterWindow destructor end tick=%llu\\n",
+               GetTickCount64());
+  std::fflush(stderr);
+#endif
+}
 
 bool FlutterWindow::OnCreate() {
   if (!Win32Window::OnCreate()) {
