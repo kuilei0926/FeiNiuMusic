@@ -183,14 +183,14 @@ Win32Window::MessageHandler(HWND hwnd,
   switch (message) {
     case WM_DESTROY:
 #ifndef NDEBUG
-      std::fprintf(stderr, "[Win32Exit] WM_DESTROY begin tick=%llu\\n",
+      std::fprintf(stderr, "[Win32Exit] WM_DESTROY begin tick=%llu\n",
                    GetTickCount64());
       std::fflush(stderr);
 #endif
       window_handle_ = nullptr;
       Destroy();
 #ifndef NDEBUG
-      std::fprintf(stderr, "[Win32Exit] WM_DESTROY end tick=%llu\\n",
+      std::fprintf(stderr, "[Win32Exit] WM_DESTROY end tick=%llu\n",
                    GetTickCount64());
       std::fflush(stderr);
 #endif
@@ -236,27 +236,27 @@ Win32Window::MessageHandler(HWND hwnd,
 void Win32Window::Destroy() {
 #ifndef NDEBUG
   std::fprintf(stderr, "[Win32Exit] Win32Window::Destroy OnDestroy begin "
-                       "tick=%llu\\n",
+                       "tick=%llu\n",
                GetTickCount64());
   std::fflush(stderr);
 #endif
   OnDestroy();
 #ifndef NDEBUG
   std::fprintf(stderr, "[Win32Exit] Win32Window::Destroy OnDestroy end "
-                       "tick=%llu\\n",
+                       "tick=%llu\n",
                GetTickCount64());
   std::fflush(stderr);
 #endif
 
   if (window_handle_) {
 #ifndef NDEBUG
-    std::fprintf(stderr, "[Win32Exit] DestroyWindow begin tick=%llu\\n",
+    std::fprintf(stderr, "[Win32Exit] DestroyWindow begin tick=%llu\n",
                  GetTickCount64());
     std::fflush(stderr);
 #endif
     DestroyWindow(window_handle_);
 #ifndef NDEBUG
-    std::fprintf(stderr, "[Win32Exit] DestroyWindow end tick=%llu\\n",
+    std::fprintf(stderr, "[Win32Exit] DestroyWindow end tick=%llu\n",
                  GetTickCount64());
     std::fflush(stderr);
 #endif
