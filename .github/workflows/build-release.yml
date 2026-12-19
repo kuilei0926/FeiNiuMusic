@@ -80,6 +80,7 @@ jobs:
 
   build-windows:
     env:
+      IS_PREVIEW: ${{ inputs.is_preview }}
       CI_SUFFIX: ${{ inputs.is_preview && format('-CI{0}', needs.prepare.outputs.ci_number) || '' }}
     if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',windows,') }}
     needs: prepare
