@@ -39,7 +39,7 @@ void main() {
     );
 
     expect(find.text('探测中'), findsOneWidget);
-    expect(find.text('连接局域网中'), findsNothing);
+    expect(find.text('正在连接局域网'), findsNothing);
     expect(find.text('探测局域网中'), findsNothing);
     final theme = Theme.of(tester.element(find.text('探测中')));
     expect(
@@ -52,7 +52,7 @@ void main() {
     AppFnConnectionSettings.serverConnected.value = false;
     await tester.pump();
 
-    expect(find.text('连接局域网中'), findsOneWidget);
+    expect(find.text('正在连接局域网'), findsOneWidget);
     expect(find.text('未连接'), findsNothing);
     expect(find.text('局域网'), findsNothing);
 
@@ -61,6 +61,6 @@ void main() {
     await tester.pump();
 
     expect(find.text('局域网'), findsOneWidget);
-    expect(find.text('连接局域网中'), findsNothing);
+    expect(find.text('正在连接局域网'), findsNothing);
   });
 }

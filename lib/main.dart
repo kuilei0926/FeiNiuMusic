@@ -328,11 +328,9 @@ void _warmupConnection() {
         fnId: fnId,
       )
       .then((result) async {
-        // 缓存验证成功且 URL 没变：本次启动已确认该线路可用。
-        if (result.serverUrl == cache.url) {
-          AppFnConnectionSettings.serverConnected.value = true;
-          return;
-        }
+        // 缓存验证成功且 URL 没变：线路已通过探测，无需切换；
+        // 但探测不等于 API 连接确认，成功状态由 API 响应监听器更新。
+        if (result.serverUrl == cache.url) return;
 
         // 缓存失效且探测到了新 URL → 静默更新
         await AppFnConnectionSettings.saveProbeResult(
@@ -348,7 +346,6 @@ void _warmupConnection() {
         FeiNiuApiClient.instance.setRelayMode(result.isRelay);
         // 把探测得到的连接信息回写当前账号，保持账号列表与连接一致
         await AccountStore.instance.syncActiveAccountConnection();
-        AppFnConnectionSettings.serverConnected.value = true;
       })
       .catchError((_) {
         // 后台预热失败不报错：标记服务器不可达让横幅显示，

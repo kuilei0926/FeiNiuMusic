@@ -206,6 +206,8 @@ class FnAutoReconnectService with WidgetsBindingObserver {
 
   /// API 请求成功回调：恢复连接状态
   void _onApiRecovery() {
+    _consecutiveFailures = 0;
+    _pendingReconnect = false;
     if (!AppFnConnectionSettings.serverConnected.value) {
       AppFnConnectionSettings.serverConnected.value = true;
       if (kDebugMode) {
@@ -430,11 +432,8 @@ class FnAutoReconnectService with WidgetsBindingObserver {
     }
 
     if (!shouldApply()) return;
-    AppFnConnectionSettings.serverConnected.value = true;
-    _consecutiveFailures = 0;
-    _pendingReconnect = false;
-    _retryTimer?.cancel();
-    _retryTimer = null;
+    // 这里只是完成线路切换，不代表 API 已经连通。等待 API 客户端收到
+    // 当前线路的真实响应后，由 _onApiRecovery 确认连接成功。
     // 把探测得到的连接信息回写当前账号，保持账号列表与连接一致
     await AccountStore.instance.syncActiveAccountConnection(
       shouldApply: shouldApply,
