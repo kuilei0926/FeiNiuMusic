@@ -56,7 +56,6 @@ class FloatingLyricsService {
       PlayerService.instance.currentSong,
       PlayerService.instance.position,
       PlayerService.instance.isPlaying,
-      PlayerService.instance.position,
     ]) {
       notifier.addListener(_sync);
     }
