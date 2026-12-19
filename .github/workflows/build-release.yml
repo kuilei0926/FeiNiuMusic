@@ -25,6 +25,11 @@ on:
         description: "正式版更新日志（支持多行，留空则使用最新提交说明）"
         required: false
         type: string
+      build_targets:
+        description: "预览构建平台，逗号分隔；支持 android-arm64、android、windows、linux、macos、ios，也可填写 all"
+        required: false
+        type: string
+        default: "android-arm64"
 
 permissions:
   contents: write
@@ -52,6 +57,7 @@ jobs:
           echo "build_time=$(TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M:%S')" >> "$GITHUB_OUTPUT"
 
   build-windows:
+    if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',windows,') }}
     needs: prepare
     runs-on: windows-latest
     steps:
@@ -118,6 +124,7 @@ jobs:
             pubspec.yaml
 
   build-android:
+    if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(inputs.build_targets, 'android') }}
     needs: prepare
     runs-on: ubuntu-latest
     steps:
@@ -144,11 +151,15 @@ jobs:
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       - run: flutter pub get
-      - name: Prepare latest P2P core (all Android ABIs)
+      - name: Prepare latest P2P core
         run: |
           dart run tool/fetch_p2p_core.dart --target android --arch arm64
-          dart run tool/fetch_p2p_core.dart --target android --arch arm
-          dart run tool/fetch_p2p_core.dart --target android --arch amd64
+          if [[ "$BUILD_TARGETS" == "all" || "$BUILD_TARGETS" == *"android,"* || "$BUILD_TARGETS" == *",android"* ]]; then
+            dart run tool/fetch_p2p_core.dart --target android --arch arm
+            dart run tool/fetch_p2p_core.dart --target android --arch amd64
+          fi
+        env:
+          BUILD_TARGETS: ${{ inputs.build_targets || 'all' }}
       # main 分支构建不会自动补齐 32 位 android-arm 引擎产物，而 media_cast_dlna
       # 插件 build.gradle 硬编码引用 bin/cache/artifacts/engine/android-arm/flutter.jar
       # 作编译期依赖，缺失即报 "File/directory does not exist"。precache 显式预下载全部
@@ -177,6 +188,7 @@ jobs:
           SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       - name: Build Android armeabi-v7a APK
+        if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(inputs.build_targets, 'android,') || startsWith(inputs.build_targets, 'android') }}
         run: |
           flutter build apk --release --split-per-abi --target-platform android-arm --android-project-arg p2pAndroidAbis=armeabi-v7a --build-name "$VERSION" --build-number "${{ needs.prepare.outputs.build_number }}"
           mv build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk FeiNiuMusic-v${VERSION}-Android-armeabi-v7a.apk
@@ -186,6 +198,7 @@ jobs:
           SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       - name: Build Android x86_64 APK
+        if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(inputs.build_targets, 'android,') || startsWith(inputs.build_targets, 'android') }}
         run: |
           flutter build apk --release --split-per-abi --target-platform android-x64 --android-project-arg p2pAndroidAbis=x86_64 --build-name "$VERSION" --build-number "${{ needs.prepare.outputs.build_number }}"
           mv build/app/outputs/flutter-apk/app-x86_64-release.apk FeiNiuMusic-v${VERSION}-Android-x86_64.apk
@@ -207,12 +220,17 @@ jobs:
             echo "Verified $apk contains P2P core for $abi"
           }
           verify_p2p "FeiNiuMusic-v${VERSION}-Android-arm64-v8a.apk" "arm64-v8a"
-          verify_p2p "FeiNiuMusic-v${VERSION}-Android-armeabi-v7a.apk" "armeabi-v7a"
-          verify_p2p "FeiNiuMusic-v${VERSION}-Android-x86_64.apk" "x86_64"
+          if [[ "$BUILD_TARGETS" == "all" || "$BUILD_TARGETS" == *"android,"* || "$BUILD_TARGETS" == *",android"* ]]; then
+            verify_p2p "FeiNiuMusic-v${VERSION}-Android-armeabi-v7a.apk" "armeabi-v7a"
+            verify_p2p "FeiNiuMusic-v${VERSION}-Android-x86_64.apk" "x86_64"
+          fi
+        env:
+          BUILD_TARGETS: ${{ inputs.build_targets || 'all' }}
       # 2) 汽水音乐兼容包（非官方）：applicationId 覆盖为 com.luna.music，仅 arm64。
       #    用于鸿蒙 4/6、iQOO、VIVO 的播控中心显示汽水音乐控制（见 README 声明）。
       #    media_kit 媒体库（否则包体会大 ~13MB）。
-      - run: flutter build apk --release --split-per-abi --build-name "$VERSION" --build-number "${{ needs.prepare.outputs.build_number }}" --target-platform android-arm64 --android-project-arg applicationIdOverride=com.luna.music
+      - if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(inputs.build_targets, 'android,') || startsWith(inputs.build_targets, 'android') }}
+        run: flutter build apk --release --split-per-abi --build-name "$VERSION" --build-number "${{ needs.prepare.outputs.build_number }}" --target-platform android-arm64 --android-project-arg applicationIdOverride=com.luna.music
         env:
           SIGNING_STORE_FILE: release.keystore
           SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -269,6 +287,7 @@ jobs:
   # macOS：随 release 发布（绿色版 zip，内含 飞牛音乐.app）。
   # 未做签名公证，用户首次打开需 右键 → 打开 绕过 Gatekeeper。
   build-linux:
+    if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',linux,') }}
     needs: prepare
     runs-on: ubuntu-24.04
     steps:
@@ -320,6 +339,7 @@ jobs:
           if-no-files-found: error
 
   build-macos:
+    if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',macos,') }}
     needs: prepare
     runs-on: macos-latest
     steps:
@@ -379,6 +399,7 @@ jobs:
   # Xcode 免费账号等，7 天过期需重签）。未配置 Apple 开发者签名，
   # 故不参与发布门槛：构建失败不影响其他平台发布。
   build-ios:
+    if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',ios,') }}
     needs: prepare
     runs-on: macos-latest
     steps:
@@ -428,6 +449,16 @@ jobs:
           path: FeiNiuMusic-v*-iOS-unsigned.ipa
 
   publish:
+    if: >-
+      always() &&
+      needs.prepare.result == 'success' &&
+      (
+        ( !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',windows,') ) == (needs.build-windows.result == 'success') &&
+        ( !inputs.build_targets || inputs.build_targets == 'all' || contains(inputs.build_targets, 'android') ) == (needs.build-android.result == 'success') &&
+        ( !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',linux,') ) == (needs.build-linux.result == 'success') &&
+        ( !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',macos,') ) == (needs.build-macos.result == 'success') &&
+        ( !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',ios,') ) == (needs.build-ios.result == 'success')
+      )
     runs-on: ubuntu-latest
     needs: [prepare, build-windows, build-android, build-linux, build-macos, build-ios]
     steps:
@@ -487,26 +518,31 @@ jobs:
             可加入应用菜单；GNOME 需安装 AppIndicator 扩展才会显示托盘图标。
           EOF
       - name: 下载 Windows 产物
+        if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',windows,') }}
         uses: actions/download-artifact@v4
         with:
           name: windows-build
           path: windows-artifact/
       - name: 下载 Android 产物
+        if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(inputs.build_targets, 'android') }}
         uses: actions/download-artifact@v4
         with:
           name: android-build
           path: android-artifact/
       - name: 下载 Linux 产物
+        if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',linux,') }}
         uses: actions/download-artifact@v4
         with:
           name: linux-build
           path: linux-artifact/
       - name: 下载 macOS 产物
+        if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',macos,') }}
         uses: actions/download-artifact@v4
         with:
           name: macos-build
           path: macos-artifact/
       - name: 下载 iOS 产物
+        if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',ios,') }}
         uses: actions/download-artifact@v4
         with:
           name: ios-build
