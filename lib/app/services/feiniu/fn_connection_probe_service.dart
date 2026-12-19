@@ -341,7 +341,7 @@ class FnConnectionProbeService {
           );
           DebugLogService.instance.add('[FnProbe] 缓存线路验证结果: url=$cachedUrl, reachable=$cacheOk');
           if (cacheOk) {
-            if (_cancelToken!.isCancelled throw Exception('探测已取消');
+            if (_cancelToken!.isCancelled) throw Exception('探测已取消');
 
             // 探测优先级更高的候选（索引 < cachedIndex），首个可达者即升级。
             // 升级是锦上添花：扫不到更高优先级只是留在当前缓存连接，故收紧
