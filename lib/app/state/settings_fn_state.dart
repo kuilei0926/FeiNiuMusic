@@ -26,7 +26,14 @@ class AppFnConnectionSettings {
   static final ValueNotifier<int> connectionStateRevision = ValueNotifier(0);
 
   static void notifyConnectionStateChanged() {
+    final previous = connectionStateRevision.value;
     connectionStateRevision.value++;
+    debugPrint(
+      '[ConnectionState][${DateTime.now().toIso8601String()}] '
+      'revision $previous -> ${connectionStateRevision.value}, '
+      'url=${currentConnectionUrl.value}, method=${currentConnectionMethod.value}, '
+      'p2p=$lastIsP2p, relay=$lastIsRelay',
+    );
   }
 
   /// 服务器是否可达（false 时在顶部显示连接失败横幅）

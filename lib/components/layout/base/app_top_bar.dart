@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app/router/app_router.dart';
+import '../../../app/services/debug_log_service.dart';
 import '../../../app/services/feiniu/fn_connection_probe_service.dart';
 import '../../../app/services/feiniu/fn_models.dart';
 import '../../../app/state/settings_fn_state.dart';
@@ -143,6 +144,7 @@ class _ConnectionTypeAction extends StatefulWidget {
 class _ConnectionTypeActionState extends State<_ConnectionTypeAction>
     with SingleTickerProviderStateMixin {
   late final AnimationController _wifiController;
+  String? _lastLoggedConnectionState;
 
   @override
   void initState() {
@@ -177,6 +179,24 @@ class _ConnectionTypeActionState extends State<_ConnectionTypeAction>
             // 自动重试，也继续显示连接中，不能提前显示未连接或旧线路。
             final connecting = !probing && !connected && isFnId;
             final group = _currentConnectionGroup();
+            final revision = AppFnConnectionSettings.connectionStateRevision.value;
+            final currentUrl = AppFnConnectionSettings.currentConnectionUrl.value;
+            final currentMethod = AppFnConnectionSettings.currentConnectionMethod.value;
+            final diagnosticState = '$connected|$probing|$connecting|$isFnId|$revision|'
+                '${group.name}|$currentUrl|$currentMethod|'
+                '${AppFnConnectionSettings.lastIsP2p}|'
+                '${AppFnConnectionSettings.lastIsRelay}';
+            if (_lastLoggedConnectionState != diagnosticState) {
+              _lastLoggedConnectionState = diagnosticState;
+              final diagnostic = '[ConnectionUI][${DateTime.now().toIso8601String()}] '
+                  'connected=$connected probing=$probing connecting=$connecting '
+                  'fnId=$isFnId revision=$revision group=${group.name} '
+                  'url=$currentUrl method=$currentMethod '
+                  'lastP2p=${AppFnConnectionSettings.lastIsP2p} '
+                  'lastRelay=${AppFnConnectionSettings.lastIsRelay}';
+              debugPrint(diagnostic);
+              DebugLogService.instance.add(diagnostic);
+            }
 
             final Color statusColor;
             final String label;

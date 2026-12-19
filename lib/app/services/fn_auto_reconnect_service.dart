@@ -74,6 +74,12 @@ class FnAutoReconnectService with WidgetsBindingObserver {
   String? _reconnectFnId;
   int _reconnectGeneration = 0;
 
+  void _logReconnectTiming(String message) {
+    DebugLogService.instance.add(
+      '[ReconnectTiming][${DateTime.now().toIso8601String()}] $message',
+    );
+  }
+
   /// 初始化：监听网络变化 + App 生命周期 + 注入 Dio 拦截器
   void init() {
     if (_initialized) return;
@@ -372,6 +378,10 @@ class FnAutoReconnectService with WidgetsBindingObserver {
 
   Future<void> _doReconnect(String fnId, int generation) async {
     final startedAt = DateTime.now();
+    _logReconnectTiming(
+      '重连任务开始: generation=$generation, fnId=$fnId, '
+      'cache=${AppFnConnectionSettings.cachedConnection?.url}',
+    );
     DebugLogService.instance.add('[AutoReconnect] 重连任务开始: generation=$generation, fnId=$fnId, cache=${AppFnConnectionSettings.cachedConnection?.url}');
     try {
       // 缓存优先：先快探上次成功连接（probeSmart 内部为
@@ -381,13 +391,21 @@ class FnAutoReconnectService with WidgetsBindingObserver {
       final cache = AppFnConnectionSettings.cachedConnection;
       ConnectionProbeResult? appliedResult;
       String? lastUpgradeUrl;
+      _logReconnectTiming('调用 probeSmart 开始: generation=$generation, baseUrl=${FeiNiuApiClient.instance.baseUrl}, probing=${FnConnectionProbeService.instance.isProbing.value}');
       final result = await FnConnectionProbeService.instance.probeSmart(
         fnId: fnId,
         cachedUrl: cache?.url,
         cachedIsRelay: cache?.isRelay ?? false,
         cachedIsP2p: AppFnConnectionSettings.lastIsP2p,
         onRouteSelected: (route) async {
-          if (!_isCurrentReconnect(fnId, generation)) return;
+          final callbackStartedAt = DateTime.now();
+          _logReconnectTiming(
+            '线路应用回调进入: generation=$generation, url=${route.serverUrl}',
+          );
+          if (!_isCurrentReconnect(fnId, generation)) {
+            _logReconnectTiming('线路应用回调丢弃过期结果: generation=$generation, url=${route.serverUrl}');
+            return;
+          }
           // 缓存线路先立即恢复连接；前台探测在这里结束，不等待升级扫描。
           try {
             await _applyProbeResult(
@@ -396,7 +414,15 @@ class FnAutoReconnectService with WidgetsBindingObserver {
               shouldApply: () => _isCurrentReconnect(fnId, generation),
             );
             appliedResult = route;
+            _logReconnectTiming(
+              '线路应用回调完成: generation=$generation, url=${route.serverUrl}, '
+              'elapsed=${DateTime.now().difference(callbackStartedAt).inMilliseconds}ms',
+            );
           } catch (e) {
+            _logReconnectTiming(
+              '线路应用回调异常: generation=$generation, url=${route.serverUrl}, '
+              'elapsed=${DateTime.now().difference(callbackStartedAt).inMilliseconds}ms, error=$e',
+            );
             if (kDebugMode) {
               debugPrint('[AutoReconnect] Failed to apply cached route: $e');
             }
@@ -434,6 +460,7 @@ class FnAutoReconnectService with WidgetsBindingObserver {
         },
       );
 
+      _logReconnectTiming('probeSmart 已返回: generation=$generation, selected=${result.serverUrl}, baseUrl=${FeiNiuApiClient.instance.baseUrl}, probing=${FnConnectionProbeService.instance.isProbing.value}');
       if (!_isCurrentReconnect(fnId, generation)) {
         DebugLogService.instance.add('[AutoReconnect] 重连结果已过期，丢弃: generation=$generation');
         return;
@@ -477,6 +504,7 @@ class FnAutoReconnectService with WidgetsBindingObserver {
         _scheduleRetryIfDisconnected();
       }
     } finally {
+      _logReconnectTiming('自动重连 finally 进入: generation=$generation, probing=${FnConnectionProbeService.instance.isProbing.value}, baseUrl=${FeiNiuApiClient.instance.baseUrl}, elapsed=${DateTime.now().difference(startedAt).inMilliseconds}ms');
       DebugLogService.instance.add('[AutoReconnect] 重连任务结束: generation=$generation, elapsed=${DateTime.now().difference(startedAt).inMilliseconds}ms, pending=$_pendingReconnect');
       if (_reconnectGeneration == generation &&
           _reconnectFnId == fnId) {
@@ -500,8 +528,14 @@ class FnAutoReconnectService with WidgetsBindingObserver {
     required bool Function() shouldApply,
   }) async {
     if (!shouldApply()) return;
+    final applyStartedAt = DateTime.now();
+    _logReconnectTiming(
+      '应用线路开始: url=${result.serverUrl}, method=${result.probeMethod}',
+    );
     DebugLogService.instance.add('[AutoReconnect] 应用探测线路: url=${result.serverUrl}, method=${result.probeMethod}, relay=${result.isRelay}, p2p=${result.isP2p}');
     // 更新连接信息；持久化和内存状态写入前均检查账号是否仍是当前账号。
+    final saveStartedAt = DateTime.now();
+    _logReconnectTiming('保存线路状态开始: oldUrl=${AppFnConnectionSettings.currentConnectionUrl.value}, oldMethod=${AppFnConnectionSettings.currentConnectionMethod.value}, oldP2p=${AppFnConnectionSettings.lastIsP2p}, newUrl=${result.serverUrl}, newP2p=${result.isP2p}');
     await AppFnConnectionSettings.saveProbeResult(
       fnId: fnId,
       url: result.serverUrl,
@@ -512,12 +546,20 @@ class FnAutoReconnectService with WidgetsBindingObserver {
       fallbackIsRelay: result.fallbackIsRelay,
       shouldApply: shouldApply,
     );
+    _logReconnectTiming(
+      '线路信息保存完成: url=${result.serverUrl}, '
+      'saveElapsed=${DateTime.now().difference(saveStartedAt).inMilliseconds}ms',
+    );
     if (!shouldApply()) return;
 
     // 如果 baseUrl 变了，更新 API 客户端的 baseUrl
     final currentBase = FeiNiuApiClient.instance.baseUrl;
     if (currentBase != result.serverUrl) {
+      _logReconnectTiming('API baseUrl 切换开始: old=$currentBase, new=${result.serverUrl}');
       await FeiNiuApiClient.instance.setBaseUrl(result.serverUrl);
+      _logReconnectTiming('API baseUrl 切换完成: current=${FeiNiuApiClient.instance.baseUrl}');
+    } else {
+      _logReconnectTiming('API baseUrl 无需切换: current=$currentBase');
     }
     if (!shouldApply()) return;
 
@@ -542,12 +584,19 @@ class FnAutoReconnectService with WidgetsBindingObserver {
 
     if (!shouldApply()) return;
     // API baseUrl 和 relayMode 均切换完成后，通知线路状态 UI。
+    _logReconnectTiming('通知前台线路状态刷新: url=${AppFnConnectionSettings.currentConnectionUrl.value}, method=${AppFnConnectionSettings.currentConnectionMethod.value}, p2p=${AppFnConnectionSettings.lastIsP2p}, probing=${FnConnectionProbeService.instance.isProbing.value}');
     AppFnConnectionSettings.notifyConnectionStateChanged();
     // 这里只是完成线路切换，不代表 API 已经连通。等待 API 客户端收到
     // 当前线路的真实响应后，由 _onApiRecovery 确认连接成功。
     // 把探测得到的连接信息回写当前账号，保持账号列表与连接一致
+    final syncStartedAt = DateTime.now();
     await AccountStore.instance.syncActiveAccountConnection(
       shouldApply: shouldApply,
+    );
+    _logReconnectTiming(
+      '线路应用全部完成: url=${result.serverUrl}, '
+      'syncElapsed=${DateTime.now().difference(syncStartedAt).inMilliseconds}ms, '
+      'totalElapsed=${DateTime.now().difference(applyStartedAt).inMilliseconds}ms',
     );
   }
 
