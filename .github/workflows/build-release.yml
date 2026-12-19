@@ -81,7 +81,7 @@ jobs:
   build-windows:
     env:
       IS_PREVIEW: ${{ inputs.is_preview }}
-      CI_SUFFIX: ${{ inputs.is_preview && format('-CI{0}', needs.prepare.outputs.ci_number) || '' }}
+      CI_SUFFIX: ${{ inputs.is_preview && format('-ci{0}', needs.prepare.outputs.ci_number) || '' }}
     if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',windows,') }}
     needs: prepare
     runs-on: windows-latest
@@ -156,7 +156,7 @@ jobs:
 
   build-android:
     env:
-      CI_SUFFIX: ${{ inputs.is_preview && format('-CI{0}', needs.prepare.outputs.ci_number) || '' }}
+      CI_SUFFIX: ${{ inputs.is_preview && format('-ci{0}', needs.prepare.outputs.ci_number) || '' }}
     if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(inputs.build_targets, 'android') }}
     needs: prepare
     runs-on: ubuntu-latest
@@ -323,7 +323,7 @@ jobs:
   # 未做签名公证，用户首次打开需 右键 → 打开 绕过 Gatekeeper。
   build-linux:
     env:
-      CI_SUFFIX: ${{ inputs.is_preview && format('-CI{0}', needs.prepare.outputs.ci_number) || '' }}
+      CI_SUFFIX: ${{ inputs.is_preview && format('-ci{0}', needs.prepare.outputs.ci_number) || '' }}
     if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',linux,') }}
     needs: prepare
     runs-on: ubuntu-24.04
@@ -377,7 +377,7 @@ jobs:
 
   build-macos:
     env:
-      CI_SUFFIX: ${{ inputs.is_preview && format('-CI{0}', needs.prepare.outputs.ci_number) || '' }}
+      CI_SUFFIX: ${{ inputs.is_preview && format('-ci{0}', needs.prepare.outputs.ci_number) || '' }}
     if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',macos,') }}
     needs: prepare
     runs-on: macos-latest
@@ -439,7 +439,7 @@ jobs:
   # 故不参与发布门槛：构建失败不影响其他平台发布。
   build-ios:
     env:
-      CI_SUFFIX: ${{ inputs.is_preview && format('-CI{0}', needs.prepare.outputs.ci_number) || '' }}
+      CI_SUFFIX: ${{ inputs.is_preview && format('-ci{0}', needs.prepare.outputs.ci_number) || '' }}
     if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',ios,') }}
     needs: prepare
     runs-on: macos-latest
