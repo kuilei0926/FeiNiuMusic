@@ -380,7 +380,7 @@ class _ArtistDetailPageState extends State<ArtistDetailPage>
                   artwork: representative != null && artistCoverId != null
                       ? _ArtistHeaderAvatar(
                           coverId: artistCoverId,
-                          updatedAt: representative?.artistUpdatedAtForGuid(widget.artistGuid),
+                          updatedAt: representative?.artistUpdatedAtForGuid(widget.artistGuid) ?? representative?.firstArtistUpdatedAt,
                           name: _artistName,
                           size: 160,
                           fallback: representative,
@@ -1044,7 +1044,7 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
                         coverId: (representative?.albumCoverId?.isNotEmpty ?? false)
                             ? representative!.albumCoverId
                             : representative?.coverId,
-                        updatedAt: representative?.albumUpdatedAt,
+                        updatedAt: representative?.albumUpdatedAt ?? representative?.updatedAt,
                         cover: representative != null
                             ? _AlbumHeaderCover(
                                 coverId: representative.albumCoverId,
