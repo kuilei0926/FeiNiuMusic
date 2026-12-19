@@ -99,7 +99,7 @@ void main() {
     expect(proxyLink, findsOneWidget);
     expect(tester.widget<InkWell>(proxyLink).onTap, isNotNull);
     expect(
-      find.widgetWithText(OutlinedButton, '手动探测 P2P'),
+      find.widgetWithText(OutlinedButton, '停止探测'),
       findsOneWidget,
     );
     expect(

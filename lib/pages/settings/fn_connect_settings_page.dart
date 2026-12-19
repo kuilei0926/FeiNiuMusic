@@ -57,6 +57,9 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
   @override
   void dispose() {
     _p2pStatusTimer?.cancel();
+    // P2P 是 FN Connect 页面级诊断连接：页面打开期间保留，离开页面时统一释放。
+    FnConnectionProbeService.instance.cancel();
+    unawaited(P2pConnectService.instance.stop(preserveDiagnostics: true));
     super.dispose();
   }
 
@@ -111,6 +114,7 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
         forceDisabledGroups: forceDisabledGroups,
         forceP2p: forceP2p,
         manual: true,
+        preserveP2pConnection: true,
         onCandidateCompleted: (candidate) {
           if (!mounted) return;
           final current =
@@ -124,7 +128,8 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
           AppFnConnectionSettings.currentCandidateResults.value = next;
         },
         onRouteSelected: (route) async {
-          if (!mounted) return;
+          // 手动 P2P 按钮只验证并维持 P2P 隧道，不应抢占当前 IPv6/IPv4 业务线路。
+          if (manualP2p || !mounted) return;
           await FeiNiuApiClient.instance.setBaseUrl(route.serverUrl);
           FeiNiuApiClient.instance.setRelayMode(route.isRelay);
           await AppFnConnectionSettings.saveProbeResult(
@@ -158,7 +163,16 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
         results: result.candidates,
         currentAddress: currentAddress,
       );
-      if (selected != null) {
+      if (selected != null && manualP2p) {
+        // 手动 P2P 探测只建立页面级隧道，业务 API 继续使用原线路。
+        AppToast.show(
+          context,
+          selected.group == ProbeCandidateGroup.p2p
+              ? 'P2P 已建立，当前业务线路保持不变'
+              : 'P2P 探测完成',
+          type: ToastType.success,
+        );
+      } else if (selected != null) {
         // 最优候选可能已在探测过程中即时应用；此处补齐完整诊断结果，
         // 仅当地址确实不同才再次切换，避免重复重建 API 客户端。
         if (FeiNiuApiClient.instance.baseUrl != selected.address) {
@@ -289,10 +303,7 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
                 : theme.colorScheme.onSurfaceVariant;
             final localUrl = connected ? (service.localUrl ?? status.url) : null;
             final events = status.events.reversed.take(20).toList();
-            final actionButtonStyle = OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(44),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-            );
+            final isProbeRunning = _probingP2p || _probing;
 
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -359,9 +370,21 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
                     children: [
                       Expanded(
                         child: OutlinedButton.icon(
-                          style: actionButtonStyle,
-                          onPressed: _probing || _probingP2p
-                              ? null
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(44),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 12,
+                            ),
+                            foregroundColor: isProbeRunning
+                                ? theme.colorScheme.error
+                                : null,
+                            side: isProbeRunning
+                                ? BorderSide(color: theme.colorScheme.error)
+                                : null,
+                          ),
+                          onPressed: isProbeRunning
+                              ? () => FnConnectionProbeService.instance.cancel()
                               : () => _startFullProbe(
                                   overrideOrder: const [
                                     ProbeCandidateGroup.p2p,
@@ -370,16 +393,12 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
                                   forceP2p: true,
                                   manualP2p: true,
                                 ),
-                          icon: _probingP2p
-                              ? const SizedBox.square(
-                                  dimension: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                )
+                          icon: isProbeRunning
+                              ? const Icon(Icons.stop_rounded, size: 18)
                               : const Icon(Icons.radar_rounded, size: 18),
-                          label: Text(_probingP2p ? '正在探测 P2P...' : '手动探测 P2P'),
+                          label: Text(isProbeRunning ? '停止探测' : '手动探测 P2P'),
                         ),
                       ),
-
                     ],
                   ),
                 ),
@@ -422,11 +441,12 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
 
   /// 根据当前实际连接地址区分五种连接类型。
   String _connectionTypeLabel(String address) {
-    if (AppFnConnectionSettings.lastIsRelay) return '中继';
+    // P2P 本地代理可能沿用中继作为回退线路；显示类型必须以实际传输方式为准。
     if (AppFnConnectionSettings.lastIsP2p ||
         P2pConnectService.instance.ownsUrl(address)) {
       return 'P2P';
     }
+    if (AppFnConnectionSettings.lastIsRelay) return '中继';
     final host = Uri.tryParse(address)?.host ?? '';
     final ip = InternetAddress.tryParse(host);
     if (ip?.type == InternetAddressType.IPv6) return 'IPv6';
@@ -860,24 +880,32 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: _probing || _probingP2p ? null : _startFullProbe,
-              icon: _probing
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.refresh_rounded),
-              label: Text(_probing ? '正在探测中...' : '重新探测'),
+              onPressed: _probing
+                  ? () => FnConnectionProbeService.instance.cancel()
+                  : _probingP2p
+                  ? null
+                  : _startFullProbe,
+              icon: SizedBox(
+                width: 18,
+                height: 18,
+                child: Center(
+                  child: _probing
+                      ? const Icon(Icons.stop_rounded, size: 18)
+                      : const Icon(Icons.refresh_rounded, size: 18),
+                ),
+              ),
+              label: Text(_probing ? '停止探测' : '重新探测'),
               style: FilledButton.styleFrom(
+                foregroundColor: _probing ? Colors.white : null,
+                backgroundColor: _probing
+                    ? theme.colorScheme.error
+                    : null,
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
+
             ),
           ),
           const SizedBox(height: 16),

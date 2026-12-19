@@ -22,6 +22,20 @@ class AppFnConnectionSettings {
   static const String _prefsAccessCode = 'fn_access_code';
   static const String _prefsP2pAllowLanAccess = 'fn_p2p_allow_lan_access';
 
+  /// 线路元数据变化通知，供不直接监听普通字段的 UI 刷新。
+  static final ValueNotifier<int> connectionStateRevision = ValueNotifier(0);
+
+  static void notifyConnectionStateChanged() {
+    final previous = connectionStateRevision.value;
+    connectionStateRevision.value++;
+    debugPrint(
+      '[ConnectionState][${DateTime.now().toIso8601String()}] '
+      'revision $previous -> ${connectionStateRevision.value}, '
+      'url=${currentConnectionUrl.value}, method=${currentConnectionMethod.value}, '
+      'p2p=$lastIsP2p, relay=$lastIsRelay',
+    );
+  }
+
   /// 服务器是否可达（false 时在顶部显示连接失败横幅）
   static final ValueNotifier<bool> serverConnected = ValueNotifier(true);
 
@@ -122,36 +136,25 @@ class AppFnConnectionSettings {
     accessCode = null;
     lastIsRelay = false;
     lastIsP2p = false;
+    notifyConnectionStateChanged();
     p2pAllowLanAccess.value = false;
   }
 
   static Future<void> _doLoad() async {
     final prefs = await SharedPreferences.getInstance();
 
-    // 连接优先级（含旧「公网/中继优先」偏好迁移）
+    // 连接优先级：读取用户保存的顺序；首次使用时采用默认顺序。
     final storedOrder = prefs.getStringList(_prefsConnectionOrder);
     if (storedOrder != null) {
       connectionOrder.value = _normalizeOrder(storedOrder);
     } else {
-      // 迁移：保留旧 relayFirst 的顺序，并把 P2P 放在中继之后作为新候选。
-      final legacy = prefs.getString(_prefsConnectionPreference);
-      if (legacy == 'relayFirst') {
-        connectionOrder.value = const [
-          ProbeCandidateGroup.internal,
-          ProbeCandidateGroup.relay,
-          ProbeCandidateGroup.p2p,
-          ProbeCandidateGroup.publicIPv6,
-          ProbeCandidateGroup.publicIPv4,
-        ];
-      } else {
-        connectionOrder.value = List.of(kDefaultConnectionOrder);
-      }
+      connectionOrder.value = List.of(kDefaultConnectionOrder);
       await prefs.setStringList(
         _prefsConnectionOrder,
         connectionOrder.value.map((g) => g.name).toList(),
       );
-      await prefs.remove(_prefsConnectionPreference);
     }
+    await prefs.remove(_prefsConnectionPreference);
 
     // 上次 FNID
     lastFnId = prefs.getString(_prefsLastFnId);
@@ -185,6 +188,7 @@ class AppFnConnectionSettings {
     ignoreSsl.value = prefs.getBool(_prefsIgnoreSsl) ?? true;
     p2pAllowLanAccess.value = prefs.getBool(_prefsP2pAllowLanAccess) ?? false;
     accessCode = prefs.getString(_prefsAccessCode);
+    notifyConnectionStateChanged();
   }
 
   /// 设置连接优先级顺序并持久化
@@ -263,34 +267,34 @@ class AppFnConnectionSettings {
   }) async {
     final prefs = await SharedPreferences.getInstance();
     if (shouldApply?.call() == false) return;
-    final persistedUrl = isP2p
-        ? _usablePersistedUrl(fallbackUrl) ??
-              _usablePersistedUrl(prefs.getString('feiniu_server_url'))
-        : _usablePersistedUrl(url);
-    final persistedIsRelay = isP2p ? fallbackIsRelay : isRelay;
     await prefs.setString(_prefsLastFnId, fnId);
     if (shouldApply?.call() == false) return;
-    if (persistedUrl != null) {
-      await prefs.setString(_prefsConnectionUrl, persistedUrl);
+
+    if (!isP2p) {
+      // 只有实际探测成功的非 P2P 线路才能更新持久化缓存。
+      // P2P 本地代理地址仅在当前进程有效，不能覆盖上次成功的普通线路。
+      final persistedUrl = _usablePersistedUrl(url);
+      if (persistedUrl != null) {
+        await prefs.setString(_prefsConnectionUrl, persistedUrl);
+        if (shouldApply?.call() == false) return;
+        await prefs.setString('feiniu_server_url', persistedUrl);
+      }
       if (shouldApply?.call() == false) return;
-      await prefs.setString('feiniu_server_url', persistedUrl);
-    } else if (isP2p) {
-      await prefs.remove(_prefsConnectionUrl);
+      await prefs.setString(_prefsConnectionMethod, method);
       if (shouldApply?.call() == false) return;
-      await prefs.remove('feiniu_server_url');
+      await prefs.setBool(_prefsIsRelay, isRelay);
+      if (shouldApply?.call() == false) return;
+      await prefs.setBool(_prefsIsP2p, false);
+      if (shouldApply?.call() == false) return;
+      await prefs.setBool('feiniu_relay_mode', isRelay);
+    } else {
+      // 清理旧版本可能写入的 P2P 缓存标记，但保留已有的非 P2P 缓存地址。
+      // 重启后会验证这条普通线路；本次运行则通过内存状态标记 P2P。
+      await prefs.setBool(_prefsIsP2p, false);
     }
     if (shouldApply?.call() == false) return;
-    await prefs.setString(_prefsConnectionMethod, method);
-    if (shouldApply?.call() == false) return;
-    await prefs.setBool(_prefsIsRelay, persistedIsRelay);
-    if (shouldApply?.call() == false) return;
-    await prefs.setBool(_prefsIsP2p, isP2p);
-    if (shouldApply?.call() == false) return;
-    // P2P 的本地代理端口会在进程退出后关闭，持久化可重新探测的备用地址。
-    await prefs.setBool('feiniu_relay_mode', persistedIsRelay);
-    if (shouldApply?.call() == false) return;
     lastFnId = fnId;
-    lastIsRelay = isRelay;
+    lastIsRelay = isP2p ? fallbackIsRelay : isRelay;
     lastIsP2p = isP2p;
     currentConnectionUrl.value = url;
     currentConnectionMethod.value = method;
@@ -300,6 +304,7 @@ class AppFnConnectionSettings {
     if (fingerprint != null) {
       lastProbedFingerprint = fingerprint;
     }
+    notifyConnectionStateChanged();
   }
 
   static String? _usablePersistedUrl(String? value) {
@@ -377,6 +382,7 @@ class AppFnConnectionSettings {
     currentConnectionMethod.value = (method?.isNotEmpty == true
         ? method
         : '手动连接');
+    notifyConnectionStateChanged();
   }
 
   /// 获取上次成功探测的缓存连接信息（用于优先探测）
@@ -405,6 +411,7 @@ class AppFnConnectionSettings {
     accessCode = null;
     currentConnectionUrl.value = null;
     currentConnectionMethod.value = null;
+    notifyConnectionStateChanged();
     serverConnected.value = true;
   }
 }

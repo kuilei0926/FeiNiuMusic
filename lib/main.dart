@@ -33,6 +33,7 @@ import 'app/services/feiniu/account_store.dart';
 import 'app/services/feiniu/api_client.dart';
 import 'app/services/feiniu/auth_service.dart';
 import 'app/services/feiniu/fn_connection_probe_service.dart';
+import 'app/services/feiniu/fn_models.dart';
 import 'app/services/song_match/match_source_state.dart';
 import 'app/state/settings_island_lyric.dart';
 import 'app/state/settings_lyric_companion.dart';
@@ -320,17 +321,70 @@ void _warmupConnection() {
   final cache = AppFnConnectionSettings.cachedConnection;
   if (cache == null) return;
 
+  String? lastUpgradeUrl;
+
+  // 缓存命中后 P2P 在后台独立探测；成功时必须有回调应用新线路，
+  // 否则启动预热只会验证缓存，P2P 即使建连成功也无法切换当前 API。
+  Future<void> applyUpgradeRoute(ConnectionProbeResult route) async {
+    final currentBase = FeiNiuApiClient.instance.baseUrl;
+    if (AppFnConnectionSettings.lastFnId != fnId ||
+        (currentBase != cache.url && currentBase != lastUpgradeUrl)) {
+      return;
+    }
+    bool shouldApply() =>
+        AppFnConnectionSettings.lastFnId == fnId &&
+        (FeiNiuApiClient.instance.baseUrl == currentBase ||
+            FeiNiuApiClient.instance.baseUrl == route.serverUrl);
+
+    await AppFnConnectionSettings.saveProbeResult(
+      fnId: fnId,
+      url: route.serverUrl,
+      method: route.probeMethod,
+      isRelay: route.isRelay,
+      isP2p: route.isP2p,
+      fallbackUrl: route.fallbackUrl,
+      fallbackIsRelay: route.fallbackIsRelay,
+      shouldApply: shouldApply,
+    );
+    if (!shouldApply()) return;
+    if (FeiNiuApiClient.instance.baseUrl != route.serverUrl) {
+      await FeiNiuApiClient.instance.setBaseUrl(route.serverUrl);
+    }
+    if (!shouldApply()) return;
+    FeiNiuApiClient.instance.setRelayMode(route.isRelay);
+    final prefs = await SharedPreferences.getInstance();
+    if (!shouldApply()) return;
+    await prefs.setBool(
+      'feiniu_relay_mode',
+      route.isP2p ? route.fallbackIsRelay : route.isRelay,
+    );
+    if (!shouldApply()) return;
+    lastUpgradeUrl = route.serverUrl;
+    await AccountStore.instance.syncActiveAccountConnection(
+      shouldApply: shouldApply,
+    );
+    debugPrint(
+      '[FnProbe] 启动预热后台线路已升级: url=${route.serverUrl}, p2p=${route.isP2p}',
+    );
+  }
+
   // fire-and-forget：不 await，不抛异常到顶层
   FnConnectionProbeService.instance
       .probeSmart(
         cachedUrl: cache.url,
         cachedIsRelay: cache.isRelay,
         fnId: fnId,
+        onRouteSelected: (route) async {
+          if (route.serverUrl == cache.url) return;
+          await applyUpgradeRoute(route);
+        },
+        onUpgradeRouteSelected: applyUpgradeRoute,
       )
       .then((result) async {
         // 缓存验证成功且 URL 没变：线路已通过探测，无需切换；
         // 但探测不等于 API 连接确认，成功状态由 API 响应监听器更新。
-        if (result.serverUrl == cache.url) return;
+        if (result.serverUrl == cache.url ||
+            lastUpgradeUrl == result.serverUrl) return;
 
         // 缓存失效且探测到了新 URL → 静默更新
         await AppFnConnectionSettings.saveProbeResult(
