@@ -38,11 +38,12 @@ void main() {
       ),
     );
 
-    expect(find.text('探测局域网中'), findsOneWidget);
+    expect(find.text('探测中'), findsOneWidget);
     expect(find.text('连接局域网中'), findsNothing);
-    final theme = Theme.of(tester.element(find.text('探测局域网中')));
+    expect(find.text('探测局域网中'), findsNothing);
+    final theme = Theme.of(tester.element(find.text('探测中')));
     expect(
-      tester.widget<Text>(find.text('探测局域网中')).style?.color,
+      tester.widget<Text>(find.text('探测中')).style?.color,
       theme.colorScheme.tertiary,
     );
 
