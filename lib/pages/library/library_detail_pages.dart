@@ -1044,6 +1044,7 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
                         coverId: (representative?.albumCoverId?.isNotEmpty ?? false)
                             ? representative!.albumCoverId
                             : representative?.coverId,
+                        updatedAt: representative?.albumUpdatedAt,
                         cover: representative != null
                             ? _AlbumHeaderCover(
                                 coverId: representative.albumCoverId,
@@ -1304,6 +1305,7 @@ class _AlbumGroup {
 class _AlbumDetailSleeve extends StatefulWidget {
   final double size;
   final String? coverId;
+  final int? updatedAt;
   final Widget cover;
   final Set<String> songIds;
   final List<String> trackTitles;
@@ -1311,6 +1313,7 @@ class _AlbumDetailSleeve extends StatefulWidget {
   const _AlbumDetailSleeve({
     required this.size,
     required this.coverId,
+    this.updatedAt,
     required this.cover,
     required this.songIds,
     required this.trackTitles,
@@ -1333,7 +1336,7 @@ class _AlbumDetailSleeveState extends State<_AlbumDetailSleeve> {
   @override
   void didUpdateWidget(_AlbumDetailSleeve oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.coverId != widget.coverId) {
+    if (oldWidget.coverId != widget.coverId || oldWidget.updatedAt != widget.updatedAt) {
       _tint = null;
       _extractCoverColor();
     }
@@ -1351,6 +1354,7 @@ class _AlbumDetailSleeveState extends State<_AlbumDetailSleeve> {
       FeiNiuApiClient.instance.coverUrl(
         coverId,
         size: FeiNiuApiClient.coverRequestSize,
+        updatedAt: widget.updatedAt,
       ),
       headers: FeiNiuApiClient.imageAuthHeaders(),
     );
@@ -1417,6 +1421,9 @@ class _AlbumHeaderCover extends StatelessWidget {
           height: size,
           fit: BoxFit.cover,
           httpHeaders: FeiNiuApiClient.imageAuthHeaders(),
+          fadeInDuration: Duration.zero,
+          fadeOutDuration: Duration.zero,
+          useOldImageOnUrlChange: true,
           errorWidget: (_, _, _) => Container(
             width: size,
             height: size,
@@ -1473,6 +1480,7 @@ class _ArtistHeaderAvatar extends StatelessWidget {
       final coverUrl = FeiNiuApiClient.instance.coverUrl(
         coverId!,
         size: FeiNiuApiClient.coverRequestSize,
+        updatedAt: updatedAt,
       );
       return ClipOval(
         child: SizedBox(
