@@ -42,15 +42,15 @@ void main() {
     expect(hit, isEmpty);
   });
 
-  test('日志上限 300 条，新日志在最前', () async {
+  test('日志上限 1500 条，新日志在最前', () async {
     final s = DebugLogService.instance;
     await s.ensureLoaded();
     await s.setEnabled(true);
-    for (var i = 0; i < 310; i++) {
+    for (var i = 0; i < 1510; i++) {
       s.add('line $i');
     }
-    expect(s.entries.value.length, 300);
-    expect(s.entries.value.first, contains('line 309'));
+    expect(s.entries.value.length, 1500);
+    expect(s.entries.value.first, contains('line 1509'));
     expect(s.entries.value.last, contains('line 10'));
   });
 }
