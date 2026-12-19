@@ -66,6 +66,7 @@ class HomeHeroBanner extends StatelessWidget {
             fit: BoxFit.cover,
             fadeInDuration: Duration.zero,
             fadeOutDuration: Duration.zero,
+            useOldImageOnUrlChange: true,
             placeholder: (_, _) => _HeroFallback(song: song),
             errorWidget: (_, _, _) => _HeroFallback(song: song),
           )

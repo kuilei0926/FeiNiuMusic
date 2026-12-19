@@ -122,6 +122,7 @@ class _ArtworkWidgetState extends State<ArtworkWidget> with SignalsMixin {
           fit: BoxFit.cover,
           fadeInDuration: Duration.zero,
           fadeOutDuration: Duration.zero,
+          useOldImageOnUrlChange: true,
           // 真实封面解码成功 → 上报可用（供播放页判断是否旋转）
           imageBuilder: (context, imageProvider) {
             _report(true);

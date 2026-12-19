@@ -143,6 +143,7 @@ class _CarouselCard extends StatelessWidget {
                           fit: BoxFit.cover,
             fadeInDuration: Duration.zero,
             fadeOutDuration: Duration.zero,
+            useOldImageOnUrlChange: true,
                           placeholder: (_, _) => _coverPlaceholder(),
                           errorWidget: (_, _, _) => _coverPlaceholder(),
                         ),

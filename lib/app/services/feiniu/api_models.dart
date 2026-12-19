@@ -90,6 +90,7 @@ class FeiNiuAlbum {
   final int? releaseDate;
   final int? trackCount;
   final int? createdAt;
+  final int? updatedAt;
 
   const FeiNiuAlbum({
     required this.guid,
@@ -98,6 +99,7 @@ class FeiNiuAlbum {
     this.releaseDate,
     this.trackCount,
     this.createdAt,
+    this.updatedAt,
   });
 
   factory FeiNiuAlbum.fromJson(Map<String, dynamic> json) {
@@ -108,6 +110,7 @@ class FeiNiuAlbum {
       releaseDate: _toInt(json['releaseDate']),
       trackCount: _toInt(json['trackCount']),
       createdAt: _toInt(json['createdAt']),
+      updatedAt: _toInt(json['updatedAt']),
     );
   }
 
@@ -118,6 +121,7 @@ class FeiNiuAlbum {
     'releaseDate': releaseDate,
     'trackCount': trackCount,
     'createdAt': createdAt,
+    'updatedAt': updatedAt,
   };
 }
 
@@ -126,6 +130,8 @@ class FeiNiuArtist {
   final String guid;
   final String name;
   final String? coverId;
+  final int? createdAt;
+  final int? updatedAt;
   final int? trackCount;
   final int? albumCount;
 
@@ -133,6 +139,8 @@ class FeiNiuArtist {
     required this.guid,
     required this.name,
     this.coverId,
+    this.createdAt,
+    this.updatedAt,
     this.trackCount,
     this.albumCount,
   });
@@ -142,6 +150,8 @@ class FeiNiuArtist {
       guid: json['guid'] as String? ?? '',
       name: json['name'] as String? ?? '未知歌手',
       coverId: json['coverId'] as String?,
+      createdAt: _toInt(json['createdAt']),
+      updatedAt: _toInt(json['updatedAt']),
       trackCount: _toInt(json['trackCount']),
       albumCount: _toInt(json['albumCount']),
     );
@@ -151,6 +161,8 @@ class FeiNiuArtist {
     'guid': guid,
     'name': name,
     'coverId': coverId,
+    'createdAt': createdAt,
+    'updatedAt': updatedAt,
     'trackCount': trackCount,
     'albumCount': albumCount,
   };

@@ -87,6 +87,65 @@ class SongEntity {
     }
   }
 
+  /// 读取 album JSON 中专辑自身图片的更新时间。
+  int? get albumUpdatedAt {
+    try {
+      final map = jsonDecode(album ?? '') as Map<String, dynamic>;
+      final value = map['updatedAt'];
+      return value is int ? value : int.tryParse(value?.toString() ?? '');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 解析第一个 artist 的更新时间。
+  int? get firstArtistUpdatedAt {
+    try {
+      final list = jsonDecode(artist) as List<dynamic>;
+      if (list.isEmpty) return null;
+      final value = (list.first as Map<String, dynamic>)['updatedAt'];
+      return value is int ? value : int.tryParse(value?.toString() ?? '');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 解析指定 guid 歌手的更新时间。
+  int? artistUpdatedAtForGuid(String? guid) {
+    if (guid == null || guid.isEmpty) return null;
+    try {
+      final list = jsonDecode(artist) as List<dynamic>;
+      for (final e in list) {
+        final m = e as Map<String, dynamic>;
+        if (m['guid'] == guid) {
+          final value = m['updatedAt'];
+          return value is int ? value : int.tryParse(value?.toString() ?? '');
+        }
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 解析指定名称歌手的更新时间。
+  int? artistUpdatedAtForName(String? name) {
+    if (name == null || name.isEmpty) return null;
+    try {
+      final list = jsonDecode(artist) as List<dynamic>;
+      for (final e in list) {
+        final m = e as Map<String, dynamic>;
+        if (m['name'] == name) {
+          final value = m['updatedAt'];
+          return value is int ? value : int.tryParse(value?.toString() ?? '');
+        }
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// 解析第一个 artist 的 coverId（歌手自身图片）。
   ///
   /// artist JSON 由 [FeiNiuTrackService] 写入，携带 `coverId` 字段
