@@ -44,9 +44,7 @@ void main() {
       events: events,
     );
     final messenger = tester.binding.defaultBinaryMessenger;
-    var statusReads = 0;
     messenger.setMockMethodCallHandler(channel, (_) async {
-      statusReads++;
       return jsonEncode({
         'connected': true,
         'stage': 'connected',
@@ -100,10 +98,14 @@ void main() {
     );
     expect(proxyLink, findsOneWidget);
     expect(tester.widget<InkWell>(proxyLink).onTap, isNotNull);
-    final manual = find.widgetWithText(OutlinedButton, '手动探测 P2P');
-    final refresh = find.widgetWithText(OutlinedButton, '刷新状态');
-    expect(tester.getSize(manual), tester.getSize(refresh));
-    expect(tester.getTopLeft(manual).dy, tester.getTopLeft(refresh).dy);
+    expect(
+      find.widgetWithText(OutlinedButton, '手动探测 P2P'),
+      findsOneWidget,
+    );
+    expect(
+      find.widgetWithText(OutlinedButton, '刷新状态'),
+      findsNothing,
+    );
 
     await tester.tap(find.byTooltip('复制 P2P 日志'));
     await tester.pump();
@@ -115,11 +117,6 @@ void main() {
     expect(copied, isNot(contains(events.first.at)));
     expect(tester.takeException(), isNull);
 
-    final readsBeforeRefresh = statusReads;
-    await tester.tap(refresh);
-    await tester.pump();
-    expect(statusReads, greaterThan(readsBeforeRefresh));
-    expect(find.text('状态已更新：P2P 直连已建立'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 3));
