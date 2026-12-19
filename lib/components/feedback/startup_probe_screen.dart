@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../app/services/feiniu/account_store.dart';
 import '../../app/services/feiniu/api_client.dart';
 import '../../app/services/feiniu/fn_connection_probe_service.dart';
+import '../../app/services/feiniu/fn_models.dart';
 import '../../app/state/settings_fn_state.dart';
 
 /// 启动探测画面
@@ -76,28 +79,74 @@ class _StartupProbeScreenState extends State<StartupProbeScreen>
     await Future<void>.delayed(const Duration(milliseconds: 400));
     if (!mounted) return;
 
+    String? lastAppliedRouteUrl;
+
+    Future<void> applyRoute(ConnectionProbeResult route) async {
+      final currentBase = FeiNiuApiClient.instance.baseUrl;
+      if (AppFnConnectionSettings.lastFnId != fnId ||
+          (cache != null &&
+              currentBase != cache.url &&
+              currentBase != lastAppliedRouteUrl &&
+              currentBase != route.serverUrl)) {
+        return;
+      }
+      bool shouldApply() =>
+          AppFnConnectionSettings.lastFnId == fnId &&
+          (FeiNiuApiClient.instance.baseUrl == currentBase ||
+              FeiNiuApiClient.instance.baseUrl == route.serverUrl);
+
+      await AppFnConnectionSettings.saveProbeResult(
+        fnId: fnId,
+        url: route.serverUrl,
+        method: route.probeMethod,
+        isRelay: route.isRelay,
+        isP2p: route.isP2p,
+        fallbackUrl: route.fallbackUrl,
+        fallbackIsRelay: route.fallbackIsRelay,
+        shouldApply: shouldApply,
+      );
+      if (!shouldApply()) return;
+      if (FeiNiuApiClient.instance.baseUrl != route.serverUrl) {
+        await FeiNiuApiClient.instance.setBaseUrl(route.serverUrl);
+      }
+      if (!shouldApply()) return;
+      FeiNiuApiClient.instance.setRelayMode(route.isRelay);
+      final prefs = await SharedPreferences.getInstance();
+      if (!shouldApply()) return;
+      await prefs.setBool(
+        'feiniu_relay_mode',
+        route.isP2p ? route.fallbackIsRelay : route.isRelay,
+      );
+      if (!shouldApply()) return;
+      lastAppliedRouteUrl = route.serverUrl;
+      await AccountStore.instance.syncActiveAccountConnection(
+        shouldApply: shouldApply,
+      );
+    }
+
     try {
       final result = await FnConnectionProbeService.instance.probeSmart(
         cachedUrl: cache?.url,
         cachedIsRelay: cache?.isRelay ?? false,
         fnId: fnId,
+        onRouteSelected: (route) async {
+          if (cache != null && route.serverUrl == cache.url) return;
+          await applyRoute(route);
+        },
+        onUpgradeRouteSelected: applyRoute,
       );
 
-      setState(() => _statusText = '连接成功');
+      if (mounted) setState(() => _statusText = '连接成功');
 
-      await AppFnConnectionSettings.saveProbeResult(
-        fnId: fnId,
-        url: result.serverUrl,
-        method: result.probeMethod,
-        isRelay: result.isRelay,
-      );
-
-      // 更新 API 客户端
+      // 后台升级可能先于 probeSmart 返回完成；若当前线路已被升级，
+      // 不要再用本次探测的缓存结果把连接切回旧线路。
       final currentBase = FeiNiuApiClient.instance.baseUrl;
-      if (currentBase != result.serverUrl) {
-        await FeiNiuApiClient.instance.setBaseUrl(result.serverUrl);
+      final alreadyUpgraded = cache != null &&
+          currentBase != cache.url &&
+          currentBase != result.serverUrl;
+      if (!alreadyUpgraded) {
+        await applyRoute(result);
       }
-      FeiNiuApiClient.instance.setRelayMode(result.isRelay);
     } catch (_) {
       if (!mounted) return;
       setState(() => _detailText = '探测暂不可用，进入主页面后自动重试');

@@ -55,6 +55,34 @@ void main() {
     expect((await after).serverUrl, 'https://b');
   });
 
+  test('同 FNID 后续调用可补充线路升级回调', () async {
+    final completer = Completer<ConnectionProbeResult>();
+    var upgradeCalls = 0;
+
+    final first = service.joinOrStartProbeForTest(
+      fnId: 'myid',
+      start: () => completer.future,
+    );
+    final joined = service.joinOrStartProbeForTest(
+      fnId: 'myid',
+      start: () => throw StateError('不应重复启动探测'),
+      onUpgradeRouteSelected: (_) async {
+        upgradeCalls++;
+      },
+    );
+
+    expect(identical(first, joined), isTrue);
+    final dispatchUpgrade =
+        service.captureInflightUpgradeCallbackForTest();
+
+    completer.complete(result('https://cached'));
+    await first;
+
+    // 前台探测完成后，后台升级仍持有回调，不受单飞行状态清理影响。
+    await dispatchUpgrade(result('fnp2p://local'));
+    expect(upgradeCalls, 1);
+  });
+
   test('探测进行中抛异常也不会卡死在途状态', () async {
     var startCalls = 0;
     final completer = Completer<ConnectionProbeResult>();

@@ -107,6 +107,37 @@ void main() {
     await flush();
   });
 
+  test('早停时取消所有尚未决策的候选', () async {
+    final cs = specs(3);
+    final completers = List.generate(
+      cs.length,
+      (_) => Completer<ProbeCandidateResult>(),
+    );
+    final tokens = <CancelToken>[];
+    final future = service.probeBestReachableForTest(
+      candidates: cs,
+      cancelToken: CancelToken(),
+      probe: (candidate, token) {
+        tokens.add(token);
+        return completers[cs.indexOf(candidate)].future;
+      },
+    );
+
+    completers[0].complete(reachable(0));
+    await future;
+
+    expect(tokens[0].isCancelled, isFalse, reason: '已完成的最佳候选不应被取消');
+    expect(
+      tokens.skip(1).every((token) => token.isCancelled),
+      isTrue,
+      reason: '早停后应取消所有未决候选',
+    );
+
+    completers[1].complete(unreachable(1));
+    completers[2].complete(unreachable(2));
+    await pumpEventQueue();
+  });
+
   test('低优先级先成功立即回调连接，高优先级随后成功触发升级', () async {
     final cs = specs(3);
     final completers = List.generate(

@@ -199,13 +199,18 @@ void main() {
   });
 
   test(
-    'P2P probe stores a reconnectable URL instead of its local proxy',
+    'P2P probe keeps the last successful non-P2P cache unchanged',
     () async {
       SharedPreferences.setMockInitialValues({
         'feiniu_server_url': 'https://old.example.com',
         'feiniu_relay_mode': false,
+        'fn_connection_url': 'https://old.example.com',
+        'fn_connection_method': 'HTTPS (old.example.com)',
+        'fn_connection_is_relay': false,
+        'fn_connection_is_p2p': false,
       });
 
+      await AppFnConnectionSettings.ensureLoaded();
       await AppFnConnectionSettings.saveProbeResult(
         fnId: 'myid',
         url: 'http://127.0.0.1:43210',
@@ -216,20 +221,26 @@ void main() {
       );
 
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('feiniu_server_url'), 'https://myid.5ddd.com');
-      expect(prefs.getString('fn_connection_url'), 'https://myid.5ddd.com');
-      expect(prefs.getBool('feiniu_relay_mode'), isTrue);
+      expect(prefs.getString('feiniu_server_url'), 'https://old.example.com');
+      expect(prefs.getString('fn_connection_url'), 'https://old.example.com');
+      expect(prefs.getString('fn_connection_method'), 'HTTPS (old.example.com)');
+      expect(prefs.getBool('feiniu_relay_mode'), isFalse);
       expect(
         AppFnConnectionSettings.currentConnectionUrl.value,
         'http://127.0.0.1:43210',
       );
-      expect(AppFnConnectionSettings.lastIsRelay, isFalse);
+      expect(AppFnConnectionSettings.lastIsRelay, isTrue);
       expect(AppFnConnectionSettings.lastIsP2p, isTrue);
-      expect(prefs.getBool('fn_connection_is_p2p'), isTrue);
+      expect(prefs.getBool('fn_connection_is_p2p'), isFalse);
 
+      // 模拟重启：恢复上次成功的普通线路缓存，不复用 P2P 本地代理。
       AppFnConnectionSettings.resetForTest();
       await AppFnConnectionSettings.ensureLoaded();
-      expect(AppFnConnectionSettings.lastIsP2p, isTrue);
+      expect(AppFnConnectionSettings.lastIsP2p, isFalse);
+      expect(
+        AppFnConnectionSettings.currentConnectionUrl.value,
+        'https://old.example.com',
+      );
 
       await AppFnConnectionSettings.clearConnection();
       expect(AppFnConnectionSettings.lastIsP2p, isFalse);

@@ -9,8 +9,7 @@ import 'package:feiniu_music/app/services/feiniu/fn_connection_probe_service.dar
 ///   的直连需要一定缓冲，3s 平衡「尽早失败」与「不误判慢速直连」）；
 /// - 缓存/回前台校验的 connect 超时：直连 3s；中继同理放宽到 10s——
 ///   快探窗口对「真可达但慢」的地址会误判不可达，回退整轮全量探测（最慢）；
-/// - 升级扫描（缓存可达后确认「是否有更高优先级候选」）是锦上添花，收紧到 400ms，
-///   扫不到更高优先级只是留在当前缓存连接，无需每次启动都为「确认没有更好」白等。
+/// - 缓存命中后的升级扫描在后台独立运行，不占用前台探测状态，因此沿用正常线路超时。
 void main() {
   group('探测超时策略', () {
     test('中继候选（relayMode）→ 10s', () {
@@ -39,7 +38,7 @@ void main() {
     });
   });
 
-  group('缓存/升级探测超时策略', () {
+  group('缓存探测超时策略', () {
     test('缓存快探中继 → 10s（与全量中继探测同预算）', () {
       expect(
         cachedProbeTimeout(true),
@@ -52,9 +51,5 @@ void main() {
       expect(cachedProbeTimeout(false), const Duration(seconds: 3));
     });
 
-    test('升级扫描超时短于全量直连探测超时（错过只是留在缓存连接）', () {
-      expect(kFnUpgradeProbeTimeout, lessThan(fnProbeTimeout(false)));
-      expect(kFnUpgradeProbeTimeout, isNot(equals(Duration.zero)));
-    });
   });
 }

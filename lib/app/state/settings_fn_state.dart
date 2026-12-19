@@ -263,34 +263,34 @@ class AppFnConnectionSettings {
   }) async {
     final prefs = await SharedPreferences.getInstance();
     if (shouldApply?.call() == false) return;
-    final persistedUrl = isP2p
-        ? _usablePersistedUrl(fallbackUrl) ??
-              _usablePersistedUrl(prefs.getString('feiniu_server_url'))
-        : _usablePersistedUrl(url);
-    final persistedIsRelay = isP2p ? fallbackIsRelay : isRelay;
     await prefs.setString(_prefsLastFnId, fnId);
     if (shouldApply?.call() == false) return;
-    if (persistedUrl != null) {
-      await prefs.setString(_prefsConnectionUrl, persistedUrl);
+
+    if (!isP2p) {
+      // 只有实际探测成功的非 P2P 线路才能更新持久化缓存。
+      // P2P 本地代理地址仅在当前进程有效，不能覆盖上次成功的普通线路。
+      final persistedUrl = _usablePersistedUrl(url);
+      if (persistedUrl != null) {
+        await prefs.setString(_prefsConnectionUrl, persistedUrl);
+        if (shouldApply?.call() == false) return;
+        await prefs.setString('feiniu_server_url', persistedUrl);
+      }
       if (shouldApply?.call() == false) return;
-      await prefs.setString('feiniu_server_url', persistedUrl);
-    } else if (isP2p) {
-      await prefs.remove(_prefsConnectionUrl);
+      await prefs.setString(_prefsConnectionMethod, method);
       if (shouldApply?.call() == false) return;
-      await prefs.remove('feiniu_server_url');
+      await prefs.setBool(_prefsIsRelay, isRelay);
+      if (shouldApply?.call() == false) return;
+      await prefs.setBool(_prefsIsP2p, false);
+      if (shouldApply?.call() == false) return;
+      await prefs.setBool('feiniu_relay_mode', isRelay);
+    } else {
+      // 清理旧版本可能写入的 P2P 缓存标记，但保留已有的非 P2P 缓存地址。
+      // 重启后会验证这条普通线路；本次运行则通过内存状态标记 P2P。
+      await prefs.setBool(_prefsIsP2p, false);
     }
     if (shouldApply?.call() == false) return;
-    await prefs.setString(_prefsConnectionMethod, method);
-    if (shouldApply?.call() == false) return;
-    await prefs.setBool(_prefsIsRelay, persistedIsRelay);
-    if (shouldApply?.call() == false) return;
-    await prefs.setBool(_prefsIsP2p, isP2p);
-    if (shouldApply?.call() == false) return;
-    // P2P 的本地代理端口会在进程退出后关闭，持久化可重新探测的备用地址。
-    await prefs.setBool('feiniu_relay_mode', persistedIsRelay);
-    if (shouldApply?.call() == false) return;
     lastFnId = fnId;
-    lastIsRelay = isRelay;
+    lastIsRelay = isP2p ? fallbackIsRelay : isRelay;
     lastIsP2p = isP2p;
     currentConnectionUrl.value = url;
     currentConnectionMethod.value = method;
