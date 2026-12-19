@@ -619,13 +619,13 @@ jobs:
                 [[ "$BUILD_TARGETS" == "all" || ",$BUILD_TARGETS," == *",ios,"* ]] && remove=true
                 ;;
               FeiNiuMusic-v*-Android-arm64-v8a.apk)
-                [[ "$BUILD_TARGETS" == "all" || "$BUILD_TARGETS" == "android" || ",$BUILD_TARGETS," == *",android-arm64,"* ]] && remove=true
+                [[ "$BUILD_TARGETS" == "all" || ",$BUILD_TARGETS," == *",android,"* || ",$BUILD_TARGETS," == *",android-arm64,"* ]] && remove=true
                 ;;
               FeiNiuMusic-v*.apk)
                 [[ "$BUILD_TARGETS" == "all" || ",$BUILD_TARGETS," == *",android,"* ]] && remove=true
                 ;;
               FnMusicEnhance-*.fpk)
-                [[ "$BUILD_TARGETS" == "all" || ",$BUILD_TARGETS," == *",android,"* ]] && remove=true
+                [[ "$BUILD_TARGETS" == "all" || ",$BUILD_TARGETS," == *",android,"* || ",$BUILD_TARGETS," == *",android-arm64,"* ]] && remove=true
                 ;;
             esac
 
