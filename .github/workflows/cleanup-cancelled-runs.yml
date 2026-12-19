@@ -41,8 +41,9 @@ jobs:
           end_date=$(date -u +%F)
           if [ "$RETENTION_DAYS" -eq 0 ]; then
             cutoff_epoch=0
-            start_date="2000-01-01"
-            echo "清理范围：所有工作流中全部历史的已取消运行记录（按创建日期分段扫描）。"
+            repository_created_at=$(gh api "$api" --jq '.created_at')
+            start_date=$(date -u -d "$repository_created_at" +%F)
+            echo "清理范围：从仓库创建日期 $start_date 起，扫描全部历史已取消运行记录（按创建日期分段扫描）。"
           else
             cutoff_epoch=$(date -u -d "$RETENTION_DAYS days ago" +%s)
             start_date=$(date -u -d "@$cutoff_epoch" +%F)
