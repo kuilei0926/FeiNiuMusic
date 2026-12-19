@@ -38,7 +38,7 @@ void main() {
       ),
     );
 
-    expect(find.text('连接中'), findsOneWidget);
+    expect(find.text('连接局域网中'), findsOneWidget);
     expect(find.text('局域网'), findsNothing);
 
     // 探测阶段结束但连接仍未确认（例如等待自动重试）时，继续显示转圈连接中。
@@ -46,7 +46,7 @@ void main() {
     AppFnConnectionSettings.serverConnected.value = false;
     await tester.pump();
 
-    expect(find.text('连接中'), findsOneWidget);
+    expect(find.text('连接局域网中'), findsOneWidget);
     expect(find.text('未连接'), findsNothing);
     expect(find.text('局域网'), findsNothing);
 
@@ -55,6 +55,6 @@ void main() {
     await tester.pump();
 
     expect(find.text('局域网'), findsOneWidget);
-    expect(find.text('连接中'), findsNothing);
+    expect(find.text('连接局域网中'), findsNothing);
   });
 }
