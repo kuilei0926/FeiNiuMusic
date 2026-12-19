@@ -20,7 +20,6 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.view.View
 
 data class FloatingLyricWord(val text: String, val startMs: Long, val endMs: Long)
 
