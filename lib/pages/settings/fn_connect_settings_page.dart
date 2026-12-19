@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/services/external_url_service.dart';
-import '../../app/services/fn_auto_reconnect_service.dart';
 import '../../app/services/feiniu/api_client.dart';
 import '../../app/services/feiniu/fn_connection_probe_service.dart';
 import '../../app/services/feiniu/fn_models.dart';
@@ -78,9 +77,6 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
       }
     });
 
-    final autoReconnect = FnAutoReconnectService.instance;
-    autoReconnect.beginForegroundProbe();
-    FnConnectionProbeService.instance.cancel();
     try {
       await AppFnConnectionSettings.ensureLoaded();
       if (!mounted) return;
@@ -102,7 +98,7 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
         order: overrideOrder,
         forceDisabledGroups: forceDisabledGroups,
         forceP2p: forceP2p,
-        manual: true,
+        manual: manualP2p,
       );
 
       if (!mounted) return;
@@ -157,7 +153,6 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
         type: ToastType.error,
       );
     } finally {
-      autoReconnect.endForegroundProbe();
       if (mounted) {
         setState(() {
           if (manualP2p) {
@@ -293,6 +288,9 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
                     color: color,
                   ),
                   title: Text(title),
+                  subtitle: Text(
+                    '单次最多 ${kFnP2pConnectTimeout.inSeconds} 秒；自动失败 ${P2pConnectService.maxAutomaticAttemptsPerFnId} 次后暂停；断线最多自动重连 ${P2pConnectService.maxReconnectAttemptsAfterConnect} 次',
+                  ),
                 ),
                 if (localUrl != null)
                   _P2pInfoLine(

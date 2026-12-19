@@ -86,7 +86,7 @@ class P2pConnectService {
       // Starting the local HTTP listener is not equivalent to a successful
       // peer connection. Wait for an explicit connected status before exposing
       // the proxy URL to the rest of the app.
-      final deadline = DateTime.now().add(const Duration(seconds: 20));
+      final deadline = DateTime.now().add(const Duration(seconds: 15));
       P2pRuntimeStatus? status;
       while (DateTime.now().isBefore(deadline)) {
         if (generation != _generation) {

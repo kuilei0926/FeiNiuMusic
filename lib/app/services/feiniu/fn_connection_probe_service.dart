@@ -106,7 +106,7 @@ Duration fnProbeTimeout(bool isRelay) =>
 
 /// Bound a P2P attempt so a failed hole punch cannot hold a relay fallback for
 /// the Go engine's full startup timeout.
-const Duration kFnP2pConnectTimeout = Duration(seconds: 20);
+const Duration kFnP2pConnectTimeout = Duration(seconds: 15);
 
 /// 缓存/回前台校验（[FnConnectionProbeService.isAddressReachable] /
 /// [FnConnectionProbeService.probeSmart] 缓存快探）直连缓存的 connect 超时。
