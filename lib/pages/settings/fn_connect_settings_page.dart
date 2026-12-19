@@ -660,7 +660,7 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
                   return SwitchListTile(
                     secondary: const Icon(Icons.lan_rounded),
                     title: const Text('允许局域网访问 P2P 代理'),
-                    subtitle: const Text('开启后P2P端口监听所有网卡（0.0.0.0），局域网设备可通过本机 IP和端口访问；重新连接 P2P 后生效。'),
+                    subtitle: const Text('开启后P2P端口监听所有网卡，局域网设备可通过本机IP和端口访问；重新连接后生效。'),
                     value: allowLanAccess,
                     onChanged: AppFnConnectionSettings.setP2pAllowLanAccess,
                   );
