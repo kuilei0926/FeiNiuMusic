@@ -5,6 +5,8 @@ import 'dart:math';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+
+import '../debug_log_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../state/settings_fn_state.dart';
@@ -63,6 +65,9 @@ class FeiNiuApiClient {
             handler.next(error);
             return;
           }
+          DebugLogService.instance.add(
+            '[ApiClient] 请求失败: ${error.requestOptions.method} ${error.requestOptions.uri}, type=${error.type}, status=${error.response?.statusCode}, message=${error.message}',
+          );
           // 通知自动重连监听器
           for (final monitor in _reconnectMonitors) {
             monitor(error);
@@ -76,6 +81,9 @@ class FeiNiuApiClient {
           handler.next(error);
         },
         onResponse: (response, handler) {
+          DebugLogService.instance.add(
+            '[ApiClient] 收到响应: ${response.requestOptions.method} ${response.requestOptions.uri}, status=${response.statusCode}, baseUrl=$_baseUrl, relay=$_relayMode',
+          );
           // 收到响应即表示服务器可达，通知连接恢复监听器
           for (final monitor in _recoveryMonitors) {
             monitor();
