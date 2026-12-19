@@ -304,12 +304,18 @@ class FnAutoReconnectService with WidgetsBindingObserver {
         onRouteSelected: (route) async {
           if (!_isCurrentReconnect(fnId, generation)) return;
           // 首条可用链路立即接管连接；后续更高优先级链路成功时再次升级。
-          await _applyProbeResult(
-            fnId,
-            route,
-            shouldApply: () => _isCurrentReconnect(fnId, generation),
-          );
-          appliedResult = route;
+          try {
+            await _applyProbeResult(
+              fnId,
+              route,
+              shouldApply: () => _isCurrentReconnect(fnId, generation),
+            );
+            appliedResult = route;
+          } catch (e) {
+            if (kDebugMode) {
+              debugPrint('[AutoReconnect] Failed to apply candidate route: $e');
+            }
+          }
         },
       );
 
