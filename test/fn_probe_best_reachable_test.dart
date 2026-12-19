@@ -107,6 +107,36 @@ void main() {
     await flush();
   });
 
+  test('低优先级先成功立即回调连接，高优先级随后成功触发升级', () async {
+    final cs = specs(3);
+    final completers = List.generate(
+      cs.length,
+      (_) => Completer<ProbeCandidateResult>(),
+    );
+    final callbacks = <String>[];
+    final future = service.probeBestReachableForTest(
+      candidates: cs,
+      cancelToken: CancelToken(),
+      probe: (candidate, _) =>
+          completers[cs.indexOf(candidate)].future,
+      onBestChanged: (candidate, index) async {
+        callbacks.add(candidate.address);
+      },
+    );
+
+    completers[2].complete(reachable(2));
+    await pumpEventQueue();
+    expect(callbacks, [cs[2].address],
+        reason: '低优先级链路可用时应立即通知调用方连接');
+
+    completers[0].complete(unreachable(0));
+    completers[1].complete(reachable(1));
+    final result = await future;
+    expect(result.bestIndex, 1);
+    expect(callbacks, [cs[2].address, cs[1].address],
+        reason: '更高优先级链路成功后应触发升级回调');
+  });
+
   test('低优先级先通、高优先级未决 → 继续等；高优先级可达 → 选高优先级', () async {
     final cs = specs(4);
     final (f, completers, _) = run(cs);

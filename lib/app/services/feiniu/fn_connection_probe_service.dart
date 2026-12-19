@@ -271,6 +271,7 @@ class FnConnectionProbeService {
     bool cachedIsRelay = false,
     bool cachedIsP2p = false,
     List<ProbeCandidateGroup>? order,
+    Future<void> Function(ConnectionProbeResult result)? onRouteSelected,
   }) {
     return _joinOrStartProbe(
       fnId: fnId,
@@ -280,6 +281,7 @@ class FnConnectionProbeService {
         cachedIsRelay: cachedIsRelay,
         cachedIsP2p: cachedIsP2p,
         order: order,
+        onRouteSelected: onRouteSelected,
       ),
     );
   }
@@ -291,6 +293,7 @@ class FnConnectionProbeService {
     bool cachedIsRelay = false,
     bool cachedIsP2p = false,
     List<ProbeCandidateGroup>? order,
+    Future<void> Function(ConnectionProbeResult result)? onRouteSelected,
   }) async {
     final effOrder = effectiveOrder(
       order ?? AppFnConnectionSettings.connectionOrder.value,
@@ -344,6 +347,10 @@ class FnConnectionProbeService {
                     better,
                     _cancelToken!,
                     timeoutOverride: (_) => kFnUpgradeProbeTimeout,
+                    onBestChanged: (candidate, index) async {
+                      final result = _connectionResult(candidate, candidates);
+                      await onRouteSelected?.call(result);
+                    },
                   );
               if (upgrade.best != null) {
                 if (kDebugMode) {
@@ -385,6 +392,7 @@ class FnConnectionProbeService {
         params,
         cancelToken: _cancelToken!,
         order: effOrder,
+        onRouteSelected: onRouteSelected,
       );
 
       if (kDebugMode) {
@@ -796,6 +804,8 @@ class FnConnectionProbeService {
     Future<ProbeCandidateResult> Function(ProbeCandidateSpec, CancelToken)?
     probe,
     Duration Function(bool isRelay)? timeoutOverride,
+    Future<void> Function(ProbeCandidateResult candidate, int index)?
+    onBestChanged,
   }) async {
     final pickTimeout = timeoutOverride ?? fnProbeTimeout;
     // 未注入 probe 时走默认探测，并把超时策略透传给 _tryAddressWithDetail
@@ -836,11 +846,12 @@ class FnConnectionProbeService {
 
       if (cancelToken.isCancelled) throw Exception('探测已取消');
 
-      if (r.isReachable) {
-        if (bestIndex == null || idx < bestIndex) {
-          bestIndex = idx;
-          best = r;
-        }
+      if (r.isReachable && (bestIndex == null || idx < bestIndex)) {
+        bestIndex = idx;
+        best = r;
+        // 先应用当前已确认可用的最佳链路；更高优先级候选后续成功时再升级。
+        await onBestChanged?.call(r, idx);
+        if (cancelToken.isCancelled) throw Exception('探测已取消');
       }
       // 早停：已有确认可达者，且不存在仍未决定（索引更小）的更高优先级
       // 候选 —— 无论本次结果是可达还是不可达都检查：更高优先级候选确认
@@ -869,16 +880,39 @@ class FnConnectionProbeService {
       CancelToken,
     )
     probe,
+    Future<void> Function(ProbeCandidateResult candidate, int index)?
+    onBestChanged,
   }) {
-    return _probeBestReachable(candidates, cancelToken, probe: probe);
+    return _probeBestReachable(
+      candidates,
+      cancelToken,
+      probe: probe,
+      onBestChanged: onBestChanged,
+    );
   }
 
-  /// 并发探测所有候选地址，按优先级取首个可用
+  ConnectionProbeResult _connectionResult(
+    ProbeCandidateResult candidate,
+    List<ProbeCandidateSpec> candidates,
+  ) {
+    final fallback = _p2pFallback(candidates);
+    return ConnectionProbeResult(
+      serverUrl: candidate.address,
+      probeMethod: candidate.description,
+      isRelay: candidate.isRelay,
+      isP2p: candidate.group == ProbeCandidateGroup.p2p,
+      fallbackUrl: fallback?.address,
+      fallbackIsRelay: fallback?.relayMode ?? false,
+    );
+  }
+
+  /// 并发探测所有候选地址，先应用首条可用链路，再按优先级逐步升级。
   Future<ConnectionProbeResult> _hierarchicalProbe(
     String fnId,
     FnConnectionParams params, {
     required CancelToken cancelToken,
     required List<ProbeCandidateGroup> order,
+    Future<void> Function(ConnectionProbeResult result)? onRouteSelected,
   }) async {
     final candidates = buildProbeCandidateSpecs(
       fnId: fnId,
@@ -889,6 +923,10 @@ class FnConnectionProbeService {
     final ProbeBestReachableResult probeResult = await _probeBestReachable(
       candidates,
       cancelToken,
+      onBestChanged: (candidate, index) async {
+        final result = _connectionResult(candidate, candidates);
+        await onRouteSelected?.call(result);
+      },
     );
 
     final best = probeResult.best;
