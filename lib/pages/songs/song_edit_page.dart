@@ -884,6 +884,9 @@ class _SongEditPageState extends State<SongEditPage> {
         width: _coverSize,
         height: _coverSize,
         fit: BoxFit.cover,
+        fadeInDuration: Duration.zero,
+        fadeOutDuration: Duration.zero,
+        useOldImageOnUrlChange: true,
         placeholder: (_, _) => _coverPlaceholder(theme),
         errorWidget: (_, _, _) => _coverPlaceholder(theme),
       );
@@ -2467,6 +2470,9 @@ class _CoverSearchSheetState extends State<CoverSearchSheet> {
                           : CachedNetworkImage(
                               imageUrl: url,
                               fit: BoxFit.cover,
+                              fadeInDuration: Duration.zero,
+                              fadeOutDuration: Duration.zero,
+                              useOldImageOnUrlChange: true,
                               placeholder: (_, _) => Container(
                                 color:
                                     theme.colorScheme.surfaceContainerHighest,
@@ -2894,6 +2900,9 @@ class _MatchApplySheetState extends State<_MatchApplySheet> {
                   width: 48,
                   height: 48,
                   fit: BoxFit.cover,
+                  fadeInDuration: Duration.zero,
+                  fadeOutDuration: Duration.zero,
+                  useOldImageOnUrlChange: true,
                   errorWidget: (_, _, _) => Container(
                     width: 48,
                     height: 48,
