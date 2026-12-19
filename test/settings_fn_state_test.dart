@@ -62,8 +62,8 @@ void main() {
       expect(AppFnConnectionSettings.connectionOrder.value, [
         ProbeCandidateGroup.internal,
         ProbeCandidateGroup.publicIPv6,
-        ProbeCandidateGroup.p2p,
         ProbeCandidateGroup.publicIPv4,
+        ProbeCandidateGroup.p2p,
         ProbeCandidateGroup.relay,
       ]);
 
@@ -71,8 +71,8 @@ void main() {
       expect(prefs.getStringList('fn_connection_order'), [
         'internal',
         'publicIPv6',
-        'p2p',
         'publicIPv4',
+        'p2p',
         'relay',
       ]);
       expect(prefs.getString('fn_connection_preference'), isNull);
@@ -95,8 +95,8 @@ void main() {
         ProbeCandidateGroup.relay,
         ProbeCandidateGroup.internal,
         ProbeCandidateGroup.publicIPv6,
-        ProbeCandidateGroup.p2p,
         ProbeCandidateGroup.publicIPv4,
+        ProbeCandidateGroup.p2p,
       ]);
 
       final prefs = await SharedPreferences.getInstance();
@@ -104,8 +104,8 @@ void main() {
         'relay',
         'internal',
         'publicIPv6',
-        'p2p',
         'publicIPv4',
+        'p2p',
       ]);
     },
   );
@@ -193,8 +193,8 @@ void main() {
     );
     expect(effective, [
       ProbeCandidateGroup.publicIPv6,
-      ProbeCandidateGroup.p2p,
       ProbeCandidateGroup.publicIPv4,
+        ProbeCandidateGroup.p2p,
     ]);
   });
 
