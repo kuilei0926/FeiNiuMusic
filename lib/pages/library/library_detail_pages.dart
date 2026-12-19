@@ -203,6 +203,7 @@ class _ArtistDetailPageState extends State<ArtistDetailPage>
           guid: guid,
           name: _artistName,
           coverId: _artistCoverIdFor(_songs.value, guid),
+          updatedAt: _songs.value.firstOrNull?.artistUpdatedAtForGuid(guid),
         ),
       ),
     );
@@ -707,6 +708,7 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
           guid: guid,
           name: _albumName,
           coverId: _songs.value.firstOrNull?.albumCoverId,
+          updatedAt: _songs.value.firstOrNull?.albumUpdatedAt,
         ),
       ),
     );
@@ -1543,6 +1545,7 @@ class _ArtistCoverTile extends StatelessWidget {
       final coverUrl = FeiNiuApiClient.instance.coverUrl(
         coverId!,
         size: FeiNiuApiClient.coverRequestSize,
+        updatedAt: updatedAt,
       );
       return ClipOval(
         child: SizedBox(

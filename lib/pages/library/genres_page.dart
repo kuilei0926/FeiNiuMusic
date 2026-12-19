@@ -46,8 +46,9 @@ class _GenresPageState extends State<GenresPage> with SignalsMixin {
   late final _ascending = createSignal(genresDefaultAscending);
   late final _gridColumns = createSignal(2);
 
-  /// genreGUID → 该风格第一首歌曲封面 coverId
+  /// genreGUID → 该风格第一首歌曲封面 coverId / 更新时间
   late final _genreCovers = createSignal<Map<String, String?>>({});
+  late final _genreCoverUpdatedAt = createSignal<Map<String, int?>>({});
 
   // 本地搜索(样式对齐最近播放页): 仅过滤已加载列表
   final TextEditingController _searchController = TextEditingController();
@@ -153,6 +154,7 @@ class _GenresPageState extends State<GenresPage> with SignalsMixin {
     if (genres.isEmpty || !mounted) return;
     const scope = 'genres';
     const key = 'covers';
+    const updatedAtKey = 'cover_updated_at';
     // 断网兜底：先读已缓存的封面映射立即渲染，再对缺失风格后台拉取。
     try {
       final cachedJson = await ApiCacheManager.instance.getPersisted(
@@ -170,10 +172,21 @@ class _GenresPageState extends State<GenresPage> with SignalsMixin {
     } catch (e) {
       debugPrint('[GenresPage] covers cache read error: $e');
     }
-    // 只请求映射里还没有的风格（已含 null 表示已尝试过，避免重复请求）
-    final missing = genres
-        .where((g) => !_genreCovers.value.containsKey(g.guid))
-        .toList();
+    try {
+      final cachedJson = await ApiCacheManager.instance.getPersisted(scope, updatedAtKey);
+      if (cachedJson != null) {
+        final cached = (jsonDecode(cachedJson) as Map<String, dynamic>).map(
+          (k, v) => MapEntry(k, v is int ? v : int.tryParse(v?.toString() ?? '')),
+        );
+        _genreCoverUpdatedAt.value = {..._genreCoverUpdatedAt.value, ...cached};
+      }
+    } catch (e) {
+      debugPrint('[GenresPage] cover updatedAt cache read error: $e');
+    }
+    final missing = genres.where((g) =>
+      !_genreCovers.value.containsKey(g.guid) ||
+      (_genreCovers.value[g.guid] != null && !_genreCoverUpdatedAt.value.containsKey(g.guid))
+    ).toList();
     if (missing.isEmpty || !mounted) return;
     final results = await Future.wait(
       missing.map((g) async {
@@ -184,25 +197,24 @@ class _GenresPageState extends State<GenresPage> with SignalsMixin {
             size: 1,
           );
           final first = pageData.list.isNotEmpty ? pageData.list.first : null;
-          return (guid: g.guid, coverId: first?.coverId);
+          return (guid: g.guid, coverId: first?.coverId, updatedAt: first?.updatedAt);
         } catch (_) {
-          return (guid: g.guid, coverId: null);
+          return (guid: g.guid, coverId: null, updatedAt: null);
         }
       }),
     );
     if (!mounted) return;
     final map = Map<String, String?>.from(_genreCovers.value);
+    final updatedAtMap = Map<String, int?>.from(_genreCoverUpdatedAt.value);
     for (final r in results) {
       map[r.guid] = r.coverId;
+      updatedAtMap[r.guid] = r.updatedAt;
     }
     _genreCovers.value = map;
-    // 写回持久缓存（永久，与列表缓存一致）
+    _genreCoverUpdatedAt.value = updatedAtMap;
     try {
-      await ApiCacheManager.instance.set(
-        scope: scope,
-        key: key,
-        jsonData: jsonEncode(map),
-      );
+      await ApiCacheManager.instance.set(scope: scope, key: key, jsonData: jsonEncode(map));
+      await ApiCacheManager.instance.set(scope: scope, key: updatedAtKey, jsonData: jsonEncode(updatedAtMap));
     } catch (e) {
       debugPrint('[GenresPage] covers cache write error: $e');
     }
@@ -575,6 +587,7 @@ class _GenresPageState extends State<GenresPage> with SignalsMixin {
                                                     aspectRatio: 1,
                                                     child: _GenreCover(
                                                       coverId: coverId,
+                                                      updatedAt: _genreCoverUpdatedAt.value[g.guid],
                                                       borderRadius: 16,
                                                       genreName: g.name,
                                                       placeholder:
@@ -657,12 +670,14 @@ class _GenresPageState extends State<GenresPage> with SignalsMixin {
 /// 无封面数据时只显示圆形底图（底图本身已含圆形专辑占位）。
 class _GenreCover extends StatelessWidget {
   final String? coverId;
+  final int? updatedAt;
   final double borderRadius;
   final String genreName;
   final Widget placeholder;
 
   const _GenreCover({
     required this.coverId,
+    this.updatedAt,
     required this.borderRadius,
     required this.genreName,
     required this.placeholder,
@@ -693,6 +708,7 @@ class _GenreCover extends StatelessWidget {
           final coverUrl = FeiNiuApiClient.instance.coverUrl(
             coverId!,
             size: FeiNiuApiClient.coverRequestSize,
+            updatedAt: updatedAt,
           );
           centerCover = ClipOval(
             child: CachedNetworkImage(
@@ -701,6 +717,9 @@ class _GenreCover extends StatelessWidget {
               width: coverSize,
               height: coverSize,
               fit: BoxFit.cover,
+              fadeInDuration: Duration.zero,
+              fadeOutDuration: Duration.zero,
+              useOldImageOnUrlChange: true,
               placeholder: (context, url) =>
                   _circlePlaceholder(theme, coverSize),
               errorWidget: (context, url, error) =>
@@ -985,6 +1004,7 @@ class _GenreDetailPageState extends State<GenreDetailPage>
                       height: 160,
                       child: _GenreCover(
                         coverId: songs.isNotEmpty ? songs.first.coverId : null,
+                        updatedAt: songs.isNotEmpty ? songs.first.updatedAt : null,
                         borderRadius: 16,
                         genreName: widget.genre.name,
                         placeholder: const SizedBox.shrink(),

@@ -29,6 +29,7 @@ class ArtistAlbumEditPage extends StatefulWidget {
   final String guid;
   final String name;
   final String? coverId;
+  final int? updatedAt;
 
   const ArtistAlbumEditPage({
     super.key,
@@ -36,6 +37,7 @@ class ArtistAlbumEditPage extends StatefulWidget {
     required this.guid,
     required this.name,
     this.coverId,
+    this.updatedAt,
   });
 
   @override
@@ -346,7 +348,7 @@ class _ArtistAlbumEditPageState extends State<ArtistAlbumEditPage> {
         ),
       );
     } else if (widget.coverId != null && widget.coverId!.isNotEmpty) {
-      final coverUrl = _api.coverUrl(widget.coverId!, size: FeiNiuApiClient.coverRequestSize);
+      final coverUrl = _api.coverUrl(widget.coverId!, size: FeiNiuApiClient.coverRequestSize, updatedAt: widget.updatedAt);
       child = ClipRRect(
         borderRadius: shape,
         child: CachedNetworkImage(
@@ -354,6 +356,9 @@ class _ArtistAlbumEditPageState extends State<ArtistAlbumEditPage> {
           width: size,
           height: size,
           fit: BoxFit.cover,
+          fadeInDuration: Duration.zero,
+          fadeOutDuration: Duration.zero,
+          useOldImageOnUrlChange: true,
           httpHeaders: FeiNiuApiClient.imageAuthHeaders(),
           errorWidget: (_, _, _) => _coverPlaceholder(theme, size, shape),
           placeholder: (_, _) => Container(

@@ -909,6 +909,9 @@ class _PlaylistCover extends StatelessWidget {
         memCacheWidth: memoryCacheSize,
         memCacheHeight: memoryCacheSize,
         fit: BoxFit.cover,
+        fadeInDuration: Duration.zero,
+        fadeOutDuration: Duration.zero,
+        useOldImageOnUrlChange: true,
         placeholder: (context, url) =>
             SizedBox(width: size, height: size, child: placeholder),
         errorWidget: (context, url, error) =>
@@ -1955,6 +1958,9 @@ class _PlaylistPickerSheetState extends State<PlaylistPickerSheet>
                                   memCacheWidth: 40,
                                   memCacheHeight: 40,
                                   fit: BoxFit.cover,
+                                  fadeInDuration: Duration.zero,
+                                  fadeOutDuration: Duration.zero,
+                                  useOldImageOnUrlChange: true,
                                   errorWidget: (_, _, _) => Icon(
                                     Icons.queue_music_rounded,
                                     color: Theme.of(
@@ -2047,6 +2053,9 @@ Future<bool> showAddToPlaylistDialog(
                                 memCacheWidth: 40,
                                 memCacheHeight: 40,
                                 fit: BoxFit.cover,
+                                fadeInDuration: Duration.zero,
+                                fadeOutDuration: Duration.zero,
+                                useOldImageOnUrlChange: true,
                                 errorWidget: (_, _, _) => Icon(
                                   Icons.queue_music,
                                   color: Theme.of(context).colorScheme.primary,
