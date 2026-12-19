@@ -249,6 +249,12 @@ Future<void> main(List<String> args) async {
   }
   // 初始化自动重连服务（监听网络变化 + API 失败）
   FnAutoReconnectService.instance.init();
+  // 启动时不要把持久化的上次线路当作本次已连接线路；后台预热成功后再恢复状态。
+  if (AuthService.instance.isLoggedIn.value &&
+      (AppFnConnectionSettings.lastFnId ?? '').isNotEmpty &&
+      AppFnConnectionSettings.cachedConnection != null) {
+    AppFnConnectionSettings.serverConnected.value = false;
+  }
   // 迁移歌曲缓存到系统标准缓存目录后，启动时顺手清理旧版 app-support 目录中的
   // 缓存（仅首次运行执行一次，见 StreamCacheService.cleanupLegacyDirOnce）。
   unawaited(StreamCacheService.instance.cleanupLegacyDirOnce());
@@ -322,11 +328,14 @@ void _warmupConnection() {
         fnId: fnId,
       )
       .then((result) async {
-        // 缓存验证成功且 URL 没变，不做任何事
-        if (result.serverUrl == cache.url) return;
+        // 缓存验证成功且 URL 没变：本次启动已确认该线路可用。
+        if (result.serverUrl == cache.url) {
+          AppFnConnectionSettings.serverConnected.value = true;
+          return;
+        }
 
         // 缓存失效且探测到了新 URL → 静默更新
-        AppFnConnectionSettings.saveProbeResult(
+        await AppFnConnectionSettings.saveProbeResult(
           fnId: fnId,
           url: result.serverUrl,
           method: result.probeMethod,
@@ -334,11 +343,12 @@ void _warmupConnection() {
         );
         final currentBase = FeiNiuApiClient.instance.baseUrl;
         if (currentBase != result.serverUrl) {
-          FeiNiuApiClient.instance.setBaseUrl(result.serverUrl);
+          await FeiNiuApiClient.instance.setBaseUrl(result.serverUrl);
         }
         FeiNiuApiClient.instance.setRelayMode(result.isRelay);
         // 把探测得到的连接信息回写当前账号，保持账号列表与连接一致
         await AccountStore.instance.syncActiveAccountConnection();
+        AppFnConnectionSettings.serverConnected.value = true;
       })
       .catchError((_) {
         // 后台预热失败不报错：标记服务器不可达让横幅显示，
