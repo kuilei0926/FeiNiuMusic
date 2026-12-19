@@ -38,36 +38,62 @@ jobs:
           fi
 
           api="repos/$REPOSITORY"
+          end_date=$(date -u +%F)
           if [ "$RETENTION_DAYS" -eq 0 ]; then
-            cutoff_epoch=0
-            echo "清理范围：所有工作流中全部历史的已取消运行记录。"
+            start_date="2000-01-01"
+            echo "清理范围：所有工作流中全部历史的已取消运行记录（按创建日期分段扫描）。"
           else
-            cutoff_epoch=$(date -u -d "$RETENTION_DAYS days ago" +%s)
-            echo "清理范围：所有工作流中，已取消且创建时间早于 $RETENTION_DAYS 天的运行记录。"
+            start_date=$(date -u -d "$RETENTION_DAYS days ago" +%F)
+            echo "清理范围：所有工作流中，创建时间早于 $RETENTION_DAYS 天的已取消运行记录。"
           fi
 
           deleted=0
           skipped=0
+          scanned=0
 
-          runs=$(gh api --paginate "$api/actions/runs?per_page=100&status=completed" --jq '
-            .workflow_runs[]
-            | select(.conclusion == "cancelled")
-            | [.id, .created_at, .name, .html_url]
-            | @tsv
-          ')
+          process_range() {
+            local range_start="$1"
+            local range_end="$2"
+            local runs
 
-          while IFS=$'\t' read -r run_id created_at workflow_name run_url; do
-            [ -n "${run_id:-}" ] || continue
+            runs=$(gh api --paginate "$api/actions/runs?per_page=100&status=completed&created=$range_start..$range_end" --jq '
+              .workflow_runs[]
+              | select(.conclusion == "cancelled")
+              | [.id, .created_at, .name, .html_url]
+              | @tsv
+            ')
 
-            created_epoch=$(date -u -d "$created_at" +%s)
-            if [ "$RETENTION_DAYS" -ne 0 ] && [ "$created_epoch" -ge "$cutoff_epoch" ]; then
-              skipped=$((skipped + 1))
-              continue
+            while IFS=$'\t' read -r run_id created_at workflow_name run_url; do
+              [ -n "${run_id:-}" ] || continue
+              scanned=$((scanned + 1))
+
+              echo "删除已取消任务：$workflow_name | run=$run_id | created=$created_at | $run_url"
+              gh api -X DELETE "$api/actions/runs/$run_id" >/dev/null
+              deleted=$((deleted + 1))
+            done <<< "$runs"
+          }
+
+          month_start=$(date -u -d "$start_date" +%Y-%m-01)
+          while [[ "$month_start" < "$end_date" || "$month_start" == "$end_date" ]]; do
+            month_end=$(date -u -d "$month_start +1 month -1 day" +%F)
+            if [[ "$month_end" > "$end_date" ]]; then
+              month_end="$end_date"
             fi
 
-            echo "删除已取消任务：$workflow_name | run=$run_id | created=$created_at | $run_url"
-            gh api -X DELETE "$api/actions/runs/$run_id" >/dev/null
-            deleted=$((deleted + 1))
-          done <<< "$runs"
+            total=$(gh api "$api/actions/runs?per_page=1&status=completed&created=$month_start..$month_end" --jq '.total_count')
+            echo "扫描日期：$month_start 至 $month_end，共 $total 条运行记录。"
 
-          echo "清理完成：删除 $deleted 条，保留 $skipped 条近期取消记录。"
+            if [ "$total" -gt 1000 ]; then
+              day="$month_start"
+              while [[ "$day" < "$month_end" || "$day" == "$month_end" ]]; do
+                process_range "$day" "$day"
+                day=$(date -u -d "$day +1 day" +%F)
+              done
+            else
+              process_range "$month_start" "$month_end"
+            fi
+
+            month_start=$(date -u -d "$month_start +1 month" +%Y-%m-01)
+          done
+
+          echo "清理完成：扫描 $scanned 条已取消记录，删除 $deleted 条。"
