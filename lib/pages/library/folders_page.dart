@@ -940,12 +940,16 @@ class _FoldersPageState extends State<FoldersPage>
         imageUrl: FeiNiuApiClient.instance.coverUrl(
           coverId,
           size: FeiNiuApiClient.coverRequestSize,
+          updatedAt: song.updatedAt,
         ),
         httpHeaders: FeiNiuApiClient.imageAuthHeaders(),
         width: 40,
         height: 40,
         memCacheWidth: 96,
         fit: BoxFit.cover,
+        fadeInDuration: Duration.zero,
+        fadeOutDuration: Duration.zero,
+        useOldImageOnUrlChange: true,
         placeholder: (context, url) => Container(
           width: 40,
           height: 40,

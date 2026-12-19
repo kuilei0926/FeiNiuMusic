@@ -56,6 +56,7 @@ class TvLiteCover extends StatelessWidget {
         fit: BoxFit.cover,
         fadeInDuration: Duration.zero,
         fadeOutDuration: Duration.zero,
+        useOldImageOnUrlChange: true,
         placeholder: (_, _) => placeholder,
         errorWidget: (_, _, _) => placeholder,
       );
