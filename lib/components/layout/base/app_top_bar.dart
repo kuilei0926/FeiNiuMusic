@@ -180,16 +180,10 @@ class _ConnectionTypeActionState extends State<_ConnectionTypeAction>
             final String tooltip;
             final IconData statusIcon;
             if (probing) {
-              // 探测中与连接中使用不同语义和颜色，避免把线路探测误认为正在连接。
+              // 多条线路并发探测，不展示单一线路名称。
               statusColor = colors.tertiary;
-              label = switch (group) {
-                ProbeCandidateGroup.relay => '探测中继中',
-                ProbeCandidateGroup.p2p => '探测P2P中',
-                ProbeCandidateGroup.publicIPv6 => '探测IPv6中',
-                ProbeCandidateGroup.publicIPv4 => '探测公网中',
-                ProbeCandidateGroup.internal => '探测局域网中',
-              };
-              tooltip = '正在探测${label.substring(2)}';
+              label = '探测中';
+              tooltip = '正在并发探测可用线路';
               statusIcon = Icons.radar_rounded;
             } else if (connecting) {
               statusColor = colors.primary;
@@ -237,7 +231,7 @@ class _ConnectionTypeActionState extends State<_ConnectionTypeAction>
               }
             }
 
-            final icon = connecting
+            final icon = (probing || connecting)
                 ? AnimatedBuilder(
                     animation: _wifiController,
                     builder: (context, _) => Transform.rotate(
