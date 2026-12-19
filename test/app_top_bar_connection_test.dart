@@ -11,6 +11,7 @@ void main() {
   testWidgets('connection type stays connecting while startup probe is running', (
     tester,
   ) async {
+    AppFnConnectionSettings.lastFnId = 'test-fnid';
     AppFnConnectionSettings.currentConnectionUrl.value =
         'http://192.168.1.20:5666';
     AppFnConnectionSettings.currentConnectionMethod.value = '内网 IPv4';
@@ -23,6 +24,7 @@ void main() {
     addTearDown(() {
       FnConnectionProbeService.instance.isProbing.value = false;
       AppFnConnectionSettings.serverConnected.value = true;
+      AppFnConnectionSettings.lastFnId = null;
       AppFnConnectionSettings.currentConnectionUrl.value = null;
       AppFnConnectionSettings.currentConnectionMethod.value = null;
     });
@@ -36,14 +38,23 @@ void main() {
       ),
     );
 
-    expect(find.text('连接中'), findsOneWidget);
+    expect(find.text('连接局域网中'), findsOneWidget);
     expect(find.text('局域网'), findsNothing);
 
-    // 本次启动探测成功并结束后，才显示实际确认的线路。
+    // 探测阶段结束但连接仍未确认（例如等待自动重试）时，继续显示转圈连接中。
     FnConnectionProbeService.instance.isProbing.value = false;
+    AppFnConnectionSettings.serverConnected.value = false;
+    await tester.pump();
+
+    expect(find.text('连接局域网中'), findsOneWidget);
+    expect(find.text('未连接'), findsNothing);
+    expect(find.text('局域网'), findsNothing);
+
+    // 只有实际连接成功后，才显示已确认的线路。
+    AppFnConnectionSettings.serverConnected.value = true;
     await tester.pump();
 
     expect(find.text('局域网'), findsOneWidget);
-    expect(find.text('连接中'), findsNothing);
+    expect(find.text('连接局域网中'), findsNothing);
   });
 }
