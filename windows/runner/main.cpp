@@ -36,7 +36,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   ::MSG msg;
 #ifndef NDEBUG
-  std::fprintf(stderr, "[Win32Exit] messageLoop begin tick=%llu\\n", GetTickCount64());
+  std::fprintf(stderr, "[Win32Exit] messageLoop begin tick=%llu\n", GetTickCount64());
   std::fflush(stderr);
 #endif
   while (::GetMessage(&msg, nullptr, 0, 0)) {
@@ -44,10 +44,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::DispatchMessage(&msg);
   }
 
-  #ifndef NDEBUG
-  std::fprintf(stderr, "[Win32Exit] messageLoop ended result=%ld tick=%llu\\n", msg.message, GetTickCount64());
+#ifndef NDEBUG
+  std::fprintf(stderr, "[Win32Exit] messageLoop ended result=%ld tick=%llu\n", msg.message, GetTickCount64());
   std::fflush(stderr);
-  #endif
+#endif
   ::CoUninitialize();
   return EXIT_SUCCESS;
 }
