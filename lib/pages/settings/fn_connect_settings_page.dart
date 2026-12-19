@@ -723,23 +723,29 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
                                 ),
                                 shape: BoxShape.circle,
                               ),
-                              child: Icon(
-                                Icons.radar_rounded,
-                                size: 24,
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
+                              child: (_probing || _probingP2p)
+                                  ? const _ProbeRadarLoadingIcon()
+                                  : Icon(
+                                      Icons.radar_rounded,
+                                      size: 24,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              '尚未开始探测',
+                              (_probing || _probingP2p) ? '正在探测中' : '尚未开始探测',
                               style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
+                                color: (_probing || _probingP2p)
+                                    ? theme.colorScheme.primary
+                                    : theme.colorScheme.onSurfaceVariant,
                                 fontWeight: FontWeight.w500,
                               ),
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '点击下方按钮开始全量探测',
+                              (_probing || _probingP2p)
+                                  ? '正在检测可用连接，请稍候'
+                                  : '点击下方按钮开始全量探测',
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant
                                     .withValues(alpha: 0.75),
@@ -1061,6 +1067,39 @@ class _P2pInfoLine extends StatelessWidget {
 }
 
 /// 展开/折叠不可用连接的切换行
+class _ProbeRadarLoadingIcon extends StatefulWidget {
+  const _ProbeRadarLoadingIcon();
+
+  @override
+  State<_ProbeRadarLoadingIcon> createState() => _ProbeRadarLoadingIconState();
+}
+
+class _ProbeRadarLoadingIconState extends State<_ProbeRadarLoadingIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RotationTransition(
+      turns: _controller,
+      child: Icon(
+        Icons.radar_rounded,
+        size: 24,
+        color: Theme.of(context).colorScheme.primary,
+      ),
+    );
+  }
+}
+
 class _UnreachableToggle extends StatelessWidget {
   final int count;
   final bool expanded;
