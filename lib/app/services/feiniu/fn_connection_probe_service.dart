@@ -7,6 +7,8 @@ import 'package:crypto/crypto.dart' as crypto;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import '../debug_log_service.dart';
+
 import '../../state/settings_fn_state.dart';
 import '../p2p/p2p_connect_service.dart';
 import 'api_client.dart';
@@ -299,6 +301,8 @@ class FnConnectionProbeService {
       order ?? AppFnConnectionSettings.connectionOrder.value,
     );
 
+    final probeStartedAt = DateTime.now();
+    DebugLogService.instance.add('[FnProbe] 开始智能探测: fnId=$fnId, cachedUrl=$cachedUrl, cachedRelay=$cachedIsRelay, cachedP2p=$cachedIsP2p, order=$effOrder');
     isProbing.value = true;
     _cancelToken = CancelToken();
 
@@ -308,12 +312,14 @@ class FnConnectionProbeService {
       }
 
       // Step 1: 获取参数并构建按优先级排序的候选列表
+      DebugLogService.instance.add('[FnProbe] 正在获取 FN 连接参数');
       final params = await _callFnConnectionApi(fnId, _cancelToken!);
       final candidates = buildProbeCandidateSpecs(
         fnId: fnId,
         params: params,
         order: effOrder,
       );
+      DebugLogService.instance.add('[FnProbe] 候选线路构建完成: ${candidates.map((c) => '${c.description}=${c.address}').join(', ')}');
 
       // Step 2: 缓存优先快探
       // P2P 本地代理 URL 只在当前进程有效，不能作为服务器缓存地址。
@@ -333,8 +339,9 @@ class FnConnectionProbeService {
             cachedIsRelay,
             _cancelToken!,
           );
+          DebugLogService.instance.add('[FnProbe] 缓存线路验证结果: url=$cachedUrl, reachable=$cacheOk');
           if (cacheOk) {
-            if (_cancelToken!.isCancelled) throw Exception('探测已取消');
+            if (_cancelToken!.isCancelled throw Exception('探测已取消');
 
             // 探测优先级更高的候选（索引 < cachedIndex），首个可达者即升级。
             // 升级是锦上添花：扫不到更高优先级只是留在当前缓存连接，故收紧
@@ -402,11 +409,13 @@ class FnConnectionProbeService {
       }
       return result;
     } on DioException catch (e) {
+      DebugLogService.instance.add('[FnProbe] 智能探测 Dio 异常: ${e.type}, ${_dioErrorMessage(e)}');
       if (e.type == DioExceptionType.cancel) {
         throw Exception('探测已取消');
       }
       throw Exception('连接探测失败：${_dioErrorMessage(e)}');
     } finally {
+      DebugLogService.instance.add('[FnProbe] 智能探测结束: elapsed=${DateTime.now().difference(probeStartedAt).inMilliseconds}ms');
       isProbing.value = false;
       _cancelToken = null;
       _clearInflightProbe();
@@ -554,6 +563,7 @@ class FnConnectionProbeService {
     CancelToken cancelToken,
   ) async {
     final start = DateTime.now();
+    DebugLogService.instance.add('[FnProbe] 验证缓存地址开始: url=$url, relay=$isRelay');
     final token = FeiNiuApiClient.instance.token;
     final authChecked = token.isNotEmpty;
     try {
@@ -581,6 +591,7 @@ class FnConnectionProbeService {
         ),
       );
       if (!fnProbeResponseUsable(response, authChecked: authChecked)) {
+        DebugLogService.instance.add('[FnProbe] 缓存地址验证拒绝: url=$url, status=${response.statusCode}, elapsed=${DateTime.now().difference(start).inMilliseconds}ms');
         if (kDebugMode) {
           final redirectTarget = fnHttpToHttpsRedirectTarget(response);
           debugPrint(
@@ -592,8 +603,10 @@ class FnConnectionProbeService {
         }
         return false;
       }
+      DebugLogService.instance.add('[FnProbe] 缓存地址验证成功: url=$url, status=${response.statusCode}, elapsed=${DateTime.now().difference(start).inMilliseconds}ms');
       return true;
     } on DioException catch (e) {
+      DebugLogService.instance.add('[FnProbe] 缓存地址验证异常: url=$url, elapsed=${DateTime.now().difference(start).inMilliseconds}ms, error=${_dioErrorMessage(e)}');
       if (e.type == DioExceptionType.cancel) {
         rethrow;
       }
@@ -874,6 +887,7 @@ class FnConnectionProbeService {
       if (r.isReachable && (bestIndex == null || idx < bestIndex)) {
         bestIndex = idx;
         best = r;
+        DebugLogService.instance.add('[FnProbe] 当前最佳线路更新: priority=${idx + 1}, ${r.description}, reachable=${r.isReachable}');
         // 先应用当前已确认可用的最佳链路；更高优先级候选后续成功时再升级。
         await onBestChanged?.call(r, idx);
         if (cancelToken.isCancelled) throw Exception('探测已取消');
@@ -955,6 +969,7 @@ class FnConnectionProbeService {
     );
 
     final best = probeResult.best;
+    DebugLogService.instance.add('[FnProbe] 分层探测汇总: best=${best?.description}, decided=${probeResult.decided.map((r) => '${r.description}:${r.isReachable ? '可用' : '失败'}').join(', ')}');
     if (best != null) {
       // P2P 与其他链路并发启动；若更高优先级直连胜出，立即停止仍在进行的
       // 低优先级 P2P，避免后台打洞完成后留下未被采用的隧道。
@@ -1085,6 +1100,7 @@ class FnConnectionProbeService {
     // 中继/域名候选链路更长（CDN 转发 + TLS 重建），放宽超时避免误判
     final timeout = (timeoutOverride ?? fnProbeTimeout)(candidate.relayMode);
     final start = DateTime.now();
+    DebugLogService.instance.add('[FnProbe] 候选线路探测开始: ${candidate.description}, address=${candidate.address}, timeout=${timeout.inMilliseconds}ms, relay=${candidate.relayMode}');
     // 已登录时探测携带当前 token：候选须通过鉴权才算「可用」，排除 TCP 可达
     // 但 token 被拒的链路（如与当前登录凭据不匹配的服务器 IP → INVALID TOKEN）。
     final token = FeiNiuApiClient.instance.token;
@@ -1119,6 +1135,7 @@ class FnConnectionProbeService {
       );
 
       if (!fnProbeResponseUsable(response, authChecked: authChecked)) {
+        DebugLogService.instance.add('[FnProbe] 候选线路不可用: ${candidate.description}, status=${response.statusCode}, elapsed=${DateTime.now().difference(start).inMilliseconds}ms');
         // HTTP 被服务器强制跳转 HTTPS：HTTP 链路跟随重定向会丢 Cookie，
         // 资源请求必然失败，给出明确文案（区别于「token 未被接受」）。
         final redirectTarget = fnHttpToHttpsRedirectTarget(response);
@@ -1143,6 +1160,7 @@ class FnConnectionProbeService {
         );
       }
 
+      DebugLogService.instance.add('[FnProbe] 候选线路可用: ${candidate.description}, status=${response.statusCode}, elapsed=${DateTime.now().difference(start).inMilliseconds}ms');
       return ProbeCandidateResult(
         address: candidate.address,
         description: candidate.description,
@@ -1153,8 +1171,10 @@ class FnConnectionProbeService {
       );
     } on DioException catch (e) {
       if (e.type == DioExceptionType.cancel) {
+        DebugLogService.instance.add('[FnProbe] 候选线路探测被取消: ${candidate.description}');
         rethrow;
       }
+      DebugLogService.instance.add('[FnProbe] 候选线路探测失败: ${candidate.description}, elapsed=${DateTime.now().difference(start).inMilliseconds}ms, error=${_dioErrorMessage(e)}');
       if (kDebugMode) {
         debugPrint(
           '[FnProbe] Probe FAILED ${candidate.description} in '
