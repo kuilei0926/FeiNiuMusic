@@ -120,8 +120,8 @@ class _ArtworkWidgetState extends State<ArtworkWidget> with SignalsMixin {
           memCacheWidth: memoryCacheSize,
           memCacheHeight: memoryCacheSize,
           fit: BoxFit.cover,
-          fadeInDuration: const Duration(milliseconds: 150),
-          fadeOutDuration: const Duration(milliseconds: 100),
+          fadeInDuration: Duration.zero,
+          fadeOutDuration: Duration.zero,
           // 真实封面解码成功 → 上报可用（供播放页判断是否旋转）
           imageBuilder: (context, imageProvider) {
             _report(true);

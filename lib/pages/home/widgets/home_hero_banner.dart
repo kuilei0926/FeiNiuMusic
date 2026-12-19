@@ -64,6 +64,8 @@ class HomeHeroBanner extends StatelessWidget {
             ),
             httpHeaders: FeiNiuApiClient.imageAuthHeaders(),
             fit: BoxFit.cover,
+            fadeInDuration: Duration.zero,
+            fadeOutDuration: Duration.zero,
             placeholder: (_, _) => _HeroFallback(song: song),
             errorWidget: (_, _, _) => _HeroFallback(song: song),
           )
