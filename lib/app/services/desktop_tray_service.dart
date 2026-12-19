@@ -41,7 +41,6 @@ class DesktopTrayService with WindowListener, TrayListener {
   bool _started = false;
   bool _trayReady = false;
   bool _closeToTrayReady = false;
-  Future<void>? _quitFuture;
 
   static Future<void> init() async {
     if (!supported || instance._started) return;
@@ -61,10 +60,6 @@ class DesktopTrayService with WindowListener, TrayListener {
     } catch (error, stackTrace) {
       instance._removeListeners();
       instance._started = false;
-      // 托盘初始化失败也不能丢掉 Windows 的安全退出拦截。
-      if (_isWindows) {
-        WindowManager.instance.addListener(instance);
-      }
       await instance._recoverFromTrayFailure(error, stackTrace);
     }
   }
@@ -83,7 +78,6 @@ class DesktopTrayService with WindowListener, TrayListener {
     instance._started = false;
     instance._trayReady = false;
     instance._closeToTrayReady = false;
-    instance._quitFuture = null;
   }
 
   Future<void> _onSettingChanged() async {
@@ -100,15 +94,10 @@ class DesktopTrayService with WindowListener, TrayListener {
                   'com.feiniu.music/desktop_tray',
                 ).invokeMethod<bool>('hasStatusNotifierHost') ==
                 true;
-        // Windows 必须始终拦截 WM_CLOSE：关闭按钮要先经过 Dart 退出清理，
-        // 否则 Flutter engine 可能先销毁，mpv 原生线程仍在回调。
-        await WindowManager.instance.setPreventClose(
-          _isWindows || _closeToTrayReady,
-        );
+        await WindowManager.instance.setPreventClose(_closeToTrayReady);
       } else {
         _closeToTrayReady = false;
-        // 即使关闭托盘隐藏功能，Windows 仍需拦截关闭并安全释放播放器。
-        await WindowManager.instance.setPreventClose(_isWindows);
+        await WindowManager.instance.setPreventClose(false);
         await _destroyTray();
         // 关闭设置时恢复隐藏窗口，避免无托盘也找不到主窗口。
         if (!await WindowManager.instance.isVisible()) {
@@ -144,7 +133,7 @@ class DesktopTrayService with WindowListener, TrayListener {
     _trayReady = false;
     _closeToTrayReady = false;
     try {
-      await WindowManager.instance.setPreventClose(_isWindows);
+      await WindowManager.instance.setPreventClose(false);
     } catch (error, stackTrace) {
       _logFailure(error, stackTrace);
     }
@@ -212,11 +201,7 @@ class DesktopTrayService with WindowListener, TrayListener {
     // 托盘未就绪时不隐藏窗口，保留原生关闭行为。
     if (_closeToTrayReady && CloseToTraySettings.enabled.value) {
       await WindowManager.instance.hide();
-      return;
     }
-    // Windows 的关闭事件已由 setPreventClose 拦截，必须先等待播放器
-    // （尤其是 media_kit/mpv）完成释放，再销毁 Flutter 窗口和 engine。
-    if (_isWindows) unawaited(_quit());
   }
 
   // ---- TrayListener ----
@@ -259,18 +244,8 @@ class DesktopTrayService with WindowListener, TrayListener {
     await WindowManager.instance.focus();
   }
 
-  Future<void> _quit() => _quitFuture ??= _performQuit();
-
-  Future<void> _performQuit() async {
+  Future<void> _quit() async {
     await _destroyTray();
-    try {
-      if (_isWindows) {
-        await PlayerService.instance.prepareForExit();
-      }
-    } catch (error, stackTrace) {
-      _logFailure(error, stackTrace);
-    } finally {
-      await WindowManager.instance.destroy();
-    }
+    await WindowManager.instance.destroy();
   }
 }
