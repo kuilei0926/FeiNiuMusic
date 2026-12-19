@@ -228,7 +228,7 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
     final text = events.reversed
         .map(
           (event) =>
-              '${event.localTimeText}  ${_p2pStageLabel(event.stage)}\n${event.message}',
+              '${event.localTimeText}  ${_p2pStageLabel(event.stage)}\n${_p2pEventMessage(event)}',
         )
         .join('\n\n');
     if (text.isEmpty) return;
@@ -331,7 +331,7 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
                           child: Align(
                             alignment: Alignment.centerLeft,
                             child: SelectableText(
-                              '${event.localTimeText}  ${_p2pStageLabel(event.stage)}\n${event.message}',
+                              '${event.localTimeText}  ${_p2pStageLabel(event.stage)}\n${_p2pEventMessage(event)}',
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -393,6 +393,13 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
     );
   }
 
+  String _p2pEventMessage(P2pRuntimeEvent event) {
+    if (event.stage != 'hole_ok') return event.message;
+    return event.message
+        .replaceAll('UDP 打洞成功', 'UDP 打洞阶段完成')
+        .replaceAll('UDP打洞成功', 'UDP 打洞阶段完成');
+  }
+
   String _p2pStageLabel(String stage) => switch (stage) {
     'connecting' => '开始连接',
     'connected' => '已连接',
@@ -408,7 +415,7 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
     'sid_timeout' => '打洞超时',
     'sid_send_error' => '发送探测包失败',
     'tnh1_receive' => '收到对端握手',
-    'hole_ok' => 'UDP 打洞成功',
+    'hole_ok' => 'UDP 打洞阶段完成（等待 P2P 直连）',
     'peer_quic' => '建立 P2P QUIC 直连',
     'peer_http' => '验证 NAS 数据通道',
     'reconnecting' => '重连',
