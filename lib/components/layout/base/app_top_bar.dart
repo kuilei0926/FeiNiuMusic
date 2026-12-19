@@ -181,8 +181,14 @@ class _ConnectionTypeActionState extends State<_ConnectionTypeAction>
             final IconData statusIcon;
             if (connecting) {
               statusColor = colors.primary;
-              label = '连接中';
-              tooltip = '正在探测服务器连接';
+              label = switch (group) {
+                ProbeCandidateGroup.relay => '连接中继中',
+                ProbeCandidateGroup.p2p => '连接P2P中',
+                ProbeCandidateGroup.publicIPv6 => '连接IPv6中',
+                ProbeCandidateGroup.publicIPv4 => '连接公网中',
+                ProbeCandidateGroup.internal => '连接局域网中',
+              };
+              tooltip = '正在尝试${label.substring(2)}';
               statusIcon = Icons.wifi_tethering_rounded;
             } else if (!connected) {
               statusColor = colors.error;
