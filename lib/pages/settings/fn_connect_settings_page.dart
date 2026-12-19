@@ -28,7 +28,6 @@ class FnConnectSettingsPage extends StatefulWidget {
 class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
   bool _probing = false;
   bool _probingP2p = false;
-  bool _refreshingP2p = false;
   Timer? _p2pStatusTimer;
 
   /// 已展开不可用连接的分组
@@ -39,8 +38,7 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
     super.initState();
     _p2pStatusTimer = Timer.periodic(const Duration(seconds: 2), (_) {
       final state = P2pConnectService.instance.state.value;
-      if (!_refreshingP2p &&
-          const {'connecting', 'connected', 'reconnecting'}.contains(state)) {
+      if (const {'connecting', 'connected', 'reconnecting'}.contains(state)) {
         unawaited(
           P2pConnectService.instance.refreshStatus().then<void>((_) {}),
         );
@@ -224,33 +222,6 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
     }
   }
 
-  Future<void> _refreshP2pStatus() async {
-    if (_refreshingP2p) return;
-    setState(() => _refreshingP2p = true);
-    final service = P2pConnectService.instance;
-    try {
-      final status = await service.refreshStatus(force: true);
-      if (!mounted) return;
-      final message = status?.connected == true
-          ? '状态已更新：P2P 直连已建立'
-          : status?.stage == 'reconnecting'
-          ? '状态已更新：正在尝试有限次数的重连'
-          : status?.stage == 'failed' || service.state.value == 'failed'
-          ? '状态已更新：本轮探测已停止，可手动重试'
-          : status?.stage == 'connecting' || service.state.value == 'connecting'
-          ? '状态已更新：P2P 仍在连接中'
-          : status == null &&
-                (service.diagnostics.value.error?.isNotEmpty ?? false)
-          ? '刷新状态失败：${service.diagnostics.value.error}'
-          : '当前没有活动的 P2P 会话；需要时点“手动探测 P2P”';
-      AppToast.show(context, message);
-    } catch (error) {
-      if (mounted) AppToast.show(context, '刷新 P2P 状态失败：$error');
-    } finally {
-      if (mounted) setState(() => _refreshingP2p = false);
-    }
-  }
-
   Future<void> _copyP2pLogs(List<P2pRuntimeEvent> events) async {
     final text = events.reversed
         .map(
@@ -390,22 +361,7 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
                           label: Text(_probingP2p ? '正在探测 P2P...' : '手动探测 P2P'),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          style: actionButtonStyle,
-                          onPressed: _refreshingP2p ? null : _refreshP2pStatus,
-                          icon: _refreshingP2p
-                              ? const SizedBox.square(
-                                  dimension: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.refresh_rounded, size: 18),
-                          label: const Text('刷新状态'),
-                        ),
-                      ),
+
                     ],
                   ),
                 ),
