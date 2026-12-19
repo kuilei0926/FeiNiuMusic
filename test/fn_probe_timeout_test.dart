@@ -8,7 +8,7 @@ import 'package:feiniu_music/app/services/feiniu/fn_connection_probe_service.dar
 /// - 直连 IP 候选 3s（内网/公网直连通常更快，但公网经移动网络跨网/弱网可达
 ///   的直连需要一定缓冲，3s 平衡「尽早失败」与「不误判慢速直连」）；
 /// - 缓存/回前台校验的 connect 超时统一为 1s——
-///   快探窗口对「真可达但慢」的地址会误判不可达，回退整轮全量探测（最慢）；
+///   快探超时后回退整轮完整探测，避免缓存验证长时间阻塞前台；
 /// - 缓存命中后的升级扫描在后台独立运行，不占用前台探测状态，因此沿用正常线路超时。
 void main() {
   group('探测超时策略', () {
@@ -30,7 +30,7 @@ void main() {
       expect(kFnP2pConnectTimeout, const Duration(seconds: 20));
     });
 
-    test('缓存/回前台校验 connect 超时 → 3s', () {
+    test('缓存/回前台校验 connect 超时 → 1s', () {
       expect(
         kFnCachedProbeConnectTimeout,
         const Duration(seconds: 1),

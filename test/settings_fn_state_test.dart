@@ -51,7 +51,7 @@ void main() {
   });
 
   test(
-    'legacy relayFirst migration retains relay priority and adds P2P',
+    'legacy preference is discarded and the new default order is persisted',
     () async {
       SharedPreferences.setMockInitialValues({
         'fn_connection_preference': 'relayFirst',
