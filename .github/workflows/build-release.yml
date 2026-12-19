@@ -475,7 +475,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ios-build
-          path: FeiNiuMusic-v*-iOS-unsigned.ipa
+          path: FeiNiuMusic-v*-CI*-iOS-unsigned.ipa
 
   publish:
     if: >-
