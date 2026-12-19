@@ -8,7 +8,7 @@ class DebugLogService {
 
   static const String _prefsEnabled = 'debug_log_enabled';
   static const String _prefsLogs = 'debug_log_entries';
-  static const int _maxEntries = 300;
+  static const int _maxEntries = 1500;
 
   final ValueNotifier<bool> enabled = ValueNotifier(false);
   final ValueNotifier<List<String>> entries = ValueNotifier(<String>[]);
@@ -70,6 +70,7 @@ class DebugLogService {
     await prefs.setStringList(_prefsLogs, entries.value);
   }
 
+  /// 写入应用内调试日志；不依赖 kDebugMode，正式包开启调试日志后同样记录。
   void add(String message) {
     if (!enabled.value) return;
     final now = DateTime.now();

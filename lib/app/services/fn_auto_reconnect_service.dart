@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../state/settings_fn_state.dart';
+import 'debug_log_service.dart';
 import 'feiniu/account_store.dart';
 import 'feiniu/api_client.dart';
 import 'feiniu/auth_service.dart';
@@ -83,8 +84,12 @@ class FnAutoReconnectService with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
 
     // 1. 监听网络变化
+    DebugLogService.instance.add('[Network] 开始监听网络状态变化');
     _connectivitySub = Connectivity().onConnectivityChanged.listen(
       _onConnectivityChanged,
+      onError: (Object error, StackTrace stackTrace) {
+        DebugLogService.instance.add('[Network] 网络状态监听异常: $error');
+      },
     );
 
     // 2. 注入 Dio 拦截器监听 API 失败
@@ -98,6 +103,7 @@ class FnAutoReconnectService with WidgetsBindingObserver {
       _onProbeStateChanged,
     );
 
+    DebugLogService.instance.add('[AutoReconnect] 自动重连服务初始化完成');
     if (kDebugMode) {
       debugPrint('[AutoReconnect] Initialized');
     }
@@ -105,6 +111,9 @@ class FnAutoReconnectService with WidgetsBindingObserver {
 
   /// 探测结束（isProbing 变 false）且存在被推迟的重连时补发一次。
   void _onProbeStateChanged() {
+    DebugLogService.instance.add(
+      '[AutoReconnect] 探测状态变化: probing=${FnConnectionProbeService.instance.isProbing.value}, pending=$_pendingReconnect, manual=${FnConnectionProbeService.instance.manualProbeInProgress}',
+    );
     if (FnConnectionProbeService.instance.manualProbeInProgress) {
       _pendingReconnect = false;
       return;
@@ -164,6 +173,9 @@ class FnAutoReconnectService with WidgetsBindingObserver {
   /// 网络状态变化回调
   void _onConnectivityChanged(List<ConnectivityResult> results) {
     final hasConnection = results.any((r) => r != ConnectivityResult.none);
+    DebugLogService.instance.add(
+      '[Network] 网络状态变化: $results, hasConnection=$hasConnection',
+    );
 
     if (kDebugMode) {
       debugPrint(
@@ -174,10 +186,13 @@ class FnAutoReconnectService with WidgetsBindingObserver {
     if (hasConnection) {
       // 网络恢复后再等一会，让网络稳定下来
       _debounceTimer?.cancel();
+      DebugLogService.instance.add('[AutoReconnect] 网络恢复，${_debounceDelay.inSeconds}s 后触发重连防抖');
       _debounceTimer = Timer(_debounceDelay, () {
+        DebugLogService.instance.add('[AutoReconnect] 网络恢复防抖结束');
         _triggerReconnect(reason: '网络已恢复');
       });
     } else {
+      DebugLogService.instance.add('[Network] 网络已断开，重置连续 API 失败计数');
       // 网络断开，重置连续失败计数器
       _consecutiveFailures = 0;
     }
@@ -186,6 +201,7 @@ class FnAutoReconnectService with WidgetsBindingObserver {
   /// 连接被标记为断开时调用（如启动预热失败），立即触发一次重连，
   /// 失败后保持周期重试直到恢复。
   void onConnectionLost({String reason = '服务器连接失败'}) {
+    DebugLogService.instance.add('[AutoReconnect] 连接丢失: $reason');
     AppFnConnectionSettings.serverConnected.value = false;
     _triggerReconnect(reason: reason);
     _scheduleRetryIfDisconnected();
@@ -199,6 +215,7 @@ class FnAutoReconnectService with WidgetsBindingObserver {
   }
 
   void _onRetryTick() {
+    DebugLogService.instance.add('[AutoReconnect] 周期重试触发: connected=${AppFnConnectionSettings.serverConnected.value}');
     if (AppFnConnectionSettings.serverConnected.value) return;
     _triggerReconnect(reason: '连接断开自动重试');
     _scheduleRetryIfDisconnected();
@@ -206,6 +223,7 @@ class FnAutoReconnectService with WidgetsBindingObserver {
 
   /// API 请求成功回调：恢复连接状态
   void _onApiRecovery() {
+    DebugLogService.instance.add('[AutoReconnect] API 请求恢复成功: baseUrl=${FeiNiuApiClient.instance.baseUrl}');
     _consecutiveFailures = 0;
     _pendingReconnect = false;
     if (!AppFnConnectionSettings.serverConnected.value) {
@@ -231,6 +249,7 @@ class FnAutoReconnectService with WidgetsBindingObserver {
 
     if (!isNetworkError) return;
 
+    DebugLogService.instance.add('[AutoReconnect] API 网络请求失败: type=${error.type}, uri=${error.requestOptions.uri}, message=${error.message}');
     _consecutiveFailures++;
 
     if (kDebugMode) {
@@ -271,7 +290,11 @@ class FnAutoReconnectService with WidgetsBindingObserver {
 
   /// 触发重连
   void _triggerReconnect({required String reason}) {
-    if (_foregroundProbeActive) return;
+    DebugLogService.instance.add('[AutoReconnect] 收到重连请求: reason=$reason, probing=${FnConnectionProbeService.instance.isProbing.value}, inFlight=$_reconnectInFlight, pending=$_pendingReconnect, foreground=$_foregroundProbeActive');
+    if (_foregroundProbeActive) {
+      DebugLogService.instance.add('[AutoReconnect] 忽略重连：前台诊断接管中');
+      return;
+    }
     // A user-requested diagnostic run is intentionally isolated: API failures
     // or network notifications during it must not launch a second probe after
     // the user has copied the failure logs.
@@ -289,6 +312,7 @@ class FnAutoReconnectService with WidgetsBindingObserver {
     // 置位待发标记，探测结束后由监听器补发，避免本次重连请求被静默吞掉。
     if (FnConnectionProbeService.instance.isProbing.value) {
       _pendingReconnect = true;
+      DebugLogService.instance.add('[AutoReconnect] 当前已有探测，标记 pendingReconnect=true');
       if (kDebugMode) {
         debugPrint('[AutoReconnect] Probe in progress, deferring reconnect');
       }
@@ -306,6 +330,7 @@ class FnAutoReconnectService with WidgetsBindingObserver {
       return;
     }
     final generation = ++_reconnectGeneration;
+    DebugLogService.instance.add('[AutoReconnect] 启动自动重连: generation=$generation, fnId=$fnId');
     _reconnectInFlight = true;
     _reconnectFnId = fnId;
     unawaited(_doReconnect(fnId, generation));
@@ -317,6 +342,8 @@ class FnAutoReconnectService with WidgetsBindingObserver {
       AppFnConnectionSettings.lastFnId == fnId;
 
   Future<void> _doReconnect(String fnId, int generation) async {
+    final startedAt = DateTime.now();
+    DebugLogService.instance.add('[AutoReconnect] 重连任务开始: generation=$generation, fnId=$fnId, cache=${AppFnConnectionSettings.cachedConnection?.url}');
     try {
       // 缓存优先：先快探上次成功连接（probeSmart 内部为
       // kFnCachedProbeConnectTimeout，直连 3s / 中继 10s），可达直接复用，
@@ -347,7 +374,11 @@ class FnAutoReconnectService with WidgetsBindingObserver {
         },
       );
 
-      if (!_isCurrentReconnect(fnId, generation)) return;
+      if (!_isCurrentReconnect(fnId, generation)) {
+        DebugLogService.instance.add('[AutoReconnect] 重连结果已过期，丢弃: generation=$generation');
+        return;
+      }
+      DebugLogService.instance.add('[AutoReconnect] 探测完成: generation=$generation, url=${result.serverUrl}, method=${result.probeMethod}, relay=${result.isRelay}, p2p=${result.isP2p}');
 
       if (kDebugMode) {
         debugPrint(
@@ -366,6 +397,7 @@ class FnAutoReconnectService with WidgetsBindingObserver {
         );
       }
     } catch (e) {
+      DebugLogService.instance.add('[AutoReconnect] 重连任务异常: generation=$generation, error=$e');
       if (_isCurrentReconnect(fnId, generation)) {
         if (kDebugMode) {
           debugPrint('[AutoReconnect] Reconnect failed: $e');
@@ -373,6 +405,7 @@ class FnAutoReconnectService with WidgetsBindingObserver {
         _scheduleRetryIfDisconnected();
       }
     } finally {
+      DebugLogService.instance.add('[AutoReconnect] 重连任务结束: generation=$generation, elapsed=${DateTime.now().difference(startedAt).inMilliseconds}ms, pending=$_pendingReconnect');
       if (_reconnectGeneration == generation &&
           _reconnectFnId == fnId) {
         _reconnectInFlight = false;
@@ -392,6 +425,7 @@ class FnAutoReconnectService with WidgetsBindingObserver {
     required bool Function() shouldApply,
   }) async {
     if (!shouldApply()) return;
+    DebugLogService.instance.add('[AutoReconnect] 应用探测线路: url=${result.serverUrl}, method=${result.probeMethod}, relay=${result.isRelay}, p2p=${result.isP2p}');
     // 更新连接信息；持久化和内存状态写入前均检查账号是否仍是当前账号。
     await AppFnConnectionSettings.saveProbeResult(
       fnId: fnId,
