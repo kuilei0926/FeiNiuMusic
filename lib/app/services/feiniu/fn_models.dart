@@ -94,8 +94,8 @@ class FnConnectionParams {
 const List<ProbeCandidateGroup> kDefaultConnectionOrder = [
   ProbeCandidateGroup.internal,
   ProbeCandidateGroup.publicIPv6,
-  ProbeCandidateGroup.p2p,
   ProbeCandidateGroup.publicIPv4,
+  ProbeCandidateGroup.p2p,
   ProbeCandidateGroup.relay,
 ];
 
