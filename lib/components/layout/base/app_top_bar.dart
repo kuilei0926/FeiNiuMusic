@@ -170,13 +170,16 @@ class _ConnectionTypeActionState extends State<_ConnectionTypeAction>
         return ValueListenableBuilder<bool>(
           valueListenable: FnConnectionProbeService.instance.isProbing,
           builder: (context, probing, _) {
+            // FNID 连接尚未确认成功时，即使当前探测阶段已结束、正在等待
+            // 自动重试，也继续显示连接中，不能提前显示未连接或旧线路。
+            final connecting = probing || (!connected && isFnId);
             final group = _currentConnectionGroup();
 
             final Color statusColor;
             final String label;
             final String tooltip;
             final IconData statusIcon;
-            if (probing) {
+            if (connecting) {
               statusColor = colors.primary;
               label = '连接中';
               tooltip = '正在探测服务器连接';
@@ -216,7 +219,7 @@ class _ConnectionTypeActionState extends State<_ConnectionTypeAction>
               }
             }
 
-            final icon = probing && !connected
+            final icon = connecting
                 ? AnimatedBuilder(
                     animation: _wifiController,
                     builder: (context, _) => Transform.rotate(
