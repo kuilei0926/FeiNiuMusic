@@ -18,6 +18,8 @@ void main() {
     expect(payload?['currentLine'], '当前歌词');
     expect(payload?['nextLine'], '下一行');
     expect(payload?.containsKey('progress'), isFalse);
+    expect(payload?['words'], isEmpty);
+    expect(payload?['positionMs'], 0);
     expect(payload?.containsKey('title'), isFalse);
   });
 }
