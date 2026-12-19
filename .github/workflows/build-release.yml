@@ -7,6 +7,10 @@ on:
         description: "正式版版本号，例如 1.7.2（不需要输入 v）"
         required: true
         type: string
+      release_notes:
+        description: "正式版更新日志（支持多行，留空则使用最新提交说明）"
+        required: false
+        type: string
   workflow_call:
     inputs:
       is_preview:
@@ -15,6 +19,10 @@ on:
         type: boolean
       release_version:
         description: "正式版版本号（不带 v 前缀）"
+        required: false
+        type: string
+      release_notes:
+        description: "正式版更新日志（支持多行，留空则使用最新提交说明）"
         required: false
         type: string
 
@@ -440,10 +448,16 @@ jobs:
           IS_PREVIEW: ${{ inputs.is_preview }}
           RELEASE_VERSION: ${{ inputs.release_version }}
       - name: 生成 release 说明
+        env:
+          RELEASE_NOTES: ${{ inputs.release_notes }}
         run: |
-          git log -1 --pretty=format:"- %s%n%b" > release_notes.txt
-          if [ ! -s release_notes.txt ]; then
-            echo "- ${GITHUB_SHA}" > release_notes.txt
+          if [ -n "${RELEASE_NOTES//[[:space:]]/}" ]; then
+            printf '%s\n' "$RELEASE_NOTES" > release_notes.txt
+          else
+            git log -1 --pretty=format:"- %s%n%b" > release_notes.txt
+            if [ ! -s release_notes.txt ]; then
+              echo "- ${GITHUB_SHA}" > release_notes.txt
+            fi
           fi
       - name: 追加 CI 构建信息
         env:
