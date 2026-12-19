@@ -515,6 +515,7 @@ jobs:
             fi
           fi
       - name: 追加 CI 构建信息
+        if: ${{ !inputs.is_preview }}
         env:
           CI_NUMBER: ${{ needs.prepare.outputs.ci_number }}
           BUILD_TIME: ${{ needs.prepare.outputs.build_time }}
@@ -528,6 +529,7 @@ jobs:
           - 编译时间（北京时间）：${BUILD_TIME}
           EOF
       - name: 追加平台使用说明
+        if: ${{ !inputs.is_preview }}
         run: |
           cat >> release_notes.txt <<'EOF'
 
