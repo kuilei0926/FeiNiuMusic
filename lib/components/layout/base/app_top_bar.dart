@@ -188,13 +188,13 @@ class _ConnectionTypeActionState extends State<_ConnectionTypeAction>
             } else if (connecting) {
               statusColor = colors.primary;
               label = switch (group) {
-                ProbeCandidateGroup.relay => '连接中继中',
-                ProbeCandidateGroup.p2p => '连接P2P中',
-                ProbeCandidateGroup.publicIPv6 => '连接IPv6中',
-                ProbeCandidateGroup.publicIPv4 => '连接公网中',
-                ProbeCandidateGroup.internal => '连接局域网中',
+                ProbeCandidateGroup.relay => '正在连接中继',
+                ProbeCandidateGroup.p2p => '正在连接P2P',
+                ProbeCandidateGroup.publicIPv6 => '正在连接IPv6',
+                ProbeCandidateGroup.publicIPv4 => '正在连接公网',
+                ProbeCandidateGroup.internal => '正在连接局域网',
               };
-              tooltip = '正在尝试${label.substring(2)}';
+              tooltip = label;
               statusIcon = Icons.wifi_tethering_rounded;
             } else if (!connected) {
               statusColor = colors.error;
