@@ -208,6 +208,12 @@ class DesktopTrayService with WindowListener, TrayListener {
 
   @override
   void onTrayMenuItemClick(MenuItem menuItem) {
+    if (kDebugMode && menuItem.key == _kQuit) {
+      debugPrint(
+        'DesktopTrayService: quit callback received '
+        'at=${DateTime.now().toIso8601String()}',
+      );
+    }
     switch (menuItem.key) {
       case _kShow:
         unawaited(_showMainWindow());
@@ -246,6 +252,12 @@ class DesktopTrayService with WindowListener, TrayListener {
 
   Future<void> _quit() async {
     final total = Stopwatch()..start();
+    if (kDebugMode) {
+      debugPrint(
+        'DesktopTrayService: quit started '
+        'at=${DateTime.now().toIso8601String()}',
+      );
+    }
     var stage = Stopwatch()..start();
 
     try {
