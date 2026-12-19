@@ -6,6 +6,12 @@ on:
       - main
       - master
   workflow_dispatch:
+    inputs:
+      build_targets:
+        description: "构建平台，逗号分隔：android-arm64、android（全 ABI）、windows、linux、macos、ios；填写 all 表示全平台"
+        required: true
+        default: "android-arm64"
+        type: string
 
 permissions:
   contents: write
@@ -15,4 +21,5 @@ jobs:
     uses: ./.github/workflows/build-release.yml
     with:
       is_preview: true
+      build_targets: ${{ github.event_name == 'workflow_dispatch' && inputs.build_targets || 'android-arm64' }}
     secrets: inherit
