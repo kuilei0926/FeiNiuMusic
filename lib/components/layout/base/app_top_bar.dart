@@ -176,7 +176,7 @@ class _ConnectionTypeActionState extends State<_ConnectionTypeAction>
             final String label;
             final String tooltip;
             final IconData statusIcon;
-            if (probing && !connected) {
+            if (probing) {
               statusColor = colors.primary;
               label = '连接中';
               tooltip = '正在探测服务器连接';
