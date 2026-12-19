@@ -720,6 +720,7 @@ class FnConnectionProbeService {
     }
 
     manualProbeInProgress = manual;
+    DebugLogService.instance.add('[FnProbe] 开始全量候选诊断: fnId=$fnId, manual=$manual, forceP2p=$forceP2p, forceDisabledGroups=$forceDisabledGroups');
     isProbing.value = true;
     _cancelToken = CancelToken();
 
@@ -754,6 +755,7 @@ class FnConnectionProbeService {
             _cancelToken!,
             forceP2p: forceP2p,
           );
+          DebugLogService.instance.add('[FnProbe] 全量诊断候选完成: ${result.description}, reachable=${result.isReachable}, error=${result.error}');
           await onCandidateCompleted?.call(result);
 
           if (result.isReachable && index < bestIndex) {
@@ -814,6 +816,7 @@ class FnConnectionProbeService {
       if (!shouldKeepP2p) {
         await p2p.stop(preserveDiagnostics: true);
       }
+      DebugLogService.instance.add('[FnProbe] 全量候选诊断结束');
       manualProbeInProgress = false;
       isProbing.value = false;
       _cancelToken = null;
