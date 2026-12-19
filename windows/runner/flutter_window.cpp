@@ -129,7 +129,7 @@ bool FlutterWindow::OnCreate() {
 
 void FlutterWindow::OnDestroy() {
 #ifndef NDEBUG
-  std::fprintf(stderr, "[Win32Exit] FlutterWindow::OnDestroy begin tick=%llu\\n",
+  std::fprintf(stderr, "[Win32Exit] FlutterWindow::OnDestroy begin tick=%llu\n",
                GetTickCount64());
   std::fflush(stderr);
 #endif
@@ -137,7 +137,7 @@ void FlutterWindow::OnDestroy() {
     flutter_controller_ = nullptr;
   }
 #ifndef NDEBUG
-  std::fprintf(stderr, "[Win32Exit] FlutterWindow::OnDestroy end tick=%llu\\n",
+  std::fprintf(stderr, "[Win32Exit] FlutterWindow::OnDestroy end tick=%llu\n",
                GetTickCount64());
   std::fflush(stderr);
 #endif
@@ -152,7 +152,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
 #ifndef NDEBUG
   if (message == WM_CLOSE || message == WM_DESTROY || message == WM_NCDESTROY) {
     std::fprintf(stderr, "[Win32Exit] FlutterWindow::MessageHandler enter "
-                         "message=0x%04X tick=%llu\\n",
+                         "message=0x%04X tick=%llu\n",
                  message, GetTickCount64());
     std::fflush(stderr);
   }
@@ -167,7 +167,7 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       if (message == WM_CLOSE || message == WM_DESTROY ||
           message == WM_NCDESTROY) {
         std::fprintf(stderr, "[Win32Exit] Flutter handled message=0x%04X "
-                             "tick=%llu\\n",
+                             "tick=%llu\n",
                      message, GetTickCount64());
         std::fflush(stderr);
       }
