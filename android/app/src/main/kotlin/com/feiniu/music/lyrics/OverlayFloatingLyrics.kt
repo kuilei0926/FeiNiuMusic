@@ -2,7 +2,10 @@ package com.feiniu.music.lyrics
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -17,8 +20,55 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.view.View
 
 data class FloatingLyricWord(val text: String, val startMs: Long, val endMs: Long)
+
+private class FloatingLockIconView(context: Context) : View(context) {
+    var locked: Boolean = false
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = 2.2f * resources.displayMetrics.density
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val density = resources.displayMetrics.density
+        val cx = width / 2f
+        val cy = height / 2f
+        val body = RectF(cx - 7f * density, cy - 1f * density, cx + 7f * density, cy + 9f * density)
+        canvas.drawRoundRect(body, 1.5f * density, 1.5f * density, paint)
+        val shackle = RectF(
+            cx - 4.5f * density + if (locked) 0f else 2.5f * density,
+            cy - 9f * density,
+            cx + 4.5f * density + if (locked) 0f else 2.5f * density,
+            cy + 2f * density
+        )
+        val path = android.graphics.Path().apply {
+            if (locked) {
+                moveTo(shackle.left, cy + 1f * density)
+                lineTo(shackle.left, shackle.top + 5f * density)
+                quadTo(shackle.left, shackle.top, cx, shackle.top)
+                quadTo(shackle.right, shackle.top, shackle.right, shackle.top + 5f * density)
+                lineTo(shackle.right, cy + 1f * density)
+            } else {
+                moveTo(shackle.left, cy + 1f * density)
+                lineTo(shackle.left, shackle.top + 5f * density)
+                quadTo(shackle.left, shackle.top, cx, shackle.top)
+                quadTo(shackle.right, shackle.top, shackle.right, shackle.top + 5f * density)
+            }
+        }
+        canvas.drawPath(path, paint)
+    }
+}
 
 /**
  * 系统级歌词悬浮窗。解锁时显示半透明操作底板并允许拖动；锁定时背景透明且隐藏操作按钮。
@@ -29,7 +79,7 @@ class OverlayFloatingLyrics(private val context: Context) {
     private var root: LinearLayout? = null
     private var currentView: TextView? = null
     private var nextView: TextView? = null
-    private var lockView: TextView? = null
+    private var lockView: FloatingLockIconView? = null
     private var closeView: TextView? = null
     private var isLocked = prefs.getBoolean("locked", false)
     private var controlsVisible = !isLocked
@@ -90,8 +140,7 @@ class OverlayFloatingLyrics(private val context: Context) {
     }
 
     private fun updateLockIcon() {
-        lockView?.text = if (isLocked) "▣" else "▢"
-        lockView?.setTextColor(Color.WHITE)
+        lockView?.locked = isLocked
         lockView?.contentDescription = if (isLocked) "解锁歌词悬浮窗" else "锁定歌词悬浮窗"
     }
 
@@ -130,10 +179,8 @@ class OverlayFloatingLyrics(private val context: Context) {
             ellipsize = android.text.TextUtils.TruncateAt.END
             setShadowLayer(dp(3).toFloat(), 0f, dp(1).toFloat(), 0xCC000000.toInt())
         }
-        val lock = TextView(context).apply {
-            textSize = 19f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+        val lock = FloatingLockIconView(context).apply {
+            contentDescription = "锁定歌词悬浮窗"
             setPadding(dp(6), dp(4), dp(2), dp(4))
             setOnClickListener {
                 isLocked = !isLocked
