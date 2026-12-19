@@ -221,6 +221,85 @@ void main() {
     expect(logs, isEmpty);
   });
 
+  test('Windows 托盘退出先收起界面，等待播放器清理后再销毁窗口', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    await DesktopTrayService.init();
+    final cleanup = Completer<void>();
+    var cleanupCalls = 0;
+    DesktopTrayService.configureExitForTest(
+      prepareForExit: () {
+        cleanupCalls++;
+        return cleanup.future;
+      },
+    );
+    calls.clear();
+    final quit = MenuItem(key: 'quit');
+
+    DesktopTrayService.instance.onTrayMenuItemClick(quit);
+    DesktopTrayService.instance.onTrayMenuItemClick(quit);
+    await pumpEventQueue();
+
+    expect(cleanupCalls, 1);
+    expect(visible, isFalse);
+    expect(calls, ['window.hide', 'tray.destroy']);
+    expect(windowCalls.map((call) => call.method), isNot(contains('destroy')));
+
+    cleanup.complete();
+    await pumpEventQueue();
+
+    expect(calls, ['window.hide', 'tray.destroy', 'window.destroy']);
+    expect(windowCalls.where((call) => call.method == 'destroy'), hasLength(1));
+  });
+
+  test('Windows 播放器清理失败后仍继续销毁窗口', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    await DesktopTrayService.init();
+    DesktopTrayService.configureExitForTest(
+      prepareForExit: () async => throw StateError('dispose failed'),
+    );
+
+    DesktopTrayService.instance.onTrayMenuItemClick(MenuItem(key: 'quit'));
+    await pumpEventQueue();
+
+    expect(visible, isFalse);
+    expect(windowCalls.last.method, 'destroy');
+    expect(logs.join('\n'), contains('dispose failed'));
+  });
+
+  test('Windows 播放器清理超时后仍销毁窗口', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    await DesktopTrayService.init();
+    final neverCompletes = Completer<void>();
+    DesktopTrayService.configureExitForTest(
+      prepareForExit: () => neverCompletes.future,
+      cleanupTimeout: const Duration(milliseconds: 20),
+    );
+
+    DesktopTrayService.instance.onTrayMenuItemClick(MenuItem(key: 'quit'));
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    await pumpEventQueue();
+
+    expect(visible, isFalse);
+    expect(windowCalls.last.method, 'destroy');
+    expect(logs.join('\n'), contains('TimeoutException'));
+  });
+
+  test('Linux 托盘退出继续由原生侧负责播放器清理', () async {
+    await DesktopTrayService.init();
+    var cleanupCalls = 0;
+    DesktopTrayService.configureExitForTest(
+      prepareForExit: () async {
+        cleanupCalls++;
+      },
+    );
+
+    DesktopTrayService.instance.onTrayMenuItemClick(MenuItem(key: 'quit'));
+    await pumpEventQueue();
+
+    expect(cleanupCalls, 0);
+    expect(windowCalls.last.method, 'destroy');
+  });
+
   for (final method in ['setIcon', 'setContextMenu']) {
     test('Linux $method 失败时保持可关闭且不隐藏窗口', () async {
       failingTrayMethod = method;
