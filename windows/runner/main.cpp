@@ -45,7 +45,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
 
 #ifndef NDEBUG
-  std::fprintf(stderr, "[Win32Exit] messageLoop ended result=%ld tick=%llu\n", msg.message, GetTickCount64());
+  std::fprintf(stderr, "[Win32Exit] messageLoop ended result=%u tick=%llu\n", msg.message, GetTickCount64());
   std::fflush(stderr);
 #endif
   ::CoUninitialize();
