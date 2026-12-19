@@ -245,7 +245,35 @@ class DesktopTrayService with WindowListener, TrayListener {
   }
 
   Future<void> _quit() async {
-    await _destroyTray();
-    await WindowManager.instance.destroy();
+    final total = Stopwatch()..start();
+    var stage = Stopwatch()..start();
+
+    try {
+      await _destroyTray();
+      if (kDebugMode) {
+        debugPrint(
+          'DesktopTrayService: quit stage=destroyTray '
+          'elapsed=${stage.elapsedMilliseconds}ms',
+        );
+      }
+
+      stage = Stopwatch()..start();
+      await WindowManager.instance.destroy();
+      if (kDebugMode) {
+        debugPrint(
+          'DesktopTrayService: quit stage=windowDestroy '
+          'elapsed=${stage.elapsedMilliseconds}ms '
+          'total=${total.elapsedMilliseconds}ms',
+        );
+      }
+    } catch (error, stackTrace) {
+      if (kDebugMode) {
+        debugPrint(
+          'DesktopTrayService: quit failed '
+          'elapsed=${total.elapsedMilliseconds}ms: $error\\n$stackTrace',
+        );
+      }
+      rethrow;
+    }
   }
 }
