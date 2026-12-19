@@ -295,26 +295,48 @@ class FnAutoReconnectService with WidgetsBindingObserver {
       // 避免每次断连都全量重探所有候选（尤其最慢的中继）。缓存失效自动
       // 回退完整探测。
       final cache = AppFnConnectionSettings.cachedConnection;
+      ConnectionProbeResult? appliedResult;
       final result = await FnConnectionProbeService.instance.probeSmart(
         fnId: fnId,
         cachedUrl: cache?.url,
         cachedIsRelay: cache?.isRelay ?? false,
         cachedIsP2p: AppFnConnectionSettings.lastIsP2p,
+        onRouteSelected: (route) async {
+          if (!_isCurrentReconnect(fnId, generation)) return;
+          // 首条可用链路立即接管连接；后续更高优先级链路成功时再次升级。
+          try {
+            await _applyProbeResult(
+              fnId,
+              route,
+              shouldApply: () => _isCurrentReconnect(fnId, generation),
+            );
+            appliedResult = route;
+          } catch (e) {
+            if (kDebugMode) {
+              debugPrint('[AutoReconnect] Failed to apply candidate route: $e');
+            }
+          }
+        },
       );
 
       if (!_isCurrentReconnect(fnId, generation)) return;
 
       if (kDebugMode) {
         debugPrint(
-          '[AutoReconnect] Reconnect succeeded: ${result.serverUrl} (${result.probeMethod})',
+          '[AutoReconnect] Reconnect selected: ${result.serverUrl} (${result.probeMethod})',
         );
       }
 
-      await _applyProbeResult(
-        fnId,
-        result,
-        shouldApply: () => _isCurrentReconnect(fnId, generation),
-      );
+      // 若缓存命中（或回调未触发）则在这里应用；已由回调应用的最终链路不重复写入。
+      if (appliedResult?.serverUrl != result.serverUrl ||
+          appliedResult?.isRelay != result.isRelay ||
+          appliedResult?.isP2p != result.isP2p) {
+        await _applyProbeResult(
+          fnId,
+          result,
+          shouldApply: () => _isCurrentReconnect(fnId, generation),
+        );
+      }
     } catch (e) {
       if (_isCurrentReconnect(fnId, generation)) {
         if (kDebugMode) {
