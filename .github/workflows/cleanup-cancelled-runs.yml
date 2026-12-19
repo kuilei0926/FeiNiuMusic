@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       retention_days:
-        description: '保留最近多少天的已取消任务（1-365）'
+        description: '保留最近多少天的已取消任务（0 表示不限制时间，清理全部历史记录）'
         required: true
         default: '7'
         type: string
@@ -32,17 +32,22 @@ jobs:
         run: |
           set -euo pipefail
 
-          if ! [[ "$RETENTION_DAYS" =~ ^[0-9]+$ ]] || [ "$RETENTION_DAYS" -lt 1 ] || [ "$RETENTION_DAYS" -gt 365 ]; then
-            echo "::error::保留天数必须是 1 到 365 之间的整数。"
+          if ! [[ "$RETENTION_DAYS" =~ ^[0-9]+$ ]] || [ "$RETENTION_DAYS" -gt 365 ]; then
+            echo "::error::保留天数必须是 0 到 365 之间的整数，0 表示不限制时间。"
             exit 1
           fi
 
           api="repos/$REPOSITORY"
-          cutoff_epoch=$(date -u -d "$RETENTION_DAYS days ago" +%s)
+          if [ "$RETENTION_DAYS" -eq 0 ]; then
+            cutoff_epoch=0
+            echo "清理范围：所有工作流中全部历史的已取消运行记录。"
+          else
+            cutoff_epoch=$(date -u -d "$RETENTION_DAYS days ago" +%s)
+            echo "清理范围：所有工作流中，已取消且创建时间早于 $RETENTION_DAYS 天的运行记录。"
+          fi
+
           deleted=0
           skipped=0
-
-          echo "清理范围：所有工作流中，已取消且创建时间早于 $RETENTION_DAYS 天的运行记录。"
 
           runs=$(gh api --paginate "$api/actions/runs?per_page=100&status=completed" --jq '
             .workflow_runs[]
@@ -55,7 +60,7 @@ jobs:
             [ -n "${run_id:-}" ] || continue
 
             created_epoch=$(date -u -d "$created_at" +%s)
-            if [ "$created_epoch" -ge "$cutoff_epoch" ]; then
+            if [ "$RETENTION_DAYS" -ne 0 ] && [ "$created_epoch" -ge "$cutoff_epoch" ]; then
               skipped=$((skipped + 1))
               continue
             fi
