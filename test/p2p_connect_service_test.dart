@@ -101,7 +101,8 @@ void main() {
 
       runtime.onStart = (_) async => _url;
       runtime.onStatus = () async => _connected;
-      expect(await service.connect('device'), _url);
+      // 自动探测达到一次失败上限后，只允许用户主动重试。
+      expect(await service.connect('device', force: true), _url);
       expect(service.diagnostics.value.connected, isTrue);
       expect(service.diagnostics.value.error, isNull);
       await service.stop();
