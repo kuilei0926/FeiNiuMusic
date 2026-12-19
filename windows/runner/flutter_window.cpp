@@ -6,6 +6,7 @@
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <optional>
 #include <vector>
 
@@ -127,9 +128,19 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+#ifndef NDEBUG
+  std::fprintf(stderr, "[Win32Exit] FlutterWindow::OnDestroy begin tick=%llu\\n",
+               GetTickCount64());
+  std::fflush(stderr);
+#endif
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
+#ifndef NDEBUG
+  std::fprintf(stderr, "[Win32Exit] FlutterWindow::OnDestroy end tick=%llu\\n",
+               GetTickCount64());
+  std::fflush(stderr);
+#endif
 
   Win32Window::OnDestroy();
 }
@@ -138,12 +149,29 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+#ifndef NDEBUG
+  if (message == WM_CLOSE || message == WM_DESTROY || message == WM_NCDESTROY) {
+    std::fprintf(stderr, "[Win32Exit] FlutterWindow::MessageHandler enter "
+                         "message=0x%04X tick=%llu\\n",
+                 message, GetTickCount64());
+    std::fflush(stderr);
+  }
+#endif
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =
         flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam,
                                                       lparam);
     if (result) {
+#ifndef NDEBUG
+      if (message == WM_CLOSE || message == WM_DESTROY ||
+          message == WM_NCDESTROY) {
+        std::fprintf(stderr, "[Win32Exit] Flutter handled message=0x%04X "
+                             "tick=%llu\\n",
+                     message, GetTickCount64());
+        std::fflush(stderr);
+      }
+#endif
       return *result;
     }
   }
