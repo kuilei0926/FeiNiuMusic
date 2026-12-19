@@ -526,6 +526,7 @@ jobs:
           prerelease: ${{ inputs.is_preview }}
           make_latest: ${{ inputs.is_preview && 'false' || 'true' }}
           overwrite_files: true
+          append_body: ${{ inputs.is_preview }}
           body_path: release_notes.txt
           files: |
             android-artifact/FeiNiuMusic-v*.apk
