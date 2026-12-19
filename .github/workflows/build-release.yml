@@ -154,7 +154,7 @@ jobs:
       - name: Prepare latest P2P core
         run: |
           dart run tool/fetch_p2p_core.dart --target android --arch arm64
-          if [[ "$BUILD_TARGETS" == "all" || "$BUILD_TARGETS" == *"android,"* || "$BUILD_TARGETS" == *",android"* ]]; then
+          if [[ "$BUILD_TARGETS" == "all" || ",$BUILD_TARGETS," == *",android,"* ]]; then
             dart run tool/fetch_p2p_core.dart --target android --arch arm
             dart run tool/fetch_p2p_core.dart --target android --arch amd64
           fi
@@ -188,7 +188,7 @@ jobs:
           SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       - name: Build Android armeabi-v7a APK
-        if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(inputs.build_targets, 'android,') || startsWith(inputs.build_targets, 'android') }}
+        if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',android,') }}
         run: |
           flutter build apk --release --split-per-abi --target-platform android-arm --android-project-arg p2pAndroidAbis=armeabi-v7a --build-name "$VERSION" --build-number "${{ needs.prepare.outputs.build_number }}"
           mv build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk FeiNiuMusic-v${VERSION}-Android-armeabi-v7a.apk
@@ -198,7 +198,7 @@ jobs:
           SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
       - name: Build Android x86_64 APK
-        if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(inputs.build_targets, 'android,') || startsWith(inputs.build_targets, 'android') }}
+        if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',android,') }}
         run: |
           flutter build apk --release --split-per-abi --target-platform android-x64 --android-project-arg p2pAndroidAbis=x86_64 --build-name "$VERSION" --build-number "${{ needs.prepare.outputs.build_number }}"
           mv build/app/outputs/flutter-apk/app-x86_64-release.apk FeiNiuMusic-v${VERSION}-Android-x86_64.apk
@@ -220,7 +220,7 @@ jobs:
             echo "Verified $apk contains P2P core for $abi"
           }
           verify_p2p "FeiNiuMusic-v${VERSION}-Android-arm64-v8a.apk" "arm64-v8a"
-          if [[ "$BUILD_TARGETS" == "all" || "$BUILD_TARGETS" == *"android,"* || "$BUILD_TARGETS" == *",android"* ]]; then
+          if [[ "$BUILD_TARGETS" == "all" || ",$BUILD_TARGETS," == *",android,"* ]]; then
             verify_p2p "FeiNiuMusic-v${VERSION}-Android-armeabi-v7a.apk" "armeabi-v7a"
             verify_p2p "FeiNiuMusic-v${VERSION}-Android-x86_64.apk" "x86_64"
           fi
@@ -229,17 +229,19 @@ jobs:
       # 2) 汽水音乐兼容包（非官方）：applicationId 覆盖为 com.luna.music，仅 arm64。
       #    用于鸿蒙 4/6、iQOO、VIVO 的播控中心显示汽水音乐控制（见 README 声明）。
       #    media_kit 媒体库（否则包体会大 ~13MB）。
-      - if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(inputs.build_targets, 'android,') || startsWith(inputs.build_targets, 'android') }}
+      - if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',android,') }}
         run: flutter build apk --release --split-per-abi --build-name "$VERSION" --build-number "${{ needs.prepare.outputs.build_number }}" --target-platform android-arm64 --android-project-arg applicationIdOverride=com.luna.music
         env:
           SIGNING_STORE_FILE: release.keystore
           SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-      - run: |
+      - if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',android,') }}
+        run: |
           mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
              FeiNiuMusic-v${VERSION}-Android-z-luna-arm64-v8a.apk
       - name: Verify P2P core in Android compatibility APK
+        if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',android,') }}
         shell: bash
         run: |
           unzip -Z1 "FeiNiuMusic-v${VERSION}-Android-z-luna-arm64-v8a.apk" \
