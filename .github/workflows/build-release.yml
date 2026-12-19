@@ -294,11 +294,10 @@ jobs:
             echo "未找到 FnMusicEnhance 的 fpk release 产物，跳过配套应用"
             exit 0
           fi
-          # 保留配套 release 的原始文件名（含配套自身版本号，而非本 App 版本）
+          # 保留配套 release 的原始文件名，不追加飞牛音乐的 CI 编号
           FPK_NAME=$(basename "$FPK_URL")
-          FPK_NAME="${FPK_NAME%.fpk}-CI${{ needs.prepare.outputs.ci_number }}.fpk"
           if [ -z "$FPK_NAME" ] || [ "${FPK_NAME%.fpk}" = "$FPK_NAME" ]; then
-            FPK_NAME="FnMusicEnhance-${VERSION}-CI${{ needs.prepare.outputs.ci_number }}.fpk"
+            FPK_NAME="FnMusicEnhance-${VERSION}.fpk"
           fi
           echo "下载: $FPK_URL"
           echo "保存为: $FPK_NAME"
@@ -585,26 +584,56 @@ jobs:
         run: |
           git tag -f preview "$GITHUB_SHA"
           git push origin refs/tags/preview --force
-      - name: 清理上一次 Release 安装包
+      - name: 清理本次构建平台的旧安装包
         env:
           GH_TOKEN: ${{ github.token }}
           IS_PREVIEW: ${{ inputs.is_preview }}
           RELEASE_VERSION: ${{ env.VERSION }}
+          BUILD_TARGETS: ${{ inputs.build_targets || 'all' }}
         run: |
           if [ "$IS_PREVIEW" = "true" ]; then
             RELEASE_TAG="preview"
           else
             RELEASE_TAG="v$RELEASE_VERSION"
           fi
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | while IFS= read -r asset; do
-              case "$asset" in
-                FeiNiuMusic-v*|FnMusicEnhance-*.fpk)
-                  gh release delete-asset "$RELEASE_TAG" "$asset" --yes
-                  ;;
-              esac
-            done
+
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release $RELEASE_TAG 不存在，跳过旧资产清理"
+            exit 0
           fi
+
+          gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | while IFS= read -r asset; do
+            remove=false
+
+            case "$asset" in
+              FeiNiuMusic-v*-Windows.zip)
+                [[ "$BUILD_TARGETS" == "all" || ",$BUILD_TARGETS," == *",windows,"* ]] && remove=true
+                ;;
+              FeiNiuMusic-v*-Linux-x64.tar.gz)
+                [[ "$BUILD_TARGETS" == "all" || ",$BUILD_TARGETS," == *",linux,"* ]] && remove=true
+                ;;
+              FeiNiuMusic-v*-MacOS.zip|FeiNiuMusic-v*-MacOS.dmg)
+                [[ "$BUILD_TARGETS" == "all" || ",$BUILD_TARGETS," == *",macos,"* ]] && remove=true
+                ;;
+              FeiNiuMusic-v*-iOS-unsigned.ipa)
+                [[ "$BUILD_TARGETS" == "all" || ",$BUILD_TARGETS," == *",ios,"* ]] && remove=true
+                ;;
+              FeiNiuMusic-v*-Android-arm64-v8a.apk)
+                [[ "$BUILD_TARGETS" == "all" || "$BUILD_TARGETS" == "android" || ",$BUILD_TARGETS," == *",android-arm64,"* ]] && remove=true
+                ;;
+              FeiNiuMusic-v*.apk)
+                [[ "$BUILD_TARGETS" == "all" || ",$BUILD_TARGETS," == *",android,"* ]] && remove=true
+                ;;
+              FnMusicEnhance-*.fpk)
+                [[ "$BUILD_TARGETS" == "all" || ",$BUILD_TARGETS," == *",android,"* ]] && remove=true
+                ;;
+            esac
+
+            if [ "$remove" = "true" ]; then
+              echo "删除旧资产：$asset"
+              gh release delete-asset "$RELEASE_TAG" "$asset" --yes
+            fi
+          done
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.is_preview && 'preview' || format('v{0}', env.VERSION) }}
