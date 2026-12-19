@@ -50,6 +50,28 @@ jobs:
       ci_number: ${{ steps.version.outputs.ci_number }}
       build_time: ${{ steps.version.outputs.build_time }}
     steps:
+      - name: Validate selected build targets
+        env:
+          BUILD_TARGETS: ${{ inputs.build_targets || 'all' }}
+        run: |
+          set -euo pipefail
+          if [ "$BUILD_TARGETS" = "all" ]; then
+            exit 0
+          fi
+          IFS=',' read -ra targets <<< "$BUILD_TARGETS"
+          for target in "${targets[@]}"; do
+            case "$target" in
+              android-arm64|android|windows|linux|macos|ios) ;;
+              *)
+                echo "::error::不支持的构建平台：$target"
+                exit 1
+                ;;
+            esac
+          done
+          if [ "${#targets[@]}" -eq 0 ]; then
+            echo "::error::至少选择一个构建平台。"
+            exit 1
+          fi
       - id: version
         run: |
           echo "build_number=$(date +%s)" >> "$GITHUB_OUTPUT"
@@ -549,6 +571,18 @@ jobs:
         with:
           name: ios-build
           path: ios-artifact/
+      - name: 清理预览版旧平台产物
+        if: inputs.is_preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          assets=$(gh release view preview --json assets --jq '.assets[].name' 2>/dev/null || true)
+          while IFS= read -r asset; do
+            [ -n "$asset" ] || continue
+            echo "删除旧预览产物：$asset"
+            gh release delete-asset preview "$asset" --yes
+          done <<< "$assets"
       - name: 更新预览版标签到当前提交
         if: inputs.is_preview
         env:
