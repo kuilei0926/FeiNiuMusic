@@ -40,10 +40,12 @@ jobs:
           api="repos/$REPOSITORY"
           end_date=$(date -u +%F)
           if [ "$RETENTION_DAYS" -eq 0 ]; then
+            cutoff_epoch=0
             start_date="2000-01-01"
             echo "清理范围：所有工作流中全部历史的已取消运行记录（按创建日期分段扫描）。"
           else
-            start_date=$(date -u -d "$RETENTION_DAYS days ago" +%F)
+            cutoff_epoch=$(date -u -d "$RETENTION_DAYS days ago" +%s)
+            start_date=$(date -u -d "@$cutoff_epoch" +%F)
             echo "清理范围：所有工作流中，创建时间早于 $RETENTION_DAYS 天的已取消运行记录。"
           fi
 
@@ -66,6 +68,11 @@ jobs:
             while IFS=$'\t' read -r run_id created_at workflow_name run_url; do
               [ -n "${run_id:-}" ] || continue
               scanned=$((scanned + 1))
+              created_epoch=$(date -u -d "$created_at" +%s)
+              if [ "$RETENTION_DAYS" -ne 0 ] && [ "$created_epoch" -ge "$cutoff_epoch" ]; then
+                skipped=$((skipped + 1))
+                continue
+              fi
 
               echo "删除已取消任务：$workflow_name | run=$run_id | created=$created_at | $run_url"
               gh api -X DELETE "$api/actions/runs/$run_id" >/dev/null
@@ -96,4 +103,4 @@ jobs:
             month_start=$(date -u -d "$month_start +1 month" +%Y-%m-01)
           done
 
-          echo "清理完成：扫描 $scanned 条已取消记录，删除 $deleted 条。"
+          echo "清理完成：扫描 $scanned 条已取消记录，删除 $deleted 条，保留 $skipped 条未达到清理期限的记录。"
