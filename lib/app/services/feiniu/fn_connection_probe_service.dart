@@ -699,6 +699,7 @@ class FnConnectionProbeService {
     bool forceDisabledGroups = false,
     bool forceP2p = false,
     bool manual = false,
+    FutureOr<void> Function(ProbeCandidateResult result)? onCandidateCompleted,
   }) async {
     if (isProbing.value) {
       throw Exception('探测正在进行中，请等待完成');
@@ -726,9 +727,15 @@ class FnConnectionProbeService {
 
       // 并行探测所有候选（默认所有候选中继模式共 4 条以上，并行可加速）
       final results = await Future.wait(
-        candidates.map(
-          (c) => _tryAddressWithDetail(c, _cancelToken!, forceP2p: forceP2p),
-        ),
+        candidates.map((candidate) async {
+          final result = await _tryAddressWithDetail(
+            candidate,
+            _cancelToken!,
+            forceP2p: forceP2p,
+          );
+          await onCandidateCompleted?.call(result);
+          return result;
+        }),
       );
 
       final selected = selectProbeCandidateAfterTest(
