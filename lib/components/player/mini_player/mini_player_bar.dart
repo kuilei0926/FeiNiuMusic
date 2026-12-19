@@ -6,8 +6,10 @@ import '../../../app/services/lyrics/lyrics_service.dart';
 import '../../../app/services/player_service.dart';
 import '../../../app/router/app_router.dart';
 import '../../../app/state/settings_state.dart';
+import '../../../app/state/settings_layout_state.dart';
 import '../../../app/state/song_state.dart';
 import '../../player/lyric_preview.dart';
+import '../../focus/tv_focusable.dart';
 import '../../../pages/player/player_page.dart';
 import '../../../pages/player/widgets/player_bottom_panel.dart';
 import '../vinyl_disc.dart';
@@ -675,9 +677,14 @@ class _SwipeableInfoState extends State<_SwipeableInfo>
     );
 
     return ClipRect(
-      child: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTap: widget.onOpenPlayer,
+      child: TvFocusable(
+        enabled: AppLayoutSettings.tvMode.value && widget.onOpenPlayer != null,
+        allowDescendants: true,
+        borderRadius: BorderRadius.circular(18),
+        onActivate: widget.onOpenPlayer,
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onTap: widget.onOpenPlayer,
         onHorizontalDragUpdate: (details) {
           if (!hasSong) return;
           setState(() {
@@ -798,6 +805,7 @@ class _SwipeableInfoState extends State<_SwipeableInfo>
             artworkGap: widget.artworkGap,
             desktopTypography: widget.desktopTypography,
             titleOverride: widget.titleOverride,
+          ),
           ),
         ),
       ),

@@ -22,8 +22,10 @@ import '../../app/services/song_match/song_match_scorer.dart';
 import '../../app/services/song_match/song_match_service.dart';
 import '../../app/state/settings_lyric_companion.dart';
 import '../../app/state/song_state.dart';
+import '../../app/state/settings_layout_state.dart';
 import '../../app/router/app_router.dart';
 import '../../components/index.dart';
+import '../../components/focus/tv_focusable.dart';
 
 /// 歌曲信息编辑页。
 ///
@@ -1476,15 +1478,25 @@ class _SongEditPageState extends State<SongEditPage> {
         Positioned(
           top: -3,
           right: -3,
-          child: GestureDetector(
-            onTap: () {
+          child: TvFocusable(
+            enabled: AppLayoutSettings.tvMode.value,
+            borderRadius: BorderRadius.circular(12),
+            onActivate: () {
               setState(() {
                 _artists = _artists
                     .where((a) => a.guid != artist.guid)
                     .toList();
               });
             },
-            child: Container(
+            child: GestureDetector(
+              onTap: () {
+                setState(() {
+                  _artists = _artists
+                      .where((a) => a.guid != artist.guid)
+                      .toList();
+                });
+              },
+              child: Container(
               width: 18,
               height: 18,
               decoration: BoxDecoration(
@@ -1500,6 +1512,7 @@ class _SongEditPageState extends State<SongEditPage> {
                 Icons.close_rounded,
                 size: 12,
                 color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           ),

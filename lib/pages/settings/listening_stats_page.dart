@@ -9,7 +9,9 @@ import '../../app/services/feiniu/api_client.dart';
 import '../../app/services/player_service.dart';
 import '../../app/services/stats_service.dart';
 import '../../app/state/song_state.dart';
+import '../../app/state/settings_layout_state.dart';
 import '../../components/common/artwork_widget.dart';
+import '../../components/focus/tv_focusable.dart';
 import '../../components/common/setting_widgets.dart';
 import '../../components/layout/base/app_page_scaffold.dart';
 import '../../components/layout/base/app_top_bar.dart';
@@ -580,25 +582,30 @@ class _SegmentedToggle extends StatelessWidget {
         children: List.generate(options.length, (i) {
           final selected = i == selectedIndex;
           return Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onChanged(i),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(vertical: 7),
-                decoration: BoxDecoration(
-                  color: selected ? scheme.primary : Colors.transparent,
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Text(
-                  options[i],
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: selected
-                        ? scheme.onPrimary
-                        : scheme.onSurfaceVariant,
+            child: TvFocusable(
+              enabled: AppLayoutSettings.tvMode.value,
+              borderRadius: BorderRadius.circular(9),
+              onActivate: () => onChanged(i),
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onChanged(i),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  decoration: BoxDecoration(
+                    color: selected ? scheme.primary : Colors.transparent,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Text(
+                    options[i],
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: selected
+                          ? scheme.onPrimary
+                          : scheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ),
@@ -693,34 +700,48 @@ class _TrendBarChartState extends State<_TrendBarChart> {
               final barHeight = 4 + frac * (chartHeight - 8);
               final isFocused = i == focusIndex;
               return Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => setState(() => _selected = i),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Container(
-                          height: barHeight,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(6),
-                            border: isFocused ? Border.all(color: scheme.primary, width: 1.5) : null,
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: (b.highlight || isFocused)
-                                  ? [scheme.primary, scheme.primary.withValues(alpha: 0.7)]
-                                  : [scheme.primary.withValues(alpha: 0.5), scheme.primary.withValues(alpha: 0.25)],
+                child: TvFocusable(
+                  enabled: AppLayoutSettings.tvMode.value,
+                  borderRadius: BorderRadius.circular(6),
+                  onActivate: () => setState(() => _selected = i),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() => _selected = i),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Container(
+                            height: barHeight,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(6),
+                              border: isFocused
+                                  ? Border.all(color: scheme.primary, width: 1.5)
+                                  : null,
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: (b.highlight || isFocused)
+                                    ? [
+                                        scheme.primary,
+                                        scheme.primary.withValues(alpha: 0.7),
+                                      ]
+                                    : [
+                                        scheme.primary.withValues(alpha: 0.5),
+                                        scheme.primary.withValues(alpha: 0.25),
+                                      ],
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
               );
             }),
+
           ),
         ),
         const SizedBox(height: 4),

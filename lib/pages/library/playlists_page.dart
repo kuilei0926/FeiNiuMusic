@@ -28,6 +28,7 @@ import '../../app/utils/image_crop_helper.dart';
 import '../../app/utils/primary_tab_refresh_mixin.dart';
 import '../../app/theme/app_styles.dart';
 import '../../components/index.dart';
+import '../../components/focus/tv_focusable.dart';
 import '../library/library_detail_pages.dart';
 import '../songs/song_detail_sheet.dart';
 
@@ -478,6 +479,7 @@ class _PlaylistsPageState extends State<PlaylistsPage>
             mainAxisSize: MainAxisSize.min,
             children: [
               AppListTile(
+                autofocus: true,
                 leading: const Icon(Icons.refresh_rounded),
                 title: '刷新失效歌曲',
                 onTap: () {
@@ -2459,9 +2461,13 @@ class _PlaylistNameDialogState extends State<_PlaylistNameDialog> {
         children: [
           // 封面选择：默认随机封面（占位图），点击从本地相册选择并裁剪上传
           Center(
-            child: GestureDetector(
-              onTap: _pickCover,
-              child: Container(
+            child: TvFocusable(
+              enabled: AppLayoutSettings.tvMode.value,
+              borderRadius: BorderRadius.circular(16),
+              onActivate: _pickCover,
+              child: GestureDetector(
+                onTap: _pickCover,
+                child: Container(
                 width: 96,
                 height: 96,
                 decoration: BoxDecoration(
@@ -2502,12 +2508,14 @@ class _PlaylistNameDialogState extends State<_PlaylistNameDialog> {
                         ],
                       )
                     : _coverPlaceholder(),
+                ),
               ),
             ),
           ),
           const SizedBox(height: 16),
           TextField(
             controller: _controller,
+            autofocus: AppLayoutSettings.tvMode.value,
             decoration: const InputDecoration(
               hintText: '歌单名称',
               border: OutlineInputBorder(),

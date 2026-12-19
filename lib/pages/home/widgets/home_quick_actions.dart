@@ -4,6 +4,7 @@ import '../../../app/state/settings_state.dart';
 import '../../../app/state/song_state.dart';
 import '../../../app/theme/app_tokens.dart';
 import '../../../components/common/record_stack.dart';
+import '../../../components/focus/tv_focusable.dart';
 import 'home_glass_play_button.dart';
 
 /// 首页功能入口数据。
@@ -62,10 +63,17 @@ class _QuickActionTile extends StatelessWidget {
     final tokens = context.tokens;
     final scale = AppLayoutSettings.tvMode.value ? 1.25 : 1.0;
     final onPlay = action.onPlay;
-    return InkWell(
-      onTap: action.onTap,
+    return TvFocusable(
+      enabled: AppLayoutSettings.tvMode.value,
+      allowDescendants: true,
       borderRadius: BorderRadius.circular(AppRadius.sm),
-      child: Padding(
+      onActivate: action.onTap,
+      child: Focus(
+        canRequestFocus: false,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: action.onTap,
+          child: Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
         child: Row(
           children: [
@@ -104,7 +112,9 @@ class _QuickActionTile extends StatelessWidget {
               ),
             ),
           ],
+          ),
         ),
+      ),
       ),
     );
   }

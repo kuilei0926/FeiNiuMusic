@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_lyric/core/lyric_controller.dart';
 import 'package:flutter_lyric/core/lyric_style.dart';
 import 'package:flutter_lyric/widgets/lyric_view.dart' as fl;
@@ -9,8 +10,10 @@ import '../../../app/services/lyrics/lyrics_service.dart';
 import '../../../app/services/lyrics/lyrics_view_colors.dart';
 import '../../../app/services/player_service.dart';
 import '../../../app/state/settings_state.dart';
+import '../../../app/state/settings_layout_state.dart';
 import '../../../app/tv/tv_layout.dart';
 import '../../../components/index.dart';
+import '../../../components/focus/tv_focusable.dart';
 import '../widgets/player_bottom_panel.dart';
 import 'widgets/lyrics_actions_bar.dart';
 import 'widgets/lyrics_drag_to_seek.dart';
@@ -699,22 +702,35 @@ class _PlayerLyricsViewState extends State<PlayerLyricsView> with SignalsMixin {
                                       ),
                                       if (showDetails) const SizedBox(width: 8),
                                       if (showDetails && dragSeek)
-                                        GestureDetector(
-                                          behavior: HitTestBehavior.opaque,
-                                          onTap: () {
-                                            if (index < 0 ||
-                                                index >= m.lines.length) {
-                                              return;
+                                        Builder(
+                                          builder: (context) {
+                                            void seekToLine() {
+                                              if (index < 0 ||
+                                                  index >= m.lines.length) {
+                                                return;
+                                              }
+                                              final start = m.lines[index].start;
+                                              lyrics.controller.stopSelection();
+                                              player.seek(start);
                                             }
-                                            final start = m.lines[index].start;
-                                            lyrics.controller.stopSelection();
-                                            player.seek(start);
+
+                                            final button = GestureDetector(
+                                              behavior: HitTestBehavior.opaque,
+                                              onTap: seekToLine,
+                                              child: Icon(
+                                                Icons.play_arrow_rounded,
+                                                size: 32,
+                                                color: activeColor,
+                                              ),
+                                            );
+                                            return AppLayoutSettings.tvMode.value
+                                                ? TvFocusable(
+                                                    borderRadius: BorderRadius.circular(8),
+                                                    onActivate: seekToLine,
+                                                    child: button,
+                                                  )
+                                                : button;
                                           },
-                                          child: Icon(
-                                            Icons.play_arrow_rounded,
-                                            size: 32,
-                                            color: activeColor,
-                                          ),
                                         ),
                                     ],
                                   );
@@ -899,7 +915,7 @@ class _LyricsColorPickerDialogState extends State<_LyricsColorPickerDialog> {
               LayoutBuilder(
                 builder: (context, constraints) {
                   final size = constraints.maxWidth;
-                  return GestureDetector(
+                  final picker = GestureDetector(
                     onPanDown: (details) =>
                         _updateSaturationValue(details.localPosition, size),
                     onPanUpdate: (details) =>
@@ -938,6 +954,38 @@ class _LyricsColorPickerDialogState extends State<_LyricsColorPickerDialog> {
                         ),
                       ],
                     ),
+                  );
+                  if (!AppLayoutSettings.tvMode.value) return picker;
+                  return TvFocusable(
+                    borderRadius: BorderRadius.circular(8),
+                    onActivate: () {},
+                    onDirectionalKey: (key) {
+                      setState(() {
+                        _hsv = _hsv
+                            .withSaturation(
+                              (_hsv.saturation +
+                                      (key == LogicalKeyboardKey.arrowRight
+                                          ? 0.02
+                                          : key == LogicalKeyboardKey.arrowLeft
+                                              ? -0.02
+                                              : 0))
+                                  .clamp(0.0, 1.0)
+                                  .toDouble(),
+                            )
+                            .withValue(
+                              (_hsv.value +
+                                      (key == LogicalKeyboardKey.arrowUp
+                                          ? 0.02
+                                          : key == LogicalKeyboardKey.arrowDown
+                                              ? -0.02
+                                              : 0))
+                                  .clamp(0.0, 1.0)
+                                  .toDouble(),
+                            );
+                      });
+                      return true;
+                    },
+                    child: picker,
                   );
                 },
               ),
@@ -1035,7 +1083,7 @@ class _LyricsHueSliderState extends State<_LyricsHueSlider> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        return GestureDetector(
+        final slider = GestureDetector(
           behavior: HitTestBehavior.translucent,
           onPanDown: (details) => _updateValue(details.localPosition.dx, width),
           onPanUpdate: (details) =>
@@ -1084,6 +1132,22 @@ class _LyricsHueSliderState extends State<_LyricsHueSlider> {
               ],
             ),
           ),
+        );
+        if (!AppLayoutSettings.tvMode.value) return slider;
+        return TvFocusable(
+          borderRadius: BorderRadius.circular(8),
+          onActivate: () {},
+          onDirectionalKey: (key) {
+            final delta = key == LogicalKeyboardKey.arrowRight
+                ? 3.0
+                : key == LogicalKeyboardKey.arrowLeft
+                    ? -3.0
+                    : 0.0;
+            if (delta == 0) return false;
+            _updateValue((displayValue + delta) / 360 * width, width);
+            return true;
+          },
+          child: slider,
         );
       },
     );

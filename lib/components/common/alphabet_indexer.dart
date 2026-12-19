@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../app/state/settings_layout_state.dart';
+import '../focus/tv_focusable.dart';
 import 'package:lpinyin/lpinyin.dart';
 
 class IndexUtils {
@@ -56,7 +60,7 @@ class IndexUtils {
   }
 }
 
-class AlphabetIndexBar extends StatelessWidget {
+class AlphabetIndexBar extends StatefulWidget {
   final List<String> letters;
   final void Function(String letter) onLetterSelected;
 
@@ -67,31 +71,47 @@ class AlphabetIndexBar extends StatelessWidget {
   });
 
   @override
+  State<AlphabetIndexBar> createState() => _AlphabetIndexBarState();
+}
+
+class _AlphabetIndexBarState extends State<AlphabetIndexBar> {
+  int _selectedIndex = 0;
+
+  @override
+  void didUpdateWidget(covariant AlphabetIndexBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_selectedIndex >= widget.letters.length) {
+      _selectedIndex = widget.letters.isEmpty ? 0 : widget.letters.length - 1;
+    }
+  }
+
+  void _selectIndex(int index) {
+    if (widget.letters.isEmpty) return;
+    final next = index.clamp(0, widget.letters.length - 1).toInt();
+    setState(() => _selectedIndex = next);
+    widget.onLetterSelected(widget.letters[next]);
+  }
+
+  @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final itemHeight = letters.isEmpty
+        final itemHeight = widget.letters.isEmpty
             ? constraints.maxHeight
-            : (constraints.maxHeight / letters.length).clamp(12.0, 28.0);
+            : (constraints.maxHeight / widget.letters.length).clamp(12.0, 28.0);
         int indexFromDy(double dy) {
-          return (dy / itemHeight).floor().clamp(0, letters.length - 1);
+          return (dy / itemHeight).floor().clamp(0, widget.letters.length - 1).toInt();
         }
 
-        return GestureDetector(
+        final indexBar = GestureDetector(
           behavior: HitTestBehavior.translucent,
-          onPanDown: (details) {
-            final idx = indexFromDy(details.localPosition.dy);
-            onLetterSelected(letters[idx]);
-          },
-          onPanUpdate: (details) {
-            final idx = indexFromDy(details.localPosition.dy);
-            onLetterSelected(letters[idx]);
-          },
+          onPanDown: (details) => _selectIndex(indexFromDy(details.localPosition.dy)),
+          onPanUpdate: (details) => _selectIndex(indexFromDy(details.localPosition.dy)),
           child: SizedBox(
             width: 24,
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: letters
+              children: widget.letters
                   .map(
                     (letter) => SizedBox(
                       height: itemHeight,
@@ -106,6 +126,28 @@ class AlphabetIndexBar extends StatelessWidget {
                   .toList(),
             ),
           ),
+        );
+
+        return TvFocusable(
+          enabled: AppLayoutSettings.tvMode.value && widget.letters.isNotEmpty,
+          borderRadius: BorderRadius.circular(8),
+          onActivate: () {
+            if (widget.letters.isNotEmpty) {
+              widget.onLetterSelected(widget.letters[_selectedIndex]);
+            }
+          },
+          onDirectionalKey: (key) {
+            if (key == LogicalKeyboardKey.arrowUp) {
+              _selectIndex(_selectedIndex - 1);
+              return true;
+            }
+            if (key == LogicalKeyboardKey.arrowDown) {
+              _selectIndex(_selectedIndex + 1);
+              return true;
+            }
+            return false;
+          },
+          child: indexBar,
         );
       },
     );

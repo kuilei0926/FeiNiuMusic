@@ -17,6 +17,7 @@ import '../../app/router/app_router.dart';
 import '../../components/feedback/probe_overlay.dart';
 import '../../components/dialog/access_code_dialog.dart';
 import '../../components/focus/tv_text_field_focus_node.dart';
+import '../../components/focus/tv_focusable.dart';
 import '../../components/feedback/app_toast.dart';
 import 'widgets/login_qr_card.dart';
 
@@ -554,67 +555,33 @@ class _LoginPageState extends State<LoginPage> {
                 final selected = selectedId != null
                     ? AccountStore.instance.byId(selectedId)
                     : null;
-                return InkWell(
+                final openMenu = () =>
+                    _openSavedAccountMenu(btnContext, accounts);
+                return TvFocusable(
+                  enabled: AppLayoutSettings.tvMode.value,
                   borderRadius: BorderRadius.circular(12),
-                  onTap: () async {
-                    final box = btnContext.findRenderObject() as RenderBox?;
-                    if (box == null) return;
-                    final overlay = Overlay.of(btnContext, rootOverlay: true);
-                    final overlayBox =
-                        overlay.context.findRenderObject() as RenderBox?;
-                    if (overlayBox == null) return;
-                    // 菜单锚点：输入框左下角（含边框内边距）
-                    final topLeft = box.localToGlobal(
-                      Offset.zero,
-                      ancestor: overlayBox,
-                    );
-                    final position = RelativeRect.fromLTRB(
-                      topLeft.dx,
-                      topLeft.dy + box.size.height,
-                      overlayBox.size.width - topLeft.dx - box.size.width,
-                      overlayBox.size.height - topLeft.dy,
-                    );
-                    final picked = await showMenu<String>(
-                      context: btnContext,
-                      position: position,
-                      color: scheme.surfaceContainerHigh,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                  onActivate: openMenu,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: openMenu,
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        prefixIcon: const Icon(Icons.account_circle_outlined),
+                        hintText: '选择已保存的账号',
+                        suffixIcon: const Icon(Icons.arrow_drop_down_rounded),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
-                      elevation: 8,
-                      items: [
-                        for (final account in accounts)
-                          PopupMenuItem<String>(
-                            value: account.id,
-                            height: 52,
-                            child: _AccountDropdownItem(account: account),
-                          ),
-                      ],
-                    );
-                    if (picked == null || !mounted) return;
-                    final account = AccountStore.instance.byId(picked);
-                    if (account == null) return;
-                    _fillAccount(account);
-                    // 复位下拉，避免误以为仍是选中状态
-                    setState(() => _selectedAccountId = null);
-                  },
-                  child: InputDecorator(
-                    decoration: InputDecoration(
-                      prefixIcon: const Icon(Icons.account_circle_outlined),
-                      hintText: '选择已保存的账号',
-                      suffixIcon: const Icon(Icons.arrow_drop_down_rounded),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                      isEmpty: selected == null,
+                      child: selected == null
+                          ? null
+                          : Text(
+                              selected.displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                     ),
-                    isEmpty: selected == null,
-                    child: selected == null
-                        ? null
-                        : Text(
-                            selected.displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
                   ),
                 );
               },
@@ -624,6 +591,44 @@ class _LoginPageState extends State<LoginPage> {
         );
       },
     );
+  }
+
+  Future<void> _openSavedAccountMenu(
+    BuildContext context,
+    List<AccountEntry> accounts,
+  ) async {
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null) return;
+    final overlay = Overlay.of(context, rootOverlay: true);
+    final overlayBox = overlay.context.findRenderObject() as RenderBox?;
+    if (overlayBox == null) return;
+    final topLeft = box.localToGlobal(Offset.zero, ancestor: overlayBox);
+    final position = RelativeRect.fromLTRB(
+      topLeft.dx,
+      topLeft.dy + box.size.height,
+      overlayBox.size.width - topLeft.dx - box.size.width,
+      overlayBox.size.height - topLeft.dy,
+    );
+    final picked = await showMenu<String>(
+      context: context,
+      position: position,
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      elevation: 8,
+      items: [
+        for (final account in accounts)
+          PopupMenuItem<String>(
+            value: account.id,
+            height: 52,
+            child: _AccountDropdownItem(account: account),
+          ),
+      ],
+    );
+    if (picked == null || !mounted) return;
+    final account = AccountStore.instance.byId(picked);
+    if (account == null) return;
+    _fillAccount(account);
+    setState(() => _selectedAccountId = null);
   }
 
   void _openAccountManagement(BuildContext context) {
