@@ -1,0 +1,68 @@
+name: Cleanup Cancelled Runs
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      retention_days:
+        description: '保留最近多少天的已取消任务（1-365）'
+        required: true
+        default: '7'
+        type: string
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: cleanup-cancelled-runs
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete old cancelled workflow runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RETENTION_DAYS: ${{ github.event.inputs.retention_days || '7' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if ! [[ "$RETENTION_DAYS" =~ ^[0-9]+$ ]] || [ "$RETENTION_DAYS" -lt 1 ] || [ "$RETENTION_DAYS" -gt 365 ]; then
+            echo "::error::保留天数必须是 1 到 365 之间的整数。"
+            exit 1
+          fi
+
+          api="repos/$REPOSITORY"
+          cutoff_epoch=$(date -u -d "$RETENTION_DAYS days ago" +%s)
+          deleted=0
+          skipped=0
+
+          echo "清理范围：所有工作流中，已取消且创建时间早于 $RETENTION_DAYS 天的运行记录。"
+
+          runs=$(gh api --paginate "$api/actions/runs?per_page=100&status=completed" --jq '
+            .workflow_runs[]
+            | select(.conclusion == "cancelled")
+            | [.id, .created_at, .name, .html_url]
+            | @tsv
+          ')
+
+          while IFS=$'\t' read -r run_id created_at workflow_name run_url; do
+            [ -n "${run_id:-}" ] || continue
+
+            created_epoch=$(date -u -d "$created_at" +%s)
+            if [ "$created_epoch" -ge "$cutoff_epoch" ]; then
+              skipped=$((skipped + 1))
+              continue
+            fi
+
+            echo "删除已取消任务：$workflow_name | run=$run_id | created=$created_at | $run_url"
+            gh api -X DELETE "$api/actions/runs/$run_id" >/dev/null
+            deleted=$((deleted + 1))
+          done <<< "$runs"
+
+          echo "清理完成：删除 $deleted 条，保留 $skipped 条近期取消记录。"
