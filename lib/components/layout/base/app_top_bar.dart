@@ -172,14 +172,26 @@ class _ConnectionTypeActionState extends State<_ConnectionTypeAction>
           builder: (context, probing, _) {
             // FNID 连接尚未确认成功时，即使当前探测阶段已结束、正在等待
             // 自动重试，也继续显示连接中，不能提前显示未连接或旧线路。
-            final connecting = probing || (!connected && isFnId);
+            final connecting = !probing && !connected && isFnId;
             final group = _currentConnectionGroup();
 
             final Color statusColor;
             final String label;
             final String tooltip;
             final IconData statusIcon;
-            if (connecting) {
+            if (probing) {
+              // 探测中与连接中使用不同语义和颜色，避免把线路探测误认为正在连接。
+              statusColor = colors.tertiary;
+              label = switch (group) {
+                ProbeCandidateGroup.relay => '探测中继中',
+                ProbeCandidateGroup.p2p => '探测P2P中',
+                ProbeCandidateGroup.publicIPv6 => '探测IPv6中',
+                ProbeCandidateGroup.publicIPv4 => '探测公网中',
+                ProbeCandidateGroup.internal => '探测局域网中',
+              };
+              tooltip = '正在探测${label.substring(2)}';
+              statusIcon = Icons.radar_rounded;
+            } else if (connecting) {
               statusColor = colors.primary;
               label = switch (group) {
                 ProbeCandidateGroup.relay => '连接中继中',
