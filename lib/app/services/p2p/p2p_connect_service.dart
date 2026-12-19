@@ -7,7 +7,7 @@ import 'p2p_runtime.dart';
 
 /// One protocol engine on all platforms; only its host bridge differs.
 class P2pConnectService {
-  static const int maxAutomaticAttemptsPerFnId = 3;
+  static const int maxAutomaticAttemptsPerFnId = 1;
   static const int maxReconnectAttemptsAfterConnect = 5;
 
   P2pConnectService({P2pRuntime? runtime})

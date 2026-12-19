@@ -163,6 +163,10 @@ void main() {
     },
   );
 
+  test('automatic P2P probe is limited to one attempt per FNID', () {
+    expect(P2pConnectService.maxAutomaticAttemptsPerFnId, 1);
+  });
+
   test(
     'automatic starts pause at the limit and manual probe resets it',
     () async {

@@ -289,7 +289,7 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
                   ),
                   title: Text(title),
                   subtitle: Text(
-                    '单次最多 ${kFnP2pConnectTimeout.inSeconds} 秒；自动失败 ${P2pConnectService.maxAutomaticAttemptsPerFnId} 次后暂停；断线最多自动重连 ${P2pConnectService.maxReconnectAttemptsAfterConnect} 次',
+                    '单次最多 ${kFnP2pConnectTimeout.inSeconds} 秒；自动探测失败 1 次后暂停；断线最多自动重连 ${P2pConnectService.maxReconnectAttemptsAfterConnect} 次',
                   ),
                 ),
                 if (localUrl != null)
