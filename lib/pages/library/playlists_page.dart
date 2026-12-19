@@ -2499,6 +2499,9 @@ class _PlaylistNameDialogState extends State<_PlaylistNameDialog> {
                             ),
                             httpHeaders: FeiNiuApiClient.imageAuthHeaders(),
                             fit: BoxFit.cover,
+                            fadeInDuration: Duration.zero,
+                            fadeOutDuration: Duration.zero,
+                            useOldImageOnUrlChange: true,
                             errorWidget: (_, _, _) => _coverPlaceholder(),
                           ),
                           const Positioned(
