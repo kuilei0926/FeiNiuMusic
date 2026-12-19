@@ -118,7 +118,11 @@ jobs:
           RELEASE_VERSION: ${{ inputs.release_version }}
       - name: 构建并打包 Windows 绿色版
         shell: powershell
-        run: .\scripts\package_windows.ps1 -Version $env:VERSION -BuildNumber ${{ needs.prepare.outputs.build_number }} -Build
+        run: |
+          .\scripts\package_windows.ps1 -Version $env:VERSION -BuildNumber ${{ needs.prepare.outputs.build_number }} -Build
+          $package = Get-ChildItem build/installer/FeiNiuMusic-v*-Windows.zip | Select-Object -First 1
+          if (-not $package) { throw "Windows package not found" }
+          Rename-Item $package.FullName ("FeiNiuMusic-v$env:VERSION-CI${{ needs.prepare.outputs.ci_number }}-Windows.zip")
       - name: Verify P2P core in Windows package
         shell: powershell
         run: |
@@ -203,7 +207,7 @@ jobs:
       - name: Build Android arm64-v8a APK
         run: |
           flutter build apk --release --split-per-abi --target-platform android-arm64 --android-project-arg p2pAndroidAbis=arm64-v8a --build-name "$VERSION" --build-number "${{ needs.prepare.outputs.build_number }}"
-          mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk FeiNiuMusic-v${VERSION}-Android-arm64-v8a.apk
+          mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk FeiNiuMusic-v${VERSION}-CI${{ needs.prepare.outputs.ci_number }}-Android-arm64-v8a.apk
         env:
           SIGNING_STORE_FILE: release.keystore
           SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -213,7 +217,7 @@ jobs:
         if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',android,') }}
         run: |
           flutter build apk --release --split-per-abi --target-platform android-arm --android-project-arg p2pAndroidAbis=armeabi-v7a --build-name "$VERSION" --build-number "${{ needs.prepare.outputs.build_number }}"
-          mv build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk FeiNiuMusic-v${VERSION}-Android-armeabi-v7a.apk
+          mv build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk FeiNiuMusic-v${VERSION}-CI${{ needs.prepare.outputs.ci_number }}-Android-armeabi-v7a.apk
         env:
           SIGNING_STORE_FILE: release.keystore
           SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -223,7 +227,7 @@ jobs:
         if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',android,') }}
         run: |
           flutter build apk --release --split-per-abi --target-platform android-x64 --android-project-arg p2pAndroidAbis=x86_64 --build-name "$VERSION" --build-number "${{ needs.prepare.outputs.build_number }}"
-          mv build/app/outputs/flutter-apk/app-x86_64-release.apk FeiNiuMusic-v${VERSION}-Android-x86_64.apk
+          mv build/app/outputs/flutter-apk/app-x86_64-release.apk FeiNiuMusic-v${VERSION}-CI${{ needs.prepare.outputs.ci_number }}-Android-x86_64.apk
         env:
           SIGNING_STORE_FILE: release.keystore
           SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -241,10 +245,10 @@ jobs:
             fi
             echo "Verified $apk contains P2P core for $abi"
           }
-          verify_p2p "FeiNiuMusic-v${VERSION}-Android-arm64-v8a.apk" "arm64-v8a"
+          verify_p2p "FeiNiuMusic-v${VERSION}-CI${{ needs.prepare.outputs.ci_number }}-Android-arm64-v8a.apk" "arm64-v8a"
           if [[ "$BUILD_TARGETS" == "all" || ",$BUILD_TARGETS," == *",android,"* ]]; then
-            verify_p2p "FeiNiuMusic-v${VERSION}-Android-armeabi-v7a.apk" "armeabi-v7a"
-            verify_p2p "FeiNiuMusic-v${VERSION}-Android-x86_64.apk" "x86_64"
+            verify_p2p "FeiNiuMusic-v${VERSION}-CI${{ needs.prepare.outputs.ci_number }}-Android-armeabi-v7a.apk" "armeabi-v7a"
+            verify_p2p "FeiNiuMusic-v${VERSION}-CI${{ needs.prepare.outputs.ci_number }}-Android-x86_64.apk" "x86_64"
           fi
         env:
           BUILD_TARGETS: ${{ inputs.build_targets || 'all' }}
@@ -261,12 +265,12 @@ jobs:
       - if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',android,') }}
         run: |
           mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk \
-             FeiNiuMusic-v${VERSION}-Android-z-luna-arm64-v8a.apk
+             FeiNiuMusic-v${VERSION}-CI${{ needs.prepare.outputs.ci_number }}-Android-z-luna-arm64-v8a.apk
       - name: Verify P2P core in Android compatibility APK
         if: ${{ !inputs.build_targets || inputs.build_targets == 'all' || contains(format(',{0},', inputs.build_targets), ',android,') }}
         shell: bash
         run: |
-          unzip -Z1 "FeiNiuMusic-v${VERSION}-Android-z-luna-arm64-v8a.apk" \
+          unzip -Z1 "FeiNiuMusic-v${VERSION}-CI${{ needs.prepare.outputs.ci_number }}-Android-z-luna-arm64-v8a.apk" \
             | grep -Fxq "lib/arm64-v8a/libgojni.so" || {
                 echo "::error::P2P core is missing from the Android compatibility APK"
                 exit 1
@@ -292,8 +296,9 @@ jobs:
           fi
           # 保留配套 release 的原始文件名（含配套自身版本号，而非本 App 版本）
           FPK_NAME=$(basename "$FPK_URL")
+          FPK_NAME="${FPK_NAME%.fpk}-CI${{ needs.prepare.outputs.ci_number }}.fpk"
           if [ -z "$FPK_NAME" ] || [ "${FPK_NAME%.fpk}" = "$FPK_NAME" ]; then
-            FPK_NAME="FnMusicEnhance-${VERSION}.fpk"
+            FPK_NAME="FnMusicEnhance-${VERSION}-CI${{ needs.prepare.outputs.ci_number }}.fpk"
           fi
           echo "下载: $FPK_URL"
           echo "保存为: $FPK_NAME"
@@ -350,7 +355,7 @@ jobs:
           flutter pub get
           dart run tool/fetch_p2p_core.dart --target linux
           flutter build linux --release --no-pub --build-name "$VERSION" --build-number "${{ needs.prepare.outputs.build_number }}"
-          PACKAGE_NAME="FeiNiuMusic-v$VERSION-Linux-x64"
+          PACKAGE_NAME="FeiNiuMusic-v$VERSION-CI${{ needs.prepare.outputs.ci_number }}-Linux-x64"
           PACKAGE_NAME="$PACKAGE_NAME" bash scripts/package_linux.sh --no-build
           tar -tzf "build/packages/$PACKAGE_NAME.tar.gz" | grep -x "$PACKAGE_NAME/fn-p2p" >/dev/null \
             || { echo "::error::P2P helper fn-p2p is missing from the Linux package"; exit 1; }
@@ -401,7 +406,7 @@ jobs:
           cd build/macos/Build/Products/Release
           # 1) 绿色版 zip（便携，免安装；ditto 保留 .app 内符号链接）
           ditto -c -k --sequesterRsrc --keepParent "飞牛音乐.app" \
-            "${GITHUB_WORKSPACE}/FeiNiuMusic-v${VERSION}-MacOS.zip"
+            "${GITHUB_WORKSPACE}/FeiNiuMusic-v${VERSION}-CI${{ needs.prepare.outputs.ci_number }}-MacOS.zip"
           # 2) 安装版 dmg（标准分发格式：挂载后拖入"应用程序"）
           STAGE="${GITHUB_WORKSPACE}/dmg-stage"
           rm -rf "$STAGE" && mkdir -p "$STAGE"
@@ -409,7 +414,7 @@ jobs:
           ln -s /Applications "$STAGE/Applications"
           hdiutil create -volname "FeiNiuMusic" -srcfolder "$STAGE" \
             -ov -format UDZO \
-            "${GITHUB_WORKSPACE}/FeiNiuMusic-v${VERSION}-MacOS.dmg"
+            "${GITHUB_WORKSPACE}/FeiNiuMusic-v${VERSION}-CI${{ needs.prepare.outputs.ci_number }}-MacOS.dmg"
       - name: 上传 macOS 产物
         uses: actions/upload-artifact@v4
         with:
@@ -465,7 +470,7 @@ jobs:
           cp -R build/ios/iphoneos/Runner.app "$STAGE/Payload/"
           cd "$STAGE"
           ditto -c -k --sequesterRsrc --keepParent Payload \
-            "${GITHUB_WORKSPACE}/FeiNiuMusic-v${VERSION}-iOS-unsigned.ipa"
+            "${GITHUB_WORKSPACE}/FeiNiuMusic-v${VERSION}-CI${{ needs.prepare.outputs.ci_number }}-iOS-unsigned.ipa"
       - name: 上传 iOS 产物
         uses: actions/upload-artifact@v4
         with:
@@ -580,6 +585,26 @@ jobs:
         run: |
           git tag -f preview "$GITHUB_SHA"
           git push origin refs/tags/preview --force
+      - name: 清理上一次 Release 安装包
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IS_PREVIEW: ${{ inputs.is_preview }}
+          RELEASE_VERSION: ${{ env.VERSION }}
+        run: |
+          if [ "$IS_PREVIEW" = "true" ]; then
+            RELEASE_TAG="preview"
+          else
+            RELEASE_TAG="v$RELEASE_VERSION"
+          fi
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | while IFS= read -r asset; do
+              case "$asset" in
+                FeiNiuMusic-v*|FnMusicEnhance-*.fpk)
+                  gh release delete-asset "$RELEASE_TAG" "$asset" --yes
+                  ;;
+              esac
+            done
+          fi
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.is_preview && 'preview' || format('v{0}', env.VERSION) }}
