@@ -38,9 +38,14 @@ class DesktopTrayService with WindowListener, TrayListener {
   static const String _kNext = 'next';
   static const String _kQuit = 'quit';
 
+  static const Duration _defaultExitCleanupTimeout = Duration(seconds: 8);
+
   bool _started = false;
   bool _trayReady = false;
   bool _closeToTrayReady = false;
+  Future<void>? _quitFuture;
+  Future<void> Function()? _prepareForExitOverride;
+  Duration _exitCleanupTimeout = _defaultExitCleanupTimeout;
 
   static Future<void> init() async {
     if (!supported || instance._started) return;
@@ -78,6 +83,18 @@ class DesktopTrayService with WindowListener, TrayListener {
     instance._started = false;
     instance._trayReady = false;
     instance._closeToTrayReady = false;
+    instance._quitFuture = null;
+    instance._prepareForExitOverride = null;
+    instance._exitCleanupTimeout = _defaultExitCleanupTimeout;
+  }
+
+  @visibleForTesting
+  static void configureExitForTest({
+    Future<void> Function()? prepareForExit,
+    Duration? cleanupTimeout,
+  }) {
+    instance._prepareForExitOverride = prepareForExit;
+    instance._exitCleanupTimeout = cleanupTimeout ?? _defaultExitCleanupTimeout;
   }
 
   Future<void> _onSettingChanged() async {
@@ -244,8 +261,40 @@ class DesktopTrayService with WindowListener, TrayListener {
     await WindowManager.instance.focus();
   }
 
-  Future<void> _quit() async {
-    await _destroyTray();
-    await WindowManager.instance.destroy();
+  Future<void> _quit() => _quitFuture ??= _performQuit();
+
+  Future<void> _performQuit() async {
+    if (!_isWindows) {
+      await _destroyTray();
+      await WindowManager.instance.destroy();
+      return;
+    }
+
+    // 先让窗口和托盘入口立即消失，实际清理仍在后台完成。
+    try {
+      await WindowManager.instance.hide();
+    } catch (error, stackTrace) {
+      _logFailure(error, stackTrace);
+    }
+    try {
+      await _destroyTray();
+    } catch (error, stackTrace) {
+      _logFailure(error, stackTrace);
+    }
+
+    // Windows 的 media_kit/mpv 必须在 Flutter engine 销毁前注销原生回调。
+    // 直接 destroy 会让 Release 构建停在 engine shutdown，主窗口也无响应。
+    try {
+      final prepareForExit =
+          _prepareForExitOverride ?? PlayerService.instance.prepareForExit;
+      await prepareForExit().timeout(_exitCleanupTimeout);
+    } catch (error, stackTrace) {
+      _logFailure(error, stackTrace);
+    }
+    try {
+      await WindowManager.instance.destroy();
+    } catch (error, stackTrace) {
+      _logFailure(error, stackTrace);
+    }
   }
 }
