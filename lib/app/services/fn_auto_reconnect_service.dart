@@ -62,6 +62,9 @@ class FnAutoReconnectService with WidgetsBindingObserver {
   /// 回前台校验是否在途（防止与另一次校验重叠）
   bool _verifyInFlight = false;
 
+  /// 前台 FN Connect 页面正在执行诊断时，暂停后台自动重连。
+  bool _foregroundProbeActive = false;
+
   /// 自动重连整个流程单飞，避免多个触发源重复应用同一个探测结果。
   bool _reconnectInFlight = false;
   String? _reconnectFnId;
@@ -242,8 +245,31 @@ class FnAutoReconnectService with WidgetsBindingObserver {
     }
   }
 
+  /// 前台 FN Connect 页面接管探测：使当前后台重连失效并取消其网络请求。
+  void beginForegroundProbe() {
+    _foregroundProbeActive = true;
+    _pendingReconnect = false;
+    _reconnectGeneration++;
+    _reconnectInFlight = false;
+    _reconnectFnId = null;
+    _debounceTimer?.cancel();
+    _debounceTimer = null;
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    FnConnectionProbeService.instance.cancel();
+  }
+
+  /// 前台探测结束后恢复后台重连调度。
+  void endForegroundProbe() {
+    _foregroundProbeActive = false;
+    if (!AppFnConnectionSettings.serverConnected.value) {
+      _scheduleRetryIfDisconnected();
+    }
+  }
+
   /// 触发重连
   void _triggerReconnect({required String reason}) {
+    if (_foregroundProbeActive) return;
     // A user-requested diagnostic run is intentionally isolated: API failures
     // or network notifications during it must not launch a second probe after
     // the user has copied the failure logs.

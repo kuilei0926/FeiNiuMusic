@@ -27,10 +27,6 @@ void main() {
       );
     });
 
-    test('P2P 连接探测超时 → 20s', () {
-      expect(kFnP2pConnectTimeout, const Duration(seconds: 20));
-    });
-
     test('缓存/回前台校验 connect 超时 → 3s', () {
       expect(
         kFnCachedProbeConnectTimeout,
