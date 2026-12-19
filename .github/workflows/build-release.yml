@@ -125,7 +125,7 @@ jobs:
           $package = Get-ChildItem build/installer/FeiNiuMusic-v*-Windows.zip | Select-Object -First 1
           if (-not $package) { throw "Windows package not found" }
           if ($env:IS_PREVIEW -eq "true") {
-            Rename-Item $package.FullName ("FeiNiuMusic-v$env:VERSION${CI_SUFFIX}-Windows.zip")
+            Rename-Item $package.FullName ("FeiNiuMusic-v$env:VERSION$env:CI_SUFFIX-Windows.zip")
           }
       - name: Verify P2P core in Windows package
         shell: powershell
