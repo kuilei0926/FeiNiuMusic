@@ -90,9 +90,25 @@ class FloatingLyricsService {
     final current = lyrics.currentLineText.value?.trim() ?? '';
     final currentLine = index >= 0 && index < lines.length ? lines[index] : null;
     final next = index >= 0 && index + 1 < lines.length ? lines[index + 1].text.trim() : '';
-    final positionMs = PlayerService.instance.position.value.inMilliseconds;
-    final words = currentLine?.words?.map((word) => <String, Object?>{
-      'text': word.text ?? '',
+    final position = PlayerService.instance.position.value;
+    final positionMs = position.inMilliseconds;
+    final lineEnd = currentLine == null
+        ? null
+        : (currentLine.end ??
+              (index + 1 < lines.length
+                  ? lines[index + 1].start
+                  : PlayerService.instance.duration.value ??
+                        currentLine.start + const Duration(seconds: 3)));
+    final karaokeWords = currentLine?.words ??
+        (currentLine != null && lineEnd != null
+            ? LyricsParser.generateKaraokeWords(
+                currentLine.text,
+                currentLine.start,
+                lineEnd,
+              )
+            : null);
+    final words = karaokeWords?.map((word) => <String, Object?>{
+      'text': word.text,
       'startMs': word.start.inMilliseconds,
       'endMs': (word.end ?? word.start).inMilliseconds,
     }).where((word) => (word['text'] as String).isNotEmpty).toList() ?? <Map<String, Object?>>[];
