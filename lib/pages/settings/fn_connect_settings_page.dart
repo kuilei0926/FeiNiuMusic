@@ -123,6 +123,20 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
           ];
           AppFnConnectionSettings.currentCandidateResults.value = next;
         },
+        onRouteSelected: (route) async {
+          if (!mounted) return;
+          await FeiNiuApiClient.instance.setBaseUrl(route.serverUrl);
+          FeiNiuApiClient.instance.setRelayMode(route.isRelay);
+          await AppFnConnectionSettings.saveProbeResult(
+            fnId: fnId,
+            url: route.serverUrl,
+            method: route.probeMethod,
+            isRelay: route.isRelay,
+            isP2p: route.isP2p,
+            fallbackUrl: route.fallbackUrl,
+            fallbackIsRelay: route.fallbackIsRelay,
+          );
+        },
       );
 
       if (!mounted) return;
@@ -145,8 +159,12 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
         currentAddress: currentAddress,
       );
       if (selected != null) {
-        await FeiNiuApiClient.instance.setBaseUrl(selected.address);
-        FeiNiuApiClient.instance.setRelayMode(selected.isRelay);
+        // 最优候选可能已在探测过程中即时应用；此处补齐完整诊断结果，
+        // 仅当地址确实不同才再次切换，避免重复重建 API 客户端。
+        if (FeiNiuApiClient.instance.baseUrl != selected.address) {
+          await FeiNiuApiClient.instance.setBaseUrl(selected.address);
+          FeiNiuApiClient.instance.setRelayMode(selected.isRelay);
+        }
         await AppFnConnectionSettings.saveProbeResult(
           fnId: fnId,
           url: selected.address,

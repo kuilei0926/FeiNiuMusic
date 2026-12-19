@@ -700,6 +700,7 @@ class FnConnectionProbeService {
     bool forceP2p = false,
     bool manual = false,
     FutureOr<void> Function(ProbeCandidateResult result)? onCandidateCompleted,
+    Future<void> Function(ConnectionProbeResult result)? onRouteSelected,
   }) async {
     if (isProbing.value) {
       throw Exception('探测正在进行中，请等待完成');
@@ -725,18 +726,35 @@ class FnConnectionProbeService {
         order: probeOrder,
       );
 
-      // 并行探测所有候选（默认所有候选中继模式共 4 条以上，并行可加速）
+      // 并行探测所有候选。每条链路完成后立即更新诊断结果，并在发现更优
+      // 可用链路时立即应用；不再等最慢的 P2P/中继超时后才切换连接。
+      // bestIndex 按候选优先级单调递减，低优先级先成功可先恢复连接，
+      // 更高优先级随后成功时再升级，行为与自动重连保持一致。
+      var bestIndex = candidates.length;
+      Future<void> selectionQueue = Future<void>.value();
       final results = await Future.wait(
-        candidates.map((candidate) async {
+        candidates.asMap().entries.map((entry) async {
+          final index = entry.key;
+          final candidate = entry.value;
           final result = await _tryAddressWithDetail(
             candidate,
             _cancelToken!,
             forceP2p: forceP2p,
           );
           await onCandidateCompleted?.call(result);
+
+          if (result.isReachable && index < bestIndex) {
+            bestIndex = index;
+            final route = _connectionResult(result, candidates);
+            selectionQueue = selectionQueue.then((_) async {
+              if (_cancelToken?.isCancelled ?? true) return;
+              await onRouteSelected?.call(route);
+            });
+          }
           return result;
         }),
       );
+      await selectionQueue;
 
       final selected = selectProbeCandidateAfterTest(
         results: results,
