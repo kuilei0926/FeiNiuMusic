@@ -200,6 +200,34 @@ class FnConnectionProbeService {
     ];
   }
 
+  /// 当前线路可用时，只保留排在它之前的候选；currentIndex 为 0 时不探测任何线路。
+  /// 调用方必须先确认当前线路可用，当前线路不可用时应直接使用完整候选列表。
+  @visibleForTesting
+  static List<T> higherPriorityCandidates<T>(
+    List<T> candidates, {
+    required int currentIndex,
+  }) =>
+      candidates.take(currentIndex).toList();
+
+  /// 当前连接为 P2P 时，保留所有更高优先级分组及 P2P 本身作为兜底。
+  @visibleForTesting
+  static List<ProbeCandidateGroup> orderThroughCurrentGroup(
+    List<ProbeCandidateGroup> order,
+    ProbeCandidateGroup currentGroup,
+  ) {
+    final currentIndex = order.indexOf(currentGroup);
+    if (currentIndex < 0) return order;
+    return [...order.take(currentIndex), currentGroup];
+  }
+
+  /// 只有 P2P 的优先级高于当前可用普通线路时，才允许后台升级。
+  @visibleForTesting
+  static bool shouldUpgradeToP2p({
+    required int p2pIndex,
+    required int? currentIndex,
+  }) =>
+      currentIndex == null || p2pIndex < currentIndex;
+
   /// 独立 Dio 实例，不与主 API 客户端共享配置
   final Dio _probeDio = Dio(
     BaseOptions(
@@ -332,6 +360,7 @@ class FnConnectionProbeService {
     required List<ProbeCandidateSpec> candidates,
     required String fallbackUrl,
     required bool fallbackIsRelay,
+    required int fallbackIndex,
     Future<void> Function(ConnectionProbeResult result)? onRouteSelected,
   }) {
     if (candidates.isEmpty) {
@@ -357,8 +386,6 @@ class FnConnectionProbeService {
           .firstOrNull;
       CancelToken? p2pToken;
       Future<ProbeCandidateResult>? p2pFuture;
-      var p2pUpgradeApplied = false;
-
       if (p2pCandidate != null) {
         final p2pChildToken = CancelToken();
         p2pToken = p2pChildToken;
@@ -371,36 +398,6 @@ class FnConnectionProbeService {
         );
         p2pFuture = _tryAddressWithDetail(p2pCandidate, p2pChildToken);
         _p2pProbeFuture = p2pFuture;
-        // P2P 是独立慢速链路：一旦成功立即应用，不等待普通候选扫描结束。
-        // 标记后阻止尚未结束的普通候选回调覆盖 P2P 线路。
-        unawaited(p2pFuture.then<void>((p2pResult) async {
-          if (p2pChildToken.isCancelled || token.isCancelled ||
-              p2pUpgradeApplied) {
-            return;
-          }
-          if (!p2pResult.isReachable) {
-            _logP2pDiagnostic(
-              '[FnProbe] 缓存升级后台 P2P 未连接成功: ${p2pResult.error ?? '未知原因'}',
-            );
-            return;
-          }
-          p2pUpgradeApplied = true;
-          final selected = _connectionResult(p2pResult, candidates);
-          final route = ConnectionProbeResult(
-            serverUrl: selected.serverUrl,
-            probeMethod: selected.probeMethod,
-            isRelay: selected.isRelay,
-            isP2p: true,
-            fallbackUrl: fallbackUrl,
-            fallbackIsRelay: fallbackIsRelay,
-          );
-          _logP2pDiagnostic(
-            '[FnProbe] 缓存升级后台 P2P 成功，立即自动升级当前连接: ${route.serverUrl}',
-          );
-          await onRouteSelected?.call(route);
-        }, onError: (Object error, StackTrace stackTrace) {
-          _logP2pDiagnostic('[FnProbe] 缓存升级后台 P2P 失败: $error');
-        }));
       } else {
         _logP2pDiagnostic(
           '[FnProbe] 缓存升级未发现 P2P 候选: effectiveOrder=${effectiveOrder(null)}, disabled=${AppFnConnectionSettings.disabledGroups.value}',
@@ -412,7 +409,7 @@ class FnConnectionProbeService {
           ordinaryCandidates,
           token,
           onBestChanged: (candidate, index) async {
-            if (token.isCancelled || p2pUpgradeApplied) return;
+            if (token.isCancelled) return;
             final route = _connectionResult(candidate, candidates);
             DebugLogService.instance.add(
               '[FnProbe] 后台发现更高优先级普通线路: ${candidate.description}, url=${route.serverUrl}',
@@ -423,13 +420,52 @@ class FnConnectionProbeService {
         if (token.isCancelled) return;
 
         final ordinaryBest = result.best;
-        // P2P 成功回调已独立注册，不等待普通候选扫描结束。
-        // 普通候选全部结束后只等待 P2P 收尾，确保后台任务与资源生命周期可追踪。
+        final p2pIndex = p2pCandidate == null
+            ? null
+            : candidates.indexOf(p2pCandidate);
+        final ordinaryBestIndex = result.bestIndex == null
+            ? null
+            : candidates.indexOf(ordinaryCandidates[result.bestIndex!]);
+        // 缓存线路已经验证可用，必须作为当前有效线路参与优先级比较。
+        // 普通候选全部失败时不能把 currentIndex 留为 null，否则 P2P 会被
+        // 错误地当成「没有当前线路」而无条件升级，覆盖仍然可用的缓存线路。
+        final currentIndex = ordinaryBestIndex ?? fallbackIndex;
+        final p2pHasHigherPriority = p2pIndex != null &&
+            shouldUpgradeToP2p(
+              p2pIndex: p2pIndex,
+              currentIndex: currentIndex,
+            );
+
         if (p2pFuture != null) {
+          if (!p2pHasHigherPriority) {
+            // 已有更高优先级普通线路，立即取消并关闭 P2P，不保留后台连接。
+            p2pToken?.cancel('已有更高优先级普通线路');
+            await P2pConnectService.instance.stop(
+              preserveDiagnostics: true,
+            );
+          }
           try {
-            await p2pFuture;
+            final p2pResult = await p2pFuture;
+            if (p2pHasHigherPriority &&
+                !token.isCancelled &&
+                !(p2pToken?.isCancelled ?? true) &&
+                p2pResult.isReachable) {
+              final selected = _connectionResult(p2pResult, candidates);
+              final route = ConnectionProbeResult(
+                serverUrl: selected.serverUrl,
+                probeMethod: selected.probeMethod,
+                isRelay: selected.isRelay,
+                isP2p: true,
+                fallbackUrl: fallbackUrl,
+                fallbackIsRelay: fallbackIsRelay,
+              );
+              _logP2pDiagnostic(
+                '[FnProbe] 后台 P2P 优先级高于当前普通线路，自动升级: ${route.serverUrl}',
+              );
+              await onRouteSelected?.call(route);
+            }
           } catch (_) {
-            // P2P 失败已在独立回调中记录。
+            // P2P 失败或被取消，不影响已选中的普通线路。
           }
         }
 
@@ -521,6 +557,8 @@ class FnConnectionProbeService {
     Future<void> Function(ConnectionProbeResult result)? onUpgradeRouteSelected,
     bool Function()? hasRouteCallback,
   }) async {
+    // 探测可能早于设置页初始化触发；先加载持久化优先级，避免误用内存默认顺序。
+    await AppFnConnectionSettings.ensureLoaded();
     final effOrder = effectiveOrder(
       order ?? AppFnConnectionSettings.connectionOrder.value,
     );
@@ -592,20 +630,14 @@ class FnConnectionProbeService {
               '[FnProbe] 缓存线路已确认可用，立即应用并结束探测: url=$cachedUrl',
             );
             await onRouteSelected?.call(cachedResult);
-            final upgradeCandidates = candidates
-                .take(cachedIndex)
-                .toList();
-            // P2P 是独立的慢速候选：无论它在普通线路优先级列表中的位置，
-            // 缓存恢复后都在后台尝试，成功后再无感切换，不阻塞缓存恢复。
-            final p2pCandidate = candidates
-                .where((candidate) => candidate.group == ProbeCandidateGroup.p2p)
-                .firstOrNull;
-            if (p2pCandidate != null &&
-                !upgradeCandidates.contains(p2pCandidate)) {
-              upgradeCandidates.add(p2pCandidate);
-            }
+            // 只探测排在缓存线路之前的候选。低优先级 P2P 不得越过
+            // 当前已验证可用的 IPv6/IPv4 等线路进行后台升级。
+            final upgradeCandidates = higherPriorityCandidates(
+              candidates,
+              currentIndex: cachedIndex,
+            );
             _logP2pDiagnostic(
-              '[FnProbe] 缓存命中后升级候选: cached=$cachedUrl, candidates=${upgradeCandidates.map((c) => '${c.group.name}:${c.address}').join(', ')}, p2pEnabled=${effOrder.contains(ProbeCandidateGroup.p2p)}, disabled=${AppFnConnectionSettings.disabledGroups.value}, callback=${hasRouteCallback?.call() ?? _hasInflightRouteCallback}',
+              '[FnProbe] 缓存命中后升级候选: cached=$cachedUrl, cachedGlobalIndex=$cachedIndex, effectiveOrder=${effOrder.map((g) => g.name).join(' > ')}, candidates=${upgradeCandidates.asMap().entries.map((e) => 'globalIndex=${e.key}:${e.value.group.name}:${e.value.address}').join(', ')}, p2pEnabled=${effOrder.contains(ProbeCandidateGroup.p2p)}, disabled=${AppFnConnectionSettings.disabledGroups.value}, callback=${hasRouteCallback?.call() ?? _hasInflightRouteCallback}',
             );
             if (upgradeCandidates.isNotEmpty &&
                 (hasRouteCallback?.call() ?? _hasInflightRouteCallback)) {
@@ -614,6 +646,7 @@ class FnConnectionProbeService {
                 candidates: upgradeCandidates,
                 fallbackUrl: cachedUrl,
                 fallbackIsRelay: cachedIsRelay,
+                fallbackIndex: cachedIndex,
                 onRouteSelected: onUpgradeRouteSelected ?? onRouteSelected,
               );
             }
@@ -627,12 +660,35 @@ class FnConnectionProbeService {
         // 缓存不在当前候选列表（陈旧地址）→ 忽略缓存，完整探测
       }
 
-      // Step 3: 完整分层探测
+      // Step 3: 分层探测
+      // 当前连接为 P2P 时，只允许探测配置顺序中排在 P2P 之前的线路，
+      // 并保留 P2P 本身作为兜底；P2P 之后的低优先级线路不参与本轮升级。
+      var probeOrder = effOrder;
+      if (cachedIsP2p) {
+        final p2pOrderIndex = effOrder.indexOf(ProbeCandidateGroup.p2p);
+        if (p2pOrderIndex >= 0) {
+          probeOrder = orderThroughCurrentGroup(
+            effOrder,
+            ProbeCandidateGroup.p2p,
+          );
+          _logP2pDiagnostic(
+            '[FnProbe] 当前连接为 P2P，仅探测更高优先级线路: '
+            'effectiveOrder=${effOrder.map((g) => g.name).join(' > ')}, '
+            'probeOrder=${probeOrder.map((g) => g.name).join(' > ')}',
+          );
+        } else {
+          // P2P 已从当前有效顺序中禁用，不能把它当作有效缓存线路；
+          // 按当前启用的顺序重新选择，避免继续保留已禁用的 P2P。
+          _logP2pDiagnostic(
+            '[FnProbe] 当前缓存为 P2P，但 P2P 分组已禁用，按当前有效顺序重新探测',
+          );
+        }
+      }
       final result = await _hierarchicalProbe(
         fnId,
         params,
         cancelToken: _cancelToken!,
-        order: effOrder,
+        order: probeOrder,
         onRouteSelected: onRouteSelected,
       );
 
@@ -951,6 +1007,7 @@ class FnConnectionProbeService {
     bool forceDisabledGroups = false,
     bool forceP2p = false,
     bool manual = false,
+    bool preserveP2pConnection = false,
     FutureOr<void> Function(ProbeCandidateResult result)? onCandidateCompleted,
     Future<void> Function(ConnectionProbeResult result)? onRouteSelected,
   }) async {
@@ -1052,7 +1109,7 @@ class FnConnectionProbeService {
       }
       throw Exception('连接探测失败：${_dioErrorMessage(e)}');
     } finally {
-      if (!shouldKeepP2p) {
+      if (!shouldKeepP2p && !preserveP2pConnection) {
         await p2p.stop(preserveDiagnostics: true);
       }
       DebugLogService.instance.add('[FnProbe] 全量候选诊断结束');
@@ -1123,6 +1180,12 @@ class FnConnectionProbeService {
     ProbeCandidateResult? best;
     int? bestIndex;
     final decided = <ProbeCandidateResult>[];
+    // 探测结果处理不能被线路应用回调阻塞：某条候选一旦成功就立即排队应用，
+    // 后续候选继续并发收敛；若更高优先级候选随后成功，再按完成顺序升级。
+    // 回调串行执行，避免较慢的旧线路应用操作覆盖后到的高优先级线路。
+    var callbackChain = Future<void>.value();
+
+    Future<void> flushCallbacks() => callbackChain;
 
     while (pending.isNotEmpty) {
       final (idx, r) = await Future.any(pending.values);
@@ -1136,8 +1199,17 @@ class FnConnectionProbeService {
         best = r;
         DebugLogService.instance.add('[FnProbe] 当前最佳线路更新: priority=${idx + 1}, ${r.description}, reachable=${r.isReachable}');
         // 先应用当前已确认可用的最佳链路；更高优先级候选后续成功时再升级。
-        await onBestChanged?.call(r, idx);
-        if (cancelToken.isCancelled) throw Exception('探测已取消');
+        final callback = onBestChanged;
+        if (callback != null) {
+          callbackChain = callbackChain.then((_) async {
+            if (cancelToken.isCancelled) return;
+            await callback(r, idx);
+          }).catchError((Object error, StackTrace stackTrace) {
+            DebugLogService.instance.add(
+              '[FnProbe] 应用候选线路回调失败: ${r.description}, error=$error',
+            );
+          });
+        }
       }
       // 早停：已有确认可达者，且不存在仍未决定（索引更小）的更高优先级
       // 候选 —— 无论本次结果是可达还是不可达都检查：更高优先级候选确认
@@ -1150,10 +1222,14 @@ class FnConnectionProbeService {
         for (final pendingIndex in pending.keys) {
           candidateTokens[pendingIndex]?.cancel('已确定优先级最高的可用线路');
         }
+        await flushCallbacks();
+        if (cancelToken.isCancelled) throw Exception('探测已取消');
         return (best: best, bestIndex: bestIndex, decided: decided);
       }
     }
 
+    await flushCallbacks();
+    if (cancelToken.isCancelled) throw Exception('探测已取消');
     return (best: best, bestIndex: bestIndex, decided: decided);
   }
 
@@ -1198,7 +1274,7 @@ class FnConnectionProbeService {
   /// 普通线路与 P2P 独立调度：普通线路不等待慢速 P2P 建连。
   ///
   /// 普通线路成功后立即返回；只有 P2P 在用户配置中排在当前普通线路之前，
-  /// 才保留 P2P 后台任务，成功后再升级。普通线路全部失败时才等待 P2P 兜底。
+  /// 才保留 P2P 后台任务并允许升级。普通线路全部失败时才等待 P2P 兜底。
   Future<ConnectionProbeResult> _hierarchicalProbe(
     String fnId,
     FnConnectionParams params, {
@@ -1274,28 +1350,48 @@ class FnConnectionProbeService {
         ordinaryCandidates[ordinaryResult.bestIndex!],
       );
       if (p2pFuture != null && p2pToken != null) {
-        // P2P 无论在普通线路优先级列表中的位置，都继续独立建连；
-        // 普通线路已先恢复服务，P2P 成功后再无感升级，不让慢速打洞阻塞前台。
+        final p2pOriginalIndex = candidates.indexOf(p2pCandidate!);
         final token = p2pToken;
-        unawaited(
-          p2pFuture
-              .then<void>((result) async {
-                if (token.isCancelled || !result.isReachable) return;
-                final route = _connectionResult(result, candidates);
-                DebugLogService.instance.add(
-                  '[FnProbe] P2P 后台探测成功，自动升级当前连接: ${result.description}',
-                );
-                await onRouteSelected?.call(route);
-              }, onError: (Object error, StackTrace stackTrace) {
-                DebugLogService.instance.add('[FnProbe] P2P 后台探测结束: $error');
-              })
-              .whenComplete(() {
-                if (identical(_p2pProbeCancelToken, token)) {
-                  _p2pProbeCancelToken = null;
-                  _p2pProbeFuture = null;
-                }
-              }),
-        );
+        if (shouldUpgradeToP2p(
+          p2pIndex: p2pOriginalIndex,
+          currentIndex: ordinaryOriginalIndex,
+        )) {
+          // 只有 P2P 排在当前普通线路之前，才允许它成功后升级。
+          unawaited(
+            p2pFuture
+                .then<void>((result) async {
+                  if (token.isCancelled || !result.isReachable) return;
+                  final route = _connectionResult(result, candidates);
+                  DebugLogService.instance.add(
+                    '[FnProbe] 更高优先级 P2P 后台探测成功，自动升级当前连接: ${result.description}',
+                  );
+                  await onRouteSelected?.call(route);
+                }, onError: (Object error, StackTrace stackTrace) {
+                  DebugLogService.instance.add('[FnProbe] P2P 后台探测结束: $error');
+                })
+                .whenComplete(() {
+                  if (identical(_p2pProbeCancelToken, token)) {
+                    _p2pProbeCancelToken = null;
+                    _p2pProbeFuture = null;
+                  }
+                }),
+          );
+        } else {
+          // 当前普通线路优先级更高，立即断开 P2P，不保留空闲连接。
+          token.cancel('当前普通线路优先级高于 P2P');
+          await P2pConnectService.instance.stop(
+            preserveDiagnostics: true,
+          );
+          try {
+            await p2pFuture;
+          } catch (_) {
+            // 等待 P2P 取消清理完成。
+          }
+          if (identical(_p2pProbeCancelToken, token)) {
+            _p2pProbeCancelToken = null;
+            _p2pProbeFuture = null;
+          }
+        }
       }
 
       DebugLogService.instance.add(

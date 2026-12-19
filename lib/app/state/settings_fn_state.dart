@@ -22,6 +22,13 @@ class AppFnConnectionSettings {
   static const String _prefsAccessCode = 'fn_access_code';
   static const String _prefsP2pAllowLanAccess = 'fn_p2p_allow_lan_access';
 
+  /// 线路元数据变化通知，供不直接监听普通字段的 UI 刷新。
+  static final ValueNotifier<int> connectionStateRevision = ValueNotifier(0);
+
+  static void notifyConnectionStateChanged() {
+    connectionStateRevision.value++;
+  }
+
   /// 服务器是否可达（false 时在顶部显示连接失败横幅）
   static final ValueNotifier<bool> serverConnected = ValueNotifier(true);
 
@@ -122,36 +129,25 @@ class AppFnConnectionSettings {
     accessCode = null;
     lastIsRelay = false;
     lastIsP2p = false;
+    notifyConnectionStateChanged();
     p2pAllowLanAccess.value = false;
   }
 
   static Future<void> _doLoad() async {
     final prefs = await SharedPreferences.getInstance();
 
-    // 连接优先级（含旧「公网/中继优先」偏好迁移）
+    // 连接优先级：读取用户保存的顺序；首次使用时采用默认顺序。
     final storedOrder = prefs.getStringList(_prefsConnectionOrder);
     if (storedOrder != null) {
       connectionOrder.value = _normalizeOrder(storedOrder);
     } else {
-      // 迁移：保留旧 relayFirst 的顺序，并把 P2P 放在中继之后作为新候选。
-      final legacy = prefs.getString(_prefsConnectionPreference);
-      if (legacy == 'relayFirst') {
-        connectionOrder.value = const [
-          ProbeCandidateGroup.internal,
-          ProbeCandidateGroup.relay,
-          ProbeCandidateGroup.p2p,
-          ProbeCandidateGroup.publicIPv6,
-          ProbeCandidateGroup.publicIPv4,
-        ];
-      } else {
-        connectionOrder.value = List.of(kDefaultConnectionOrder);
-      }
+      connectionOrder.value = List.of(kDefaultConnectionOrder);
       await prefs.setStringList(
         _prefsConnectionOrder,
         connectionOrder.value.map((g) => g.name).toList(),
       );
-      await prefs.remove(_prefsConnectionPreference);
     }
+    await prefs.remove(_prefsConnectionPreference);
 
     // 上次 FNID
     lastFnId = prefs.getString(_prefsLastFnId);
@@ -185,6 +181,7 @@ class AppFnConnectionSettings {
     ignoreSsl.value = prefs.getBool(_prefsIgnoreSsl) ?? true;
     p2pAllowLanAccess.value = prefs.getBool(_prefsP2pAllowLanAccess) ?? false;
     accessCode = prefs.getString(_prefsAccessCode);
+    notifyConnectionStateChanged();
   }
 
   /// 设置连接优先级顺序并持久化
@@ -300,6 +297,7 @@ class AppFnConnectionSettings {
     if (fingerprint != null) {
       lastProbedFingerprint = fingerprint;
     }
+    notifyConnectionStateChanged();
   }
 
   static String? _usablePersistedUrl(String? value) {
@@ -377,6 +375,7 @@ class AppFnConnectionSettings {
     currentConnectionMethod.value = (method?.isNotEmpty == true
         ? method
         : '手动连接');
+    notifyConnectionStateChanged();
   }
 
   /// 获取上次成功探测的缓存连接信息（用于优先探测）
@@ -405,6 +404,7 @@ class AppFnConnectionSettings {
     accessCode = null;
     currentConnectionUrl.value = null;
     currentConnectionMethod.value = null;
+    notifyConnectionStateChanged();
     serverConnected.value = true;
   }
 }

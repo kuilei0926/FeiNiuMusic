@@ -118,6 +118,7 @@ class _StartupProbeScreenState extends State<StartupProbeScreen>
         route.isP2p ? route.fallbackIsRelay : route.isRelay,
       );
       if (!shouldApply()) return;
+      AppFnConnectionSettings.notifyConnectionStateChanged();
       lastAppliedRouteUrl = route.serverUrl;
       await AccountStore.instance.syncActiveAccountConnection(
         shouldApply: shouldApply,

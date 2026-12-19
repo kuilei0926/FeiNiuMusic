@@ -167,9 +167,12 @@ class _ConnectionTypeActionState extends State<_ConnectionTypeAction>
     return ValueListenableBuilder<bool>(
       valueListenable: AppFnConnectionSettings.serverConnected,
       builder: (context, connected, _) {
-        return ValueListenableBuilder<bool>(
-          valueListenable: FnConnectionProbeService.instance.isProbing,
-          builder: (context, probing, _) {
+        return ValueListenableBuilder<int>(
+          valueListenable: AppFnConnectionSettings.connectionStateRevision,
+          builder: (context, _, __) {
+            return ValueListenableBuilder<bool>(
+              valueListenable: FnConnectionProbeService.instance.isProbing,
+              builder: (context, probing, _) {
             // FNID 连接尚未确认成功时，即使当前探测阶段已结束、正在等待
             // 自动重试，也继续显示连接中，不能提前显示未连接或旧线路。
             final connecting = !probing && !connected && isFnId;
@@ -288,6 +291,8 @@ class _ConnectionTypeActionState extends State<_ConnectionTypeAction>
                   ),
                 ),
               ),
+            );
+              },
             );
           },
         );

@@ -541,6 +541,8 @@ class FnAutoReconnectService with WidgetsBindingObserver {
     }
 
     if (!shouldApply()) return;
+    // API baseUrl 和 relayMode 均切换完成后，通知线路状态 UI。
+    AppFnConnectionSettings.notifyConnectionStateChanged();
     // 这里只是完成线路切换，不代表 API 已经连通。等待 API 客户端收到
     // 当前线路的真实响应后，由 _onApiRecovery 确认连接成功。
     // 把探测得到的连接信息回写当前账号，保持账号列表与连接一致

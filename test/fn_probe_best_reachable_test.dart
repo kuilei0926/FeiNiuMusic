@@ -138,6 +138,41 @@ void main() {
     await pumpEventQueue();
   });
 
+  test('线路应用回调耗时不阻塞其他并发探测结果', () async {
+    final cs = specs(3);
+    final completers = List.generate(
+      cs.length,
+      (_) => Completer<ProbeCandidateResult>(),
+    );
+    final firstCallback = Completer<void>();
+    final callbackStarted = <String>[];
+    final future = service.probeBestReachableForTest(
+      candidates: cs,
+      cancelToken: CancelToken(),
+      probe: (candidate, _) => completers[cs.indexOf(candidate)].future,
+      onBestChanged: (candidate, index) async {
+        callbackStarted.add(candidate.address);
+        if (index == 2) await firstCallback.future;
+      },
+    );
+
+    completers[2].complete(reachable(2));
+    await pumpEventQueue();
+    expect(callbackStarted, [cs[2].address]);
+
+    completers[0].complete(reachable(0));
+    completers[1].complete(unreachable(1));
+    await pumpEventQueue();
+    expect(callbackStarted, [cs[2].address],
+        reason: '线路应用回调串行执行，避免并发覆盖');
+
+    firstCallback.complete();
+    final result = await future;
+    expect(result.bestIndex, 0);
+    expect(callbackStarted, [cs[2].address, cs[0].address],
+        reason: '较高优先级线路随后升级应用');
+  });
+
   test('低优先级先成功立即回调连接，高优先级随后成功触发升级', () async {
     final cs = specs(3);
     final completers = List.generate(
@@ -274,6 +309,72 @@ void main() {
     r = await f2;
     expect(r.best, isNull);
     expect(r.bestIndex, isNull);
+  });
+
+  test('当前普通线路可用时只保留更高优先级候选', () {
+    final candidates = specs(4);
+    expect(
+      FnConnectionProbeService.higherPriorityCandidates(
+        candidates,
+        currentIndex: 2,
+      ).map((candidate) => candidate.address).toList(),
+      [candidates[0].address, candidates[1].address],
+    );
+    expect(
+      FnConnectionProbeService.higherPriorityCandidates(
+        candidates,
+        currentIndex: 0,
+      ),
+      isEmpty,
+    );
+  });
+
+  test('当前连接为 P2P 时只保留更高优先级分组和 P2P 兜底', () {
+    const order = [
+      ProbeCandidateGroup.internal,
+      ProbeCandidateGroup.publicIPv6,
+      ProbeCandidateGroup.p2p,
+      ProbeCandidateGroup.publicIPv4,
+      ProbeCandidateGroup.relay,
+    ];
+    expect(
+      FnConnectionProbeService.orderThroughCurrentGroup(
+        order,
+        ProbeCandidateGroup.p2p,
+      ),
+      [
+        ProbeCandidateGroup.internal,
+        ProbeCandidateGroup.publicIPv6,
+        ProbeCandidateGroup.p2p,
+      ],
+    );
+  });
+
+  test('P2P 只有排在当前可用普通线路之前才允许升级', () {
+    expect(
+      FnConnectionProbeService.shouldUpgradeToP2p(
+        p2pIndex: 1,
+        currentIndex: 0,
+      ),
+      isFalse,
+      reason: 'IPv6 优先于 P2P 时，P2P 不得抢占',
+    );
+    expect(
+      FnConnectionProbeService.shouldUpgradeToP2p(
+        p2pIndex: 0,
+        currentIndex: 1,
+      ),
+      isTrue,
+      reason: 'P2P 优先级更高时允许后台升级',
+    );
+    expect(
+      FnConnectionProbeService.shouldUpgradeToP2p(
+        p2pIndex: 1,
+        currentIndex: null,
+      ),
+      isTrue,
+      reason: '没有可用普通线路时允许 P2P 兜底',
+    );
   });
 
   test('按用户自定义分组顺序选择，不受探测完成顺序影响', () {

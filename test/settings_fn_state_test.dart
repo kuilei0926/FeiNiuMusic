@@ -211,6 +211,8 @@ void main() {
       });
 
       await AppFnConnectionSettings.ensureLoaded();
+      final revisionBeforeSave =
+          AppFnConnectionSettings.connectionStateRevision.value;
       await AppFnConnectionSettings.saveProbeResult(
         fnId: 'myid',
         url: 'http://127.0.0.1:43210',
@@ -220,6 +222,10 @@ void main() {
         fallbackIsRelay: true,
       );
 
+      expect(
+        AppFnConnectionSettings.connectionStateRevision.value,
+        greaterThan(revisionBeforeSave),
+      );
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('feiniu_server_url'), 'https://old.example.com');
       expect(prefs.getString('fn_connection_url'), 'https://old.example.com');
