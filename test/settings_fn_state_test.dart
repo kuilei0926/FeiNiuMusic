@@ -194,7 +194,7 @@ void main() {
     expect(effective, [
       ProbeCandidateGroup.publicIPv6,
       ProbeCandidateGroup.publicIPv4,
-        ProbeCandidateGroup.p2p,
+      ProbeCandidateGroup.p2p,
     ]);
   });
 
