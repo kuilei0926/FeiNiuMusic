@@ -81,6 +81,16 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
     final autoReconnect = FnAutoReconnectService.instance;
     autoReconnect.beginForegroundProbe();
     FnConnectionProbeService.instance.cancel();
+    if (!manualP2p) {
+      final existing = AppFnConnectionSettings.currentCandidateResults.value ??
+          <ProbeCandidateResult>[];
+      AppFnConnectionSettings.currentCandidateResults.value =
+          overrideOrder == null
+              ? <ProbeCandidateResult>[]
+              : existing
+                  .where((candidate) => !overrideOrder.contains(candidate.group))
+                  .toList();
+    }
     try {
       await AppFnConnectionSettings.ensureLoaded();
       if (!mounted) return;
@@ -103,6 +113,18 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
         forceDisabledGroups: forceDisabledGroups,
         forceP2p: forceP2p,
         manual: true,
+        onCandidateCompleted: (candidate) {
+          if (!mounted) return;
+          final current =
+              AppFnConnectionSettings.currentCandidateResults.value ??
+                  <ProbeCandidateResult>[];
+          final next = [
+            for (final item in current)
+              if (item.address != candidate.address) item,
+            candidate,
+          ];
+          AppFnConnectionSettings.currentCandidateResults.value = next;
+        },
       );
 
       if (!mounted) return;
