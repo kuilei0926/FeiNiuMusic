@@ -172,14 +172,20 @@ class _ConnectionTypeActionState extends State<_ConnectionTypeAction>
           builder: (context, probing, _) {
             // FNID 连接尚未确认成功时，即使当前探测阶段已结束、正在等待
             // 自动重试，也继续显示连接中，不能提前显示未连接或旧线路。
-            final connecting = probing || (!connected && isFnId);
+            final connecting = !probing && !connected && isFnId;
             final group = _currentConnectionGroup();
 
             final Color statusColor;
             final String label;
             final String tooltip;
             final IconData statusIcon;
-            if (connecting) {
+            if (probing) {
+              // 多条线路并发探测，不展示单一线路名称。
+              statusColor = colors.tertiary;
+              label = '探测中';
+              tooltip = '正在并发探测可用线路';
+              statusIcon = Icons.radar_rounded;
+            } else if (connecting) {
               statusColor = colors.primary;
               label = switch (group) {
                 ProbeCandidateGroup.relay => '连接中继中',
@@ -225,7 +231,7 @@ class _ConnectionTypeActionState extends State<_ConnectionTypeAction>
               }
             }
 
-            final icon = connecting
+            final icon = (probing || connecting)
                 ? AnimatedBuilder(
                     animation: _wifiController,
                     builder: (context, _) => Transform.rotate(

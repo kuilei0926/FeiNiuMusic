@@ -38,8 +38,14 @@ void main() {
       ),
     );
 
-    expect(find.text('连接局域网中'), findsOneWidget);
-    expect(find.text('局域网'), findsNothing);
+    expect(find.text('探测中'), findsOneWidget);
+    expect(find.text('连接局域网中'), findsNothing);
+    expect(find.text('探测局域网中'), findsNothing);
+    final theme = Theme.of(tester.element(find.text('探测中')));
+    expect(
+      tester.widget<Text>(find.text('探测中')).style?.color,
+      theme.colorScheme.tertiary,
+    );
 
     // 探测阶段结束但连接仍未确认（例如等待自动重试）时，继续显示转圈连接中。
     FnConnectionProbeService.instance.isProbing.value = false;
