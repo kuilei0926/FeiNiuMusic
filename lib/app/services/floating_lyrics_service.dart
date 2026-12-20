@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'lyrics/lyrics_parser.dart';
 import 'lyrics/lyrics_service.dart';
 import 'player_service.dart';
 
