@@ -363,6 +363,13 @@ class LyricsParser {
     return lines;
   }
 
+  /// 为普通 LRC 歌词生成逐字/逐词时间轴，供悬浮歌词等轻量视图复用。
+  static List<fl.LyricWord>? generateKaraokeWords(
+    String text,
+    Duration start,
+    Duration end,
+  ) => _generateWords(text, start, end);
+
   static List<fl.LyricWord>? _generateWords(
     String text,
     Duration start,

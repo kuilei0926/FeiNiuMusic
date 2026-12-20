@@ -33,6 +33,7 @@ import io.github.proify.lyricon.provider.LyriconProvider
 import com.feiniu.music.island.IslandLyricNotification
 import com.feiniu.music.island.shizuku.ShizukuManager
 import com.feiniu.music.track_change.OverlayTrackChange
+import com.feiniu.music.lyrics.FloatingLyricWord
 import com.feiniu.music.lyrics.OverlayFloatingLyrics
 import com.feiniu.music.R
 import kotlinx.coroutines.CoroutineScope
@@ -366,7 +367,15 @@ class MainActivity : AudioServiceActivity() {
                     val nextLine = call.argument<String>("nextLine") ?: ""
                     val textColor = call.argument<Number>("textColor")?.toInt() ?: Color.WHITE
                     val fontSize = call.argument<Number>("fontSize")?.toFloat() ?: 18f
-                    floatingLyrics.update(currentLine, nextLine, textColor, fontSize)
+                    val words = (call.argument<List<*>>("words") ?: emptyList<Any>()).mapNotNull { item ->
+                        val word = item as? Map<*, *> ?: return@mapNotNull null
+                        val text = word["text"] as? String ?: return@mapNotNull null
+                        val startMs = (word["startMs"] as? Number)?.toLong() ?: return@mapNotNull null
+                        val endMs = (word["endMs"] as? Number)?.toLong() ?: return@mapNotNull null
+                        FloatingLyricWord(text, startMs, endMs)
+                    }
+                    val positionMs = call.argument<Number>("positionMs")?.toLong() ?: 0L
+                    floatingLyrics.update(currentLine, nextLine, textColor, fontSize, words, positionMs)
                     result.success(null)
                 }
                 "hide" -> {

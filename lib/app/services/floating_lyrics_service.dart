@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'lyrics/lyrics_parser.dart';
 import 'lyrics/lyrics_service.dart';
 import 'player_service.dart';
 
@@ -36,6 +37,7 @@ class FloatingLyricsService {
   static bool _started = false;
   static String? _lastCurrent;
   static String? _lastNext;
+  static int? _lastPositionMs;
 
   static bool get supported => Platform.isAndroid;
 
@@ -67,6 +69,8 @@ class FloatingLyricsService {
     required bool hasSong,
     required String currentLine,
     required String nextLine,
+    List<Map<String, Object?>> words = const [],
+    int positionMs = 0,
   }) {
     if (!enabled || !hasSong || currentLine.trim().isEmpty) return null;
     return {
@@ -74,6 +78,8 @@ class FloatingLyricsService {
       'nextLine': nextLine.trim(),
       'textColor': FloatingLyricsSettings.defaultTextColor,
       'fontSize': FloatingLyricsSettings.defaultFontSize,
+      'words': words,
+      'positionMs': positionMs,
     };
   }
 
@@ -83,12 +89,37 @@ class FloatingLyricsService {
     final lines = lyrics.controller.lyricNotifier.value?.lines ?? const [];
     final index = lyrics.controller.activeIndexNotifiter.value;
     final current = lyrics.currentLineText.value?.trim() ?? '';
+    final currentLine = index >= 0 && index < lines.length ? lines[index] : null;
     final next = index >= 0 && index + 1 < lines.length ? lines[index + 1].text.trim() : '';
+    final position = PlayerService.instance.position.value;
+    final positionMs = position.inMilliseconds;
+    final lineEnd = currentLine == null
+        ? null
+        : (currentLine.end ??
+              (index + 1 < lines.length
+                  ? lines[index + 1].start
+                  : PlayerService.instance.duration.value ??
+                        currentLine.start + const Duration(seconds: 3)));
+    final karaokeWords = currentLine?.words ??
+        (currentLine != null && lineEnd != null
+            ? LyricsParser.generateKaraokeWords(
+                currentLine.text,
+                currentLine.start,
+                lineEnd,
+              )
+            : null);
+    final words = karaokeWords?.map((word) => <String, Object?>{
+      'text': word.text,
+      'startMs': word.start.inMilliseconds,
+      'endMs': (word.end ?? word.start).inMilliseconds,
+    }).where((word) => (word['text'] as String).isNotEmpty).toList() ?? <Map<String, Object?>>[];
     final payload = buildPayload(
       enabled: FloatingLyricsSettings.enabled.value && PlayerService.instance.isPlaying.value,
       hasSong: PlayerService.instance.currentSong.value != null,
       currentLine: current,
       nextLine: next,
+      words: words,
+      positionMs: positionMs,
     );
     if (payload == null) {
       if (_lastCurrent != null) hide();
@@ -96,9 +127,10 @@ class FloatingLyricsService {
       _lastNext = null;
       return;
     }
-    if (_lastCurrent == payload['currentLine'] && _lastNext == payload['nextLine']) return;
+    if (_lastCurrent == payload['currentLine'] && _lastNext == payload['nextLine'] && _lastPositionMs == positionMs) return;
     _lastCurrent = payload['currentLine'] as String;
     _lastNext = payload['nextLine'] as String;
+    _lastPositionMs = positionMs;
     _channel.invokeMethod<void>('update', payload).catchError((_) {});
   }
 
@@ -132,5 +164,6 @@ class FloatingLyricsService {
     _started = false;
     _lastCurrent = null;
     _lastNext = null;
+    _lastPositionMs = null;
   }
 }
