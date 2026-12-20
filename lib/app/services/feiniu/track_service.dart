@@ -83,12 +83,14 @@ class FeiNiuTrackService {
         // 携带歌手自身 coverId，供歌手详情页/参与歌手列表显示歌手图片
         if (a.coverId != null && a.coverId!.isNotEmpty)
           'coverId': a.coverId,
+        if (a.updatedAt != null) 'updatedAt': a.updatedAt,
       }).toList(),
     );
     final albumJson = jsonEncode({
       'guid': track.album.guid,
       'name': track.album.name,
       if (track.album.coverId != null) 'coverId': track.album.coverId,
+      if (track.album.updatedAt != null) 'updatedAt': track.album.updatedAt,
     });
 
     String specText = '';

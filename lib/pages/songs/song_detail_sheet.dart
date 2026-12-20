@@ -188,10 +188,14 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
                                   imageUrl: FeiNiuApiClient.instance.coverUrl(
                                     coverId,
                                     size: FeiNiuApiClient.coverRequestSize,
+                                    updatedAt: widget.song.artistUpdatedAtForName(name),
                                   ),
                                   httpHeaders:
                                       FeiNiuApiClient.imageAuthHeaders(),
                                   fit: BoxFit.cover,
+                                  fadeInDuration: Duration.zero,
+                                  fadeOutDuration: Duration.zero,
+                                  useOldImageOnUrlChange: true,
                                   placeholder: (_, _) => fallback,
                                   errorWidget: (_, _, _) => fallback,
                                 ),
@@ -586,6 +590,9 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
         memCacheWidth: 52,
         memCacheHeight: 52,
         fit: BoxFit.cover,
+        fadeInDuration: Duration.zero,
+        fadeOutDuration: Duration.zero,
+        useOldImageOnUrlChange: true,
         placeholder: (_, _) => _coverPlaceholder(theme, song.title),
         errorWidget: (_, _, _) => _coverPlaceholder(theme, song.title),
       );

@@ -203,6 +203,7 @@ class _ArtistDetailPageState extends State<ArtistDetailPage>
           guid: guid,
           name: _artistName,
           coverId: _artistCoverIdFor(_songs.value, guid),
+          updatedAt: _songs.value.firstOrNull?.artistUpdatedAtForGuid(guid),
         ),
       ),
     );
@@ -380,6 +381,7 @@ class _ArtistDetailPageState extends State<ArtistDetailPage>
                   artwork: representative != null && artistCoverId != null
                       ? _ArtistHeaderAvatar(
                           coverId: artistCoverId,
+                          updatedAt: representative?.artistUpdatedAtForGuid(widget.artistGuid) ?? representative?.firstArtistUpdatedAt,
                           name: _artistName,
                           size: 160,
                           fallback: representative,
@@ -706,6 +708,7 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
           guid: guid,
           name: _albumName,
           coverId: _songs.value.firstOrNull?.albumCoverId,
+          updatedAt: _songs.value.firstOrNull?.albumUpdatedAt,
         ),
       ),
     );
@@ -1043,9 +1046,11 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
                         coverId: (representative?.albumCoverId?.isNotEmpty ?? false)
                             ? representative!.albumCoverId
                             : representative?.coverId,
+                        updatedAt: representative?.albumUpdatedAt ?? representative?.updatedAt,
                         cover: representative != null
                             ? _AlbumHeaderCover(
                                 coverId: representative.albumCoverId,
+                                updatedAt: representative.albumUpdatedAt,
                                 size: 190,
                                 fallback: representative,
                                 radius: 0,
@@ -1249,6 +1254,7 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
                     return ListTile(
                       leading: _ArtistCoverTile(
                         coverId: artistCoverId,
+                        updatedAt: artistSong.artistUpdatedAtForName(artist) ?? artistSong.firstArtistUpdatedAt,
                         size: 44,
                         fallback: artistSong,
                         placeholder: CircleAvatar(
@@ -1301,6 +1307,7 @@ class _AlbumGroup {
 class _AlbumDetailSleeve extends StatefulWidget {
   final double size;
   final String? coverId;
+  final int? updatedAt;
   final Widget cover;
   final Set<String> songIds;
   final List<String> trackTitles;
@@ -1308,6 +1315,7 @@ class _AlbumDetailSleeve extends StatefulWidget {
   const _AlbumDetailSleeve({
     required this.size,
     required this.coverId,
+    this.updatedAt,
     required this.cover,
     required this.songIds,
     required this.trackTitles,
@@ -1330,7 +1338,7 @@ class _AlbumDetailSleeveState extends State<_AlbumDetailSleeve> {
   @override
   void didUpdateWidget(_AlbumDetailSleeve oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.coverId != widget.coverId) {
+    if (oldWidget.coverId != widget.coverId || oldWidget.updatedAt != widget.updatedAt) {
       _tint = null;
       _extractCoverColor();
     }
@@ -1348,6 +1356,7 @@ class _AlbumDetailSleeveState extends State<_AlbumDetailSleeve> {
       FeiNiuApiClient.instance.coverUrl(
         coverId,
         size: FeiNiuApiClient.coverRequestSize,
+        updatedAt: widget.updatedAt,
       ),
       headers: FeiNiuApiClient.imageAuthHeaders(),
     );
@@ -1381,12 +1390,14 @@ class _AlbumDetailSleeveState extends State<_AlbumDetailSleeve> {
 /// 圆角矩形（对齐专辑列表封面样式）。
 class _AlbumHeaderCover extends StatelessWidget {
   final String? coverId;
+  final int? updatedAt;
   final double size;
   final SongEntity fallback;
   final double radius;
 
   const _AlbumHeaderCover({
     required this.coverId,
+    this.updatedAt,
     required this.size,
     required this.fallback,
     this.radius = 12,
@@ -1402,6 +1413,7 @@ class _AlbumHeaderCover extends StatelessWidget {
       final coverUrl = FeiNiuApiClient.instance.coverUrl(
         coverId!,
         size: FeiNiuApiClient.coverRequestSize,
+        updatedAt: updatedAt,
       );
       return ClipRRect(
         borderRadius: borderRadius,
@@ -1411,6 +1423,9 @@ class _AlbumHeaderCover extends StatelessWidget {
           height: size,
           fit: BoxFit.cover,
           httpHeaders: FeiNiuApiClient.imageAuthHeaders(),
+          fadeInDuration: Duration.zero,
+          fadeOutDuration: Duration.zero,
+          useOldImageOnUrlChange: true,
           errorWidget: (_, _, _) => Container(
             width: size,
             height: size,
@@ -1444,12 +1459,14 @@ class _AlbumHeaderCover extends StatelessWidget {
 
 class _ArtistHeaderAvatar extends StatelessWidget {
   final String? coverId;
+  final int? updatedAt;
   final String name;
   final double size;
   final SongEntity fallback;
 
   const _ArtistHeaderAvatar({
     required this.coverId,
+    this.updatedAt,
     required this.name,
     required this.size,
     required this.fallback,
@@ -1465,12 +1482,24 @@ class _ArtistHeaderAvatar extends StatelessWidget {
       final coverUrl = FeiNiuApiClient.instance.coverUrl(
         coverId!,
         size: FeiNiuApiClient.coverRequestSize,
+        updatedAt: updatedAt,
       );
-      return CircleAvatar(
-        radius: radius,
-        backgroundImage: CachedNetworkImageProvider(
-          coverUrl,
-          headers: FeiNiuApiClient.imageAuthHeaders(),
+      return ClipOval(
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: CachedNetworkImage(
+            imageUrl: coverUrl,
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            httpHeaders: FeiNiuApiClient.imageAuthHeaders(),
+            fadeInDuration: Duration.zero,
+            fadeOutDuration: Duration.zero,
+            useOldImageOnUrlChange: true,
+            placeholder: (_, _) => CircleAvatar(radius: radius, child: Text(initial)),
+            errorWidget: (_, _, _) => CircleAvatar(radius: radius, child: Text(initial)),
+          ),
         ),
       );
     }
@@ -1494,12 +1523,14 @@ class _ArtistHeaderAvatar extends StatelessWidget {
 /// 再不行显示占位图。圆形裁剪（对齐歌手列表的 _ArtistAvatar）。
 class _ArtistCoverTile extends StatelessWidget {
   final String? coverId;
+  final int? updatedAt;
   final double size;
   final SongEntity fallback;
   final Widget placeholder;
 
   const _ArtistCoverTile({
     required this.coverId,
+    this.updatedAt,
     required this.size,
     required this.fallback,
     required this.placeholder,
@@ -1514,6 +1545,7 @@ class _ArtistCoverTile extends StatelessWidget {
       final coverUrl = FeiNiuApiClient.instance.coverUrl(
         coverId!,
         size: FeiNiuApiClient.coverRequestSize,
+        updatedAt: updatedAt,
       );
       return ClipOval(
         child: SizedBox(
@@ -1523,6 +1555,9 @@ class _ArtistCoverTile extends StatelessWidget {
             imageUrl: coverUrl,
             httpHeaders: FeiNiuApiClient.imageAuthHeaders(),
             fit: BoxFit.cover,
+            fadeInDuration: Duration.zero,
+            fadeOutDuration: Duration.zero,
+            useOldImageOnUrlChange: true,
             placeholder: (context, url) => placeholder,
             errorWidget: (context, url, error) => placeholder,
           ),

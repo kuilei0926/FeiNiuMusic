@@ -884,6 +884,9 @@ class _SongEditPageState extends State<SongEditPage> {
         width: _coverSize,
         height: _coverSize,
         fit: BoxFit.cover,
+        fadeInDuration: Duration.zero,
+        fadeOutDuration: Duration.zero,
+        useOldImageOnUrlChange: true,
         placeholder: (_, _) => _coverPlaceholder(theme),
         errorWidget: (_, _, _) => _coverPlaceholder(theme),
       );
@@ -1456,6 +1459,7 @@ class _SongEditPageState extends State<SongEditPage> {
           children: [
             _ArtistAvatarWidget(
               coverId: artist.coverId,
+              updatedAt: artist.updatedAt,
               name: artist.name,
               size: 56,
             ),
@@ -1795,6 +1799,7 @@ class _ArtistPickerSheetState extends State<_ArtistPickerSheet> {
                       return ListTile(
                         leading: _ArtistAvatarWidget(
                           coverId: artist.coverId,
+                          updatedAt: artist.updatedAt,
                           name: artist.name,
                           size: 40,
                         ),
@@ -1847,11 +1852,13 @@ class _ArtistPickerSheetState extends State<_ArtistPickerSheet> {
 /// 歌手头像：有 coverId 显示图片，否则首字母圆形占位。
 class _ArtistAvatarWidget extends StatelessWidget {
   final String? coverId;
+  final int? updatedAt;
   final String name;
   final double size;
 
   const _ArtistAvatarWidget({
     required this.coverId,
+    this.updatedAt,
     required this.name,
     required this.size,
   });
@@ -1864,15 +1871,21 @@ class _ArtistAvatarWidget extends StatelessWidget {
       final coverUrl = FeiNiuApiClient.instance.coverUrl(
         coverId!,
         size: FeiNiuApiClient.coverRequestSize,
+        updatedAt: updatedAt,
       );
-      // 有封面时不叠加名字首字，仅显示头像图片。
-      return CircleAvatar(
-        radius: radius,
-        backgroundImage: CachedNetworkImageProvider(
-          coverUrl,
-          headers: FeiNiuApiClient.imageAuthHeaders(),
+      return ClipOval(
+        child: CachedNetworkImage(
+          imageUrl: coverUrl,
+          httpHeaders: FeiNiuApiClient.imageAuthHeaders(),
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          fadeInDuration: Duration.zero,
+          fadeOutDuration: Duration.zero,
+          useOldImageOnUrlChange: true,
+          placeholder: (_, _) => CircleAvatar(radius: radius, child: Text(initial)),
+          errorWidget: (_, _, _) => CircleAvatar(radius: radius, child: Text(initial)),
         ),
-        onBackgroundImageError: (_, _) {},
       );
     }
     return CircleAvatar(radius: radius, child: Text(initial));
@@ -2367,11 +2380,17 @@ class _MatchCandidateSheetState extends State<_MatchCandidateSheet> {
         child: Icon(Icons.music_note_rounded, size: 22),
       );
     }
-    return CircleAvatar(
-      radius: 22,
-      backgroundImage: NetworkImage(candidate.picUrl),
-      onBackgroundImageError: (_, _) {},
-      child: const Icon(Icons.music_note_rounded, size: 22),
+    return ClipOval(
+      child: CachedNetworkImage(
+        imageUrl: candidate.picUrl,
+        width: 44,
+        height: 44,
+        fit: BoxFit.cover,
+        fadeInDuration: Duration.zero,
+        fadeOutDuration: Duration.zero,
+        placeholder: (_, _) => const CircleAvatar(radius: 22, child: Icon(Icons.music_note_rounded, size: 22)),
+        errorWidget: (_, _, _) => const CircleAvatar(radius: 22, child: Icon(Icons.music_note_rounded, size: 22)),
+      ),
     );
   }
 }
@@ -2451,6 +2470,9 @@ class _CoverSearchSheetState extends State<CoverSearchSheet> {
                           : CachedNetworkImage(
                               imageUrl: url,
                               fit: BoxFit.cover,
+                              fadeInDuration: Duration.zero,
+                              fadeOutDuration: Duration.zero,
+                              useOldImageOnUrlChange: true,
                               placeholder: (_, _) => Container(
                                 color:
                                     theme.colorScheme.surfaceContainerHighest,
@@ -2878,6 +2900,9 @@ class _MatchApplySheetState extends State<_MatchApplySheet> {
                   width: 48,
                   height: 48,
                   fit: BoxFit.cover,
+                  fadeInDuration: Duration.zero,
+                  fadeOutDuration: Duration.zero,
+                  useOldImageOnUrlChange: true,
                   errorWidget: (_, _, _) => Container(
                     width: 48,
                     height: 48,

@@ -184,7 +184,7 @@ class _ArtistsPageState extends State<ArtistsPage>
     final memoryCacheSize = coverMemoryCacheDimensionOf(context, 160);
     for (final g in groups.take(count)) {
       if (g.artist.coverId != null && g.artist.coverId!.isNotEmpty) {
-        final url = api.coverUrl(g.artist.coverId!, size: FeiNiuApiClient.coverRequestSize, updatedAt: null);
+        final url = api.coverUrl(g.artist.coverId!, size: FeiNiuApiClient.coverRequestSize, updatedAt: g.artist.updatedAt);
         unawaited(precacheImage(
           ResizeImage.resizeIfNeeded(
             memoryCacheSize,
@@ -399,6 +399,7 @@ class _ArtistsPageState extends State<ArtistsPage>
           return MediaListTile(
             leading: _ArtistAvatar(
               coverId: g.artist.coverId,
+              updatedAt: g.artist.updatedAt,
               name: g.name,
               size: 44,
             ),
@@ -473,11 +474,13 @@ class _ArtistsPageState extends State<ArtistsPage>
 
 class _ArtistAvatar extends StatelessWidget {
   final String? coverId;
+  final int? updatedAt;
   final String name;
   final double size;
 
   const _ArtistAvatar({
     required this.coverId,
+    this.updatedAt,
     required this.name,
     required this.size,
   });
@@ -492,16 +495,26 @@ class _ArtistAvatar extends StatelessWidget {
       final coverUrl = FeiNiuApiClient.instance.coverUrl(
         coverId!,
         size: FeiNiuApiClient.coverRequestSize,
+        updatedAt: updatedAt,
       );
-      // 有封面图：完整显示图片，不叠加首字母
-      return CircleAvatar(
-        radius: radius,
-        backgroundImage: ResizeImage.resizeIfNeeded(
-          memoryCacheSize,
-          memoryCacheSize,
-          CachedNetworkImageProvider(
-            coverUrl,
-            headers: FeiNiuApiClient.imageAuthHeaders(),
+      // 更新时间变化时保留旧图，避免歌手头像闪烁。
+      return ClipOval(
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: CachedNetworkImage(
+            imageUrl: coverUrl,
+            httpHeaders: FeiNiuApiClient.imageAuthHeaders(),
+            width: size,
+            height: size,
+            memCacheWidth: memoryCacheSize,
+            memCacheHeight: memoryCacheSize,
+            fit: BoxFit.cover,
+            fadeInDuration: Duration.zero,
+            fadeOutDuration: Duration.zero,
+            useOldImageOnUrlChange: true,
+            placeholder: (_, _) => CircleAvatar(radius: radius, child: Text(initial)),
+            errorWidget: (_, _, _) => CircleAvatar(radius: radius, child: Text(initial)),
           ),
         ),
       );

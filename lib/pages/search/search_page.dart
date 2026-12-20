@@ -621,6 +621,7 @@ class _SearchPageState extends State<SearchPage> {
                     ? _api.coverUrl(
                         album.coverId!,
                         size: FeiNiuApiClient.coverRequestSize,
+                        updatedAt: album.updatedAt,
                       )
                     : null;
                 return ListTile(
@@ -635,6 +636,9 @@ class _SearchPageState extends State<SearchPage> {
                             memCacheWidth: listCoverCacheSize,
                             memCacheHeight: listCoverCacheSize,
                             fit: BoxFit.cover,
+                            fadeInDuration: Duration.zero,
+                            fadeOutDuration: Duration.zero,
+                            useOldImageOnUrlChange: true,
                             errorWidget: (_, _, _) => _albumPlaceholder(theme),
                           ),
                         )
@@ -685,29 +689,28 @@ class _SearchPageState extends State<SearchPage> {
                     ? _api.coverUrl(
                         artist.coverId!,
                         size: FeiNiuApiClient.coverRequestSize,
+                        updatedAt: artist.updatedAt,
                       )
                     : null;
                 return ListTile(
-                  leading: CircleAvatar(
-                    radius: 24,
-                    backgroundImage: coverUrl != null
-                        ? ResizeImage.resizeIfNeeded(
-                            listCoverCacheSize,
-                            listCoverCacheSize,
-                            CachedNetworkImageProvider(
-                              coverUrl,
-                              headers: FeiNiuApiClient.imageAuthHeaders(),
-                            ),
-                          )
-                        : null,
-                    child: coverUrl == null
-                        ? Text(
-                            artist.name.isNotEmpty
-                                ? artist.name.characters.first
-                                : '?',
-                          )
-                        : null,
-                  ),
+                  leading: coverUrl != null
+                      ? ClipOval(
+                          child: CachedNetworkImage(
+                            imageUrl: coverUrl,
+                            httpHeaders: FeiNiuApiClient.imageAuthHeaders(),
+                            width: 48,
+                            height: 48,
+                            memCacheWidth: listCoverCacheSize,
+                            memCacheHeight: listCoverCacheSize,
+                            fit: BoxFit.cover,
+                            fadeInDuration: Duration.zero,
+                            fadeOutDuration: Duration.zero,
+                            useOldImageOnUrlChange: true,
+                            placeholder: (_, _) => CircleAvatar(radius: 24, child: Text(artist.name.isNotEmpty ? artist.name.characters.first : '?')),
+                            errorWidget: (_, _, _) => CircleAvatar(radius: 24, child: Text(artist.name.isNotEmpty ? artist.name.characters.first : '?')),
+                          ),
+                        )
+                      : CircleAvatar(radius: 24, child: Text(artist.name.isNotEmpty ? artist.name.characters.first : '?')),
                   title: Text(
                     artist.name,
                     maxLines: 1,

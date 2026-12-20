@@ -270,7 +270,7 @@ class _AlbumsPageState extends State<AlbumsPage>
     final memoryCacheSize = coverMemoryCacheDimensionOf(context, 160);
     for (final g in groups.take(count)) {
       if (g.coverId != null && g.coverId!.isNotEmpty) {
-        final url = api.coverUrl(g.coverId!, size: FeiNiuApiClient.coverRequestSize, updatedAt: null);
+        final url = api.coverUrl(g.coverId!, size: FeiNiuApiClient.coverRequestSize, updatedAt: g.album.updatedAt);
         unawaited(precacheImage(
           ResizeImage.resizeIfNeeded(
             memoryCacheSize,
@@ -612,6 +612,7 @@ class _AlbumsPageState extends State<AlbumsPage>
                                       alignment: Alignment.topLeft,
                                       child: _AlbumCover(
                                         coverId: g.coverId,
+                                        updatedAt: g.album.updatedAt,
                                         size: size,
                                         borderRadius: 16,
                                         albumName: g.name,
@@ -738,6 +739,7 @@ class _AlbumsPageState extends State<AlbumsPage>
 
 class _AlbumCover extends StatelessWidget {
   final String? coverId;
+  final int? updatedAt;
   final double size;
   final double borderRadius;
   final Widget placeholder;
@@ -745,6 +747,7 @@ class _AlbumCover extends StatelessWidget {
 
   const _AlbumCover({
     required this.coverId,
+    this.updatedAt,
     required this.size,
     required this.borderRadius,
     required this.placeholder,
@@ -785,8 +788,9 @@ class _AlbumCover extends StatelessWidget {
         ),
       );
     }
-    final coverUrl =
-        FeiNiuApiClient.instance.coverUrl(coverId!, size: FeiNiuApiClient.coverRequestSize);
+    final coverUrl = FeiNiuApiClient.instance.coverUrl(
+      coverId!, size: FeiNiuApiClient.coverRequestSize, updatedAt: updatedAt,
+    );
     return ClipRRect(
       borderRadius: BorderRadius.circular(borderRadius),
       child: CachedNetworkImage(
@@ -797,6 +801,9 @@ class _AlbumCover extends StatelessWidget {
         memCacheWidth: memoryCacheSize,
         memCacheHeight: memoryCacheSize,
         fit: BoxFit.cover,
+        fadeInDuration: Duration.zero,
+        fadeOutDuration: Duration.zero,
+        useOldImageOnUrlChange: true,
         placeholder: (context, url) =>
             SizedBox(width: size, height: size, child: placeholder),
         errorWidget: (context, url, error) =>
