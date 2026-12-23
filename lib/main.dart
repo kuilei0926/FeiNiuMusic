@@ -5,7 +5,6 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app.dart';
@@ -18,6 +17,7 @@ import 'app/services/desktop_tray_service.dart';
 import 'app/services/fn_auto_reconnect_service.dart';
 import 'app/services/island_lyric_service.dart';
 import 'app/services/floating_lyrics_service.dart';
+import 'app/services/high_refresh_rate_service.dart';
 import 'app/services/macos_status_bar_service.dart';
 import 'app/services/macos_app_exit_service.dart';
 import 'app/services/player/media_kit_bootstrap.dart';
@@ -123,7 +123,8 @@ Future<void> main(List<String> args) async {
   // flutter_displaymode 仅 Android 实现；Windows/桌面端跳过（无高刷概念）。
   // 流畅模式跳过：低端设备切到高刷显示模式只会加重负载。
   if (!isTvDevice && Platform.isAndroid && !streamlined) {
-    await FlutterDisplayMode.setHighRefreshRate();
+    // 不能 await：媒体服务先启动时没有 Activity，设置会失败，不得影响启动。
+    HighRefreshRateService.instance.start();
   }
   // 先加载设置：确保持久化的「TV 模式」手动开关已就位，再合并检测结果。
   // 必须放在 syncTvMode() 之前，否则重启后已开启的开关读不进来，
