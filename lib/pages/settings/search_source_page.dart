@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:signals_flutter/signals_flutter.dart' hide computed;
 
+import '../../components/common/app_primary_button.dart';
 import '../../app/router/app_router.dart';
 import '../../app/services/song_match/backend_match_client.dart';
 import '../../app/services/song_match/match_source_state.dart';
@@ -57,6 +58,7 @@ class _SearchSourcePageState extends State<SearchSourcePage>
   @override
   Widget build(BuildContext context) {
     return AppPageScaffold(
+      settingsLayout: true,
       extendBodyBehindAppBar: true,
       appBar: AppTopBar(
         title: '搜索源管理',
@@ -112,7 +114,7 @@ class _SearchSourcePageState extends State<SearchSourcePage>
         ),
         const SizedBox(height: 16),
         Center(
-          child: FilledButton(
+          child: AppPrimaryButton(
             onPressed: _refresh,
             child: const Text('重试'),
           ),

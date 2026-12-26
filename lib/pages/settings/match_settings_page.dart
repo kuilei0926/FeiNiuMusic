@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:signals_flutter/signals_flutter.dart' hide computed;
 
+import '../../components/common/app_primary_button.dart';
 import '../../app/state/settings_match.dart';
 import '../../components/index.dart';
+import '../../components/dialog/adaptive_surfaces.dart';
 
 /// 数据匹配设置页（移植 Lyrico 歌词设置 + 元数据处理设置）。
 ///
@@ -56,6 +58,7 @@ class _MatchSettingsPageState extends State<MatchSettingsPage>
           );
         }
         return AppPageScaffold(
+          settingsLayout: true,
           extendBodyBehindAppBar: true,
           appBar: const AppTopBar(
             title: '数据匹配设置',
@@ -73,7 +76,8 @@ class _MatchSettingsPageState extends State<MatchSettingsPage>
                     valueListenable: MatchSettings.preferFilename,
                     builder: (context, v, _) => AppSettingSwitchTile(
                       title: '优先使用文件名匹配',
-                      subtitle: '忽略内置标题/歌手标签，用文件名搜索'
+                      subtitle:
+                          '忽略内置标题/歌手标签，用文件名搜索'
                           '（适合标签混乱但文件名规范的音乐库）',
                       value: v,
                       onChanged: (value) =>
@@ -87,7 +91,8 @@ class _MatchSettingsPageState extends State<MatchSettingsPage>
                       title: '罗马音',
                       subtitle: '搜索歌词时请求罗马音内容（适合日语歌曲）',
                       value: v,
-                      onChanged: (value) => MatchSettings.setRomanization(value),
+                      onChanged: (value) =>
+                          MatchSettings.setRomanization(value),
                     ),
                   ),
                   ValueListenableBuilder<bool>(
@@ -133,9 +138,7 @@ class _MatchSettingsPageState extends State<MatchSettingsPage>
               const SizedBox(height: 16),
               AppSettingSection(
                 title: '并发',
-                children: [
-                  _buildConcurrencyTile(context),
-                ],
+                children: [_buildConcurrencyTile(context)],
               ),
             ],
           ),
@@ -154,42 +157,14 @@ class _MatchSettingsPageState extends State<MatchSettingsPage>
     return ValueListenableBuilder<LyricMode>(
       valueListenable: MatchSettings.lyricMode,
       builder: (context, mode, _) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '歌词模式',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<LyricMode>(
-                  segments: [
-                    for (final m in LyricMode.values)
-                      ButtonSegment(
-                        value: m,
-                        label: Text(labels[m.name] ?? m.name),
-                      ),
-                  ],
-                  selected: {mode},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (selection) {
-                    MatchSettings.setLyricMode(selection.first);
-                  },
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '搜索歌词时优先获取的歌词格式',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-              ),
-            ],
-          ),
+        return AppSettingDropdown<LyricMode>(
+          title: '歌词模式',
+          subtitle: '搜索歌词时优先获取的歌词格式',
+          items: {
+            for (final m in LyricMode.values) m: labels[m.name] ?? m.name,
+          },
+          value: mode,
+          onChanged: MatchSettings.setLyricMode,
         );
       },
     );
@@ -204,42 +179,15 @@ class _MatchSettingsPageState extends State<MatchSettingsPage>
     return ValueListenableBuilder<ChineseTextConvert>(
       valueListenable: MatchSettings.chineseConvert,
       builder: (context, mode, _) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '中文文本转换',
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<ChineseTextConvert>(
-                  segments: [
-                    for (final m in ChineseTextConvert.values)
-                      ButtonSegment(
-                        value: m,
-                        label: Text(labels[m.name] ?? m.name),
-                      ),
-                  ],
-                  selected: {mode},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (selection) {
-                    MatchSettings.setChineseConvert(selection.first);
-                  },
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '应用于搜索到的文本元数据与歌词',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-              ),
-            ],
-          ),
+        return AppSettingDropdown<ChineseTextConvert>(
+          title: '中文文本转换',
+          subtitle: '应用于搜索到的文本元数据与歌词',
+          items: {
+            for (final m in ChineseTextConvert.values)
+              m: labels[m.name] ?? m.name,
+          },
+          value: mode,
+          onChanged: MatchSettings.setChineseConvert,
         );
       },
     );
@@ -281,7 +229,7 @@ class _MatchSettingsPageState extends State<MatchSettingsPage>
             final controller = TextEditingController(text: separator);
             final result = await showDialog<String>(
               context: context,
-              builder: (dialogContext) => AlertDialog(
+              builder: (dialogContext) => AppAlertDialog(
                 title: const Text('艺术家分隔符'),
                 content: TextField(
                   controller: controller,
@@ -427,7 +375,7 @@ class _FilterRulesSheetState extends State<_FilterRulesSheet> {
                 child: SizedBox(
                   width: double.infinity,
                   height: 48,
-                  child: FilledButton(
+                  child: AppPrimaryButton(
                     onPressed: () => Navigator.of(context).pop(_rules),
                     child: const Text('保存'),
                   ),

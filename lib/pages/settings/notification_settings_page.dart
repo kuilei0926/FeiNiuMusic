@@ -36,6 +36,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
     final bottomPadding =
         AppPageScaffold.scrollableBottomPadding(context, showMiniPlayer: false);
     return AppPageScaffold(
+      settingsLayout: true,
       extendBodyBehindAppBar: true,
       appBar: const AppTopBar(
         title: '通知设置',

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/state/settings_state.dart';
+import '../../common/setting_widgets.dart';
 import '../../feedback/app_toast.dart';
 import 'mini_player_bar.dart';
 
@@ -55,23 +56,14 @@ class _DesktopMiniPlayerStylePickerState
               builder: (context, selected, _) => Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SegmentedButton<DesktopMiniPlayerStyle>(
-                    segments: const [
-                      ButtonSegment(
-                        value: DesktopMiniPlayerStyle.classic,
-                        icon: Icon(Icons.album_outlined),
-                        label: Text('经典'),
-                      ),
-                      ButtonSegment(
-                        value: DesktopMiniPlayerStyle.vinyl,
-                        icon: Icon(Icons.album_rounded),
-                        label: Text('黑胶'),
-                      ),
-                    ],
-                    selected: {selected},
-                    onSelectionChanged: _saving
-                        ? null
-                        : (values) => _select(values.single),
+                  AppSettingDropdown<DesktopMiniPlayerStyle>(
+                    title: '播放条样式',
+                    items: const {
+                      DesktopMiniPlayerStyle.classic: '经典',
+                      DesktopMiniPlayerStyle.vinyl: '黑胶',
+                    },
+                    value: selected,
+                    onChanged: _select,
                   ),
                   const SizedBox(height: 16),
                   ExcludeSemantics(

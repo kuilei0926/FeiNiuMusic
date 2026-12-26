@@ -44,23 +44,23 @@ class AlbumGroup {
   final String? coverId;
 
   AlbumGroup.fromFeiNiuAlbum(FeiNiuAlbum a)
-      : name = a.name,
-        songCount = a.trackCount ?? 0,
-        album = a,
-        coverId = a.coverId;
+    : name = a.name,
+      songCount = a.trackCount ?? 0,
+      album = a,
+      coverId = a.coverId;
 
   AlbumGroup.fromFeiNiuAlbumJson(Map<String, dynamic> json)
-      : name = json['name'] as String,
-        songCount = json['songCount'] as int? ?? 0,
-        album = FeiNiuAlbum.fromJson(json['album'] as Map<String, dynamic>),
-        coverId = json['coverId'] as String?;
+    : name = json['name'] as String,
+      songCount = json['songCount'] as int? ?? 0,
+      album = FeiNiuAlbum.fromJson(json['album'] as Map<String, dynamic>),
+      coverId = json['coverId'] as String?;
 
   Map<String, dynamic> toJson() => {
-        'name': name,
-        'songCount': songCount,
-        'album': album.toJson(),
-        'coverId': coverId,
-      };
+    'name': name,
+    'songCount': songCount,
+    'album': album.toJson(),
+    'coverId': coverId,
+  };
 }
 
 class _AlbumsPageState extends State<AlbumsPage>
@@ -174,8 +174,9 @@ class _AlbumsPageState extends State<AlbumsPage>
       _hasMore = totalKnown
           ? _groups.value.length + pageData.list.length < _total
           : pageData.list.length >= _pageSize;
-      final groups =
-          pageData.list.map((a) => AlbumGroup.fromFeiNiuAlbum(a)).toList();
+      final groups = pageData.list
+          .map((a) => AlbumGroup.fromFeiNiuAlbum(a))
+          .toList();
       _groups.value = [..._groups.value, ...groups];
     } catch (_) {
       _currentPage--;
@@ -236,8 +237,8 @@ class _AlbumsPageState extends State<AlbumsPage>
         ? MediaQuery.sizeOf(context).width
         : 0.0;
     final prefs = await SharedPreferences.getInstance();
-    var mode =
-        (prefs.getString(_prefsSortMode) ?? albumsDefaultSortMode).trim();
+    var mode = (prefs.getString(_prefsSortMode) ?? albumsDefaultSortMode)
+        .trim();
     if (mode.isEmpty) mode = albumsDefaultSortMode;
     var asc = prefs.getBool(_prefsSortAscending) ?? albumsDefaultAscending;
     // TV 模式：列数按屏幕宽度自适应，不读移动端持久化值（互不串味）。
@@ -270,15 +271,21 @@ class _AlbumsPageState extends State<AlbumsPage>
     final memoryCacheSize = coverMemoryCacheDimensionOf(context, 160);
     for (final g in groups.take(count)) {
       if (g.coverId != null && g.coverId!.isNotEmpty) {
-        final url = api.coverUrl(g.coverId!, size: FeiNiuApiClient.coverRequestSize, updatedAt: g.album.updatedAt);
-        unawaited(precacheImage(
-          ResizeImage.resizeIfNeeded(
-            memoryCacheSize,
-            memoryCacheSize,
-            CachedNetworkImageProvider(url, headers: headers),
+        final url = api.coverUrl(
+          g.coverId!,
+          size: FeiNiuApiClient.coverRequestSize,
+          updatedAt: g.album.updatedAt,
+        );
+        unawaited(
+          precacheImage(
+            ResizeImage.resizeIfNeeded(
+              memoryCacheSize,
+              memoryCacheSize,
+              CachedNetworkImageProvider(url, headers: headers),
+            ),
+            context,
           ),
-          context,
-        ));
+        );
       }
     }
   }
@@ -315,8 +322,9 @@ class _AlbumsPageState extends State<AlbumsPage>
       _hasMore = _total > 0
           ? pageData.list.length < _total
           : pageData.list.length >= _pageSize;
-      final groups =
-          pageData.list.map((a) => AlbumGroup.fromFeiNiuAlbum(a)).toList();
+      final groups = pageData.list
+          .map((a) => AlbumGroup.fromFeiNiuAlbum(a))
+          .toList();
       _ensureUnknownAlbum(groups);
       return groups;
     }
@@ -353,7 +361,9 @@ class _AlbumsPageState extends State<AlbumsPage>
         key: cacheKey,
         fetch: fetch,
         fromJson: (json) => (jsonDecode(json) as List)
-            .map((e) => AlbumGroup.fromFeiNiuAlbumJson(e as Map<String, dynamic>))
+            .map(
+              (e) => AlbumGroup.fromFeiNiuAlbumJson(e as Map<String, dynamic>),
+            )
             .toList(),
         toJson: (data) => jsonEncode(data.map((g) => g.toJson()).toList()),
         fetchCallback: onData,
@@ -367,7 +377,9 @@ class _AlbumsPageState extends State<AlbumsPage>
           _preloadCovers(cached);
         }
       }
-      debugPrint('[AlbumsPage] load complete, groups=${_groups.value.length}, cached=$cached');
+      debugPrint(
+        '[AlbumsPage] load complete, groups=${_groups.value.length}, cached=$cached',
+      );
     } catch (_) {
       if (!mounted) return;
       if (_groups.value.isEmpty) _groups.value = [];
@@ -396,94 +408,59 @@ class _AlbumsPageState extends State<AlbumsPage>
             maxHeight: MediaQuery.sizeOf(context).height * .85,
           ),
           child: SortSheet(
-          title: '专辑排序',
-          scrollable: true,
-          options: const [
-            SortOption(key: 'newTrackAddedAt', label: '更新日期', icon: Icons.update),
-            SortOption(key: 'releaseYear', label: '发行年份', icon: Icons.calendar_today),
-            SortOption(key: 'name', label: '专辑名', icon: Icons.sort_by_alpha),
-            SortOption(key: 'artistName', label: '歌手名', icon: Icons.person),
-            SortOption(key: 'trackCount', label: '歌曲数', icon: Icons.music_note_outlined),
-          ],
-          currentKey: _sortMode.value,
-          ascending: _ascending.value,
-          onSelectKey: (value) {
-            _sortMode.value = value;
-            _savePrefs();
-            _load(forceRefresh: true);
-          },
-          onSelectAscending: (value) {
-            _ascending.value = value;
-            _savePrefs();
-            _load(forceRefresh: true);
-          },
-          extra: Watch.builder(
-            builder: (context) {
-              // 平板/Windows 大屏列数自适应，隐藏手动列数选择（TV 仍用自定义列数）。
-              if (AppLayoutSettings.effectiveTabletMode &&
-                  !AppLayoutSettings.tvMode.value) {
-                return const SizedBox.shrink();
-              }
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SheetSectionTitle('列数'),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                    child: SizedBox(
-                      width: double.infinity,
-                      // TV 大屏给更多列选项（4/5/6），手机保持 2/3/4。
-                      child: SegmentedButton<int>(
-                    segments: AppLayoutSettings.tvMode.value
-                        ? const [
-                            ButtonSegment(
-                              value: 4,
-                              label: Text('四列'),
-                              icon: Icon(Icons.grid_view_rounded),
-                            ),
-                            ButtonSegment(
-                              value: 5,
-                              label: Text('五列'),
-                              icon: Icon(Icons.grid_view_rounded),
-                            ),
-                            ButtonSegment(
-                              value: 6,
-                              label: Text('六列'),
-                              icon: Icon(Icons.grid_view_rounded),
-                            ),
-                          ]
-                        : const [
-                            ButtonSegment(
-                              value: 2,
-                              label: Text('二列'),
-                              icon: Icon(Icons.grid_view_rounded),
-                            ),
-                            ButtonSegment(
-                              value: 3,
-                              label: Text('三列'),
-                              icon: Icon(Icons.grid_view_rounded),
-                            ),
-                            ButtonSegment(
-                              value: 4,
-                              label: Text('四列'),
-                              icon: Icon(Icons.grid_view_rounded),
-                            ),
-                          ],
-                    selected: {_gridColumns.value},
-                    onSelectionChanged: (selection) {
-                      final v = selection.first;
-                      _gridColumns.value = v;
-                      _savePrefs();
-                    },
-                    showSelectedIcon: false,
-                      ),
-                    ),
-                  ),
-                ],
-              );
+            title: '专辑排序',
+            scrollable: true,
+            options: const [
+              SortOption(
+                key: 'newTrackAddedAt',
+                label: '更新日期',
+                icon: Icons.update,
+              ),
+              SortOption(
+                key: 'releaseYear',
+                label: '发行年份',
+                icon: Icons.calendar_today,
+              ),
+              SortOption(key: 'name', label: '专辑名', icon: Icons.sort_by_alpha),
+              SortOption(key: 'artistName', label: '歌手名', icon: Icons.person),
+              SortOption(
+                key: 'trackCount',
+                label: '歌曲数',
+                icon: Icons.music_note_outlined,
+              ),
+            ],
+            currentKey: _sortMode.value,
+            ascending: _ascending.value,
+            onSelectKey: (value) {
+              _sortMode.value = value;
+              _savePrefs();
+              _load(forceRefresh: true);
             },
-          ),
+            onSelectAscending: (value) {
+              _ascending.value = value;
+              _savePrefs();
+              _load(forceRefresh: true);
+            },
+            extra: Watch.builder(
+              builder: (context) {
+                // 平板/Windows 大屏列数自适应，隐藏手动列数选择（TV 仍用自定义列数）。
+                if (AppLayoutSettings.effectiveTabletMode &&
+                    !AppLayoutSettings.tvMode.value) {
+                  return const SizedBox.shrink();
+                }
+                return AppSettingDropdown<int>(
+                  title: '列数',
+                  items: AppLayoutSettings.tvMode.value
+                      ? const {4: '四列', 5: '五列', 6: '六列'}
+                      : const {2: '二列', 3: '三列', 4: '四列'},
+                  value: _gridColumns.value,
+                  onChanged: (v) {
+                    _gridColumns.value = v;
+                    _savePrefs();
+                  },
+                );
+              },
+            ),
           ),
         );
       },
@@ -538,112 +515,121 @@ class _AlbumsPageState extends State<AlbumsPage>
                   : const EdgeInsets.fromLTRB(12, 0, 12, 160),
               sliver: SliverGrid(
                 key: _gridKey,
-                delegate: SliverChildBuilderDelegate((context, index) {
-                  if (index >= _groups.value.length) {
-                    return const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(8),
-                        child: SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) {
+                    if (index >= _groups.value.length) {
+                      return const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(8),
+                          child: SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
                         ),
-                      ),
-                    );
-                  }
-                  final g = _groups.value[index];
-                  void openAlbum() {
-                    Navigator.of(context).push(
-                      buildAppPageRoute(
-                        (_) => AlbumDetailPage(
-                          albumName: g.name,
-                          albumGuid: g.album.guid,
-                          onMetadataChanged: (metadata) {
-                            if (!mounted) return;
-                            _applyMetadataUpdate(g.album.guid, metadata);
-                          },
+                      );
+                    }
+                    final g = _groups.value[index];
+                    void openAlbum() {
+                      Navigator.of(context).push(
+                        buildAppPageRoute(
+                          (_) => AlbumDetailPage(
+                            albumName: g.name,
+                            albumGuid: g.album.guid,
+                            onMetadataChanged: (metadata) {
+                              if (!mounted) return;
+                              _applyMetadataUpdate(g.album.guid, metadata);
+                            },
+                          ),
                         ),
-                      ),
-                    );
-                  }
+                      );
+                    }
 
-                  return TvFocusable(
-                    enabled: AppLayoutSettings.tvMode.value,
-                    borderRadius: BorderRadius.circular(16),
-                    onActivate: openAlbum,
-                    child: InkWell(
+                    return TvFocusable(
+                      enabled: AppLayoutSettings.tvMode.value,
                       borderRadius: BorderRadius.circular(16),
-                      onTap: openAlbum,
-                      onLongPress: () {},
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          const gapAfterArtwork = 8.0;
-                          const gapAfterTitle = 3.0;
-                          const titleStyle = TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            height: 1.1,
-                          );
-                          final subtitleStyle =
-                              (theme.textTheme.bodySmall ?? const TextStyle())
-                                  .copyWith(
-                                    fontSize: 12,
-                                    height: 1.1,
-                                    color: theme.textTheme.bodySmall?.color
-                                        ?.withValues(alpha: 0.7),
-                                  );
+                      onActivate: openAlbum,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: openAlbum,
+                        onLongPress: () {},
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              const gapAfterArtwork = 8.0;
+                              const gapAfterTitle = 3.0;
+                              const titleStyle = TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                height: 1.1,
+                              );
+                              final subtitleStyle =
+                                  (theme.textTheme.bodySmall ??
+                                          const TextStyle())
+                                      .copyWith(
+                                        fontSize: 12,
+                                        height: 1.1,
+                                        color: theme.textTheme.bodySmall?.color
+                                            ?.withValues(alpha: 0.7),
+                                      );
 
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: LayoutBuilder(
-                                  builder: (context, box) {
-                                    final size = box.maxWidth.clamp(
-                                      0.0,
-                                      box.maxHeight.clamp(0.0, double.infinity),
-                                    );
-                                    if (size <= 0) {
-                                      return const SizedBox.shrink();
-                                    }
-                                    return Align(
-                                      alignment: Alignment.topLeft,
-                                      child: _AlbumCover(
-                                        coverId: g.coverId,
-                                        updatedAt: g.album.updatedAt,
-                                        size: size,
-                                        borderRadius: 16,
-                                        albumName: g.name,
-                                        placeholder: const SizedBox.shrink(),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                              const SizedBox(height: gapAfterArtwork),
-                              Text(
-                                g.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: titleStyle,
-                              ),
-                              const SizedBox(height: gapAfterTitle),
-                              Text(
-                                '${g.songCount}首',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: subtitleStyle,
-                              ),
-                            ],
-                          );
-                        },
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: LayoutBuilder(
+                                      builder: (context, box) {
+                                        final size = box.maxWidth.clamp(
+                                          0.0,
+                                          box.maxHeight.clamp(
+                                            0.0,
+                                            double.infinity,
+                                          ),
+                                        );
+                                        if (size <= 0) {
+                                          return const SizedBox.shrink();
+                                        }
+                                        return Align(
+                                          alignment: Alignment.topLeft,
+                                          child: _AlbumCover(
+                                            coverId: g.coverId,
+                                            updatedAt: g.album.updatedAt,
+                                            size: size,
+                                            borderRadius: 16,
+                                            albumName: g.name,
+                                            placeholder:
+                                                const SizedBox.shrink(),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                  const SizedBox(height: gapAfterArtwork),
+                                  Text(
+                                    g.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: titleStyle,
+                                  ),
+                                  const SizedBox(height: gapAfterTitle),
+                                  Text(
+                                    '${g.songCount}首',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: subtitleStyle,
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                        ),
                       ),
-                    ),
-                    ),
-                  );
-                }, childCount: _groups.value.length + (_loadingMore.value ? 1 : 0)),
+                    );
+                  },
+                  childCount:
+                      _groups.value.length + (_loadingMore.value ? 1 : 0),
+                ),
                 gridDelegate: TvLayout.gridDelegate(
                   context,
                   columns: _adaptiveGridColumns(context),
@@ -711,7 +697,11 @@ class _AlbumsPageState extends State<AlbumsPage>
             SortActionButton(onTap: _showSortSheet),
             IconButton(
               icon: const Icon(Icons.search),
-              onPressed: () => Navigator.pushNamed(context, AppRoutes.search, arguments: SearchCategory.album),
+              onPressed: () => Navigator.pushNamed(
+                context,
+                AppRoutes.search,
+                arguments: SearchCategory.album,
+              ),
             ),
           ],
         ),
@@ -758,10 +748,7 @@ class _AlbumCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CoverStroke(
-      borderRadius: borderRadius,
-      child: _buildCover(context),
-    );
+    return CoverStroke(borderRadius: borderRadius, child: _buildCover(context));
   }
 
   Widget _buildCover(BuildContext context) {
@@ -778,7 +765,9 @@ class _AlbumCover extends StatelessWidget {
           ),
           alignment: Alignment.center,
           child: Text(
-            albumName.isNotEmpty ? albumName.characters.first.toUpperCase() : '?',
+            albumName.isNotEmpty
+                ? albumName.characters.first.toUpperCase()
+                : '?',
             style: TextStyle(
               fontSize: size * 0.4,
               fontWeight: FontWeight.bold,
@@ -789,7 +778,9 @@ class _AlbumCover extends StatelessWidget {
       );
     }
     final coverUrl = FeiNiuApiClient.instance.coverUrl(
-      coverId!, size: FeiNiuApiClient.coverRequestSize, updatedAt: updatedAt,
+      coverId!,
+      size: FeiNiuApiClient.coverRequestSize,
+      updatedAt: updatedAt,
     );
     return ClipRRect(
       borderRadius: BorderRadius.circular(borderRadius),

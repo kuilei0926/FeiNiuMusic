@@ -123,6 +123,7 @@ class _VersionInfoPageState extends State<VersionInfoPage> {
       showMiniPlayer: false,
     );
     return AppPageScaffold(
+      settingsLayout: true,
       extendBodyBehindAppBar: true,
       appBar: const AppTopBar(
         title: '版本信息',

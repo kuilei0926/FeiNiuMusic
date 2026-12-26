@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/state/settings_layout_state.dart';
 import '../../app/theme/app_visual_theme.dart';
+import '../dialog/adaptive_surfaces.dart';
 
 class AppSheetPanel extends StatefulWidget {
   final String? title;
@@ -46,6 +47,49 @@ class _AppSheetPanelState extends State<AppSheetPanel> {
 
   @override
   Widget build(BuildContext context) {
+    if (useGlassOverlays) {
+      final content = Padding(
+        padding: widget.padding ?? EdgeInsets.zero,
+        child: widget.child,
+      );
+      return AppSheetSurface(
+        color: Theme.of(context).colorScheme.surface,
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
+            children: [
+              const SizedBox(height: 10),
+              Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: .22),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              if (widget.title != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+                  child: Text(
+                    widget.title!,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              if (widget.expand)
+                Expanded(child: content)
+              else
+                Flexible(fit: FlexFit.loose, child: content),
+            ],
+          ),
+        ),
+      );
+    }
     final theme = Theme.of(context);
     final miuix = context.usesMiuix;
     final isDark = theme.brightness == Brightness.dark;

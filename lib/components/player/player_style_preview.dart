@@ -72,7 +72,8 @@ class PlayerStylePreview extends StatelessWidget {
     // 全屏。大屏统一用固定手机竖屏观感比例（≈ 0.56），并钳制最大高度，
     // 让预览在横屏大屏上依然是"手机小样"，而非占满整屏的大图。
     final isLarge = AppLayoutSettings.effectiveTabletMode;
-    final aspectRatio = isLarge ? 0.56 : portraitRatio;
+    // 宽屏下仍按手机比例预览，给封面下的曲名、歌词和控制栏留足高度。
+    final aspectRatio = isLarge ? 0.56 : portraitRatio.clamp(0.35, 0.5);
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(

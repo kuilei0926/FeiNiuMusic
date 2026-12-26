@@ -74,6 +74,7 @@ class _PlayerControlsSettingsPageState
       showMiniPlayer: false,
     );
     return AppPageScaffold(
+      settingsLayout: true,
       extendBodyBehindAppBar: true,
       appBar: const AppTopBar(
         title: '播放器控制',
@@ -93,7 +94,7 @@ class _PlayerControlsSettingsPageState
                   return AppSettingTile(
                     title: '播放器控件显示歌词',
                     subtitle: '开启后用当前歌词替代歌手名，长歌词会随播放自动滚动',
-                    trailing: Switch.adaptive(
+                    trailing: AppSettingSwitch(
                       value: enabled,
                       onChanged: (value) {
                         MiniPlayerInfoSettings.setShowLyricsInSubtitle(value);
@@ -149,7 +150,7 @@ class _PlayerControlsSettingsPageState
                     subtitle:
                         '开启后将不会与其他应用一起播放，此功能可能受系统影响不起作用，'
                         'iOS关闭后锁屏/控制中心/AirPods 的播放控制可能失效',
-                    trailing: Switch.adaptive(
+                    trailing: AppSettingSwitch(
                       value: enabled,
                       onChanged: (value) {
                         AppPlaybackAudioFocusSettings.setExclusiveFocus(value);
@@ -190,7 +191,7 @@ class _PlayerControlsSettingsPageState
                             ValueListenableBuilder<bool>(
                               valueListenable: config.notifier,
                               builder: (context, enabled, _) {
-                                return Switch.adaptive(
+                                return AppSettingSwitch(
                                   value: enabled,
                                   onChanged: (value) {
                                     config.onChanged(value);

@@ -4,6 +4,9 @@ import 'dart:convert';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart' as mx;
+
+import '../../components/layout/base/miuix_settings_layout.dart';
 
 import '../../app/services/feiniu/api_client.dart';
 import '../../app/services/feiniu/api_models.dart';
@@ -12,7 +15,6 @@ import '../../app/services/player_service.dart';
 import '../../app/state/song_state.dart';
 import '../../app/theme/app_styles.dart';
 import '../../components/index.dart';
-import '../../app/state/settings_layout_state.dart';
 import '../../components/focus/tv_focusable.dart';
 import '../library/library_detail_pages.dart';
 import '../songs/song_detail_sheet.dart';
@@ -29,6 +31,8 @@ class SearchPage extends StatefulWidget {
 }
 
 class _SearchPageState extends State<SearchPage> {
+  final _focus = FocusNode();
+  bool _expanded = false;
   final TextEditingController _controller = TextEditingController();
   final FeiNiuApiClient _api = FeiNiuApiClient.instance;
   final FeiNiuTrackService _trackService = FeiNiuTrackService.instance;
@@ -41,6 +45,9 @@ class _SearchPageState extends State<SearchPage> {
     super.initState();
     _category = widget.initialCategory;
     _scrollController.addListener(_onResultsScroll);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _focus.context != null) _focus.requestFocus();
+    });
   }
 
   String _query = '';
@@ -70,6 +77,7 @@ class _SearchPageState extends State<SearchPage> {
     _searchDebounce?.cancel();
     _searchCancelToken?.cancel();
     _searchToken++;
+    _focus.dispose();
     _controller.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -269,7 +277,9 @@ class _SearchPageState extends State<SearchPage> {
         setState(() {
           _artists.addAll(pageData.list);
           _artistPage = nextPage;
-          _artistTotal = pageData.list.isEmpty ? _artists.length : pageData.total;
+          _artistTotal = pageData.list.isEmpty
+              ? _artists.length
+              : pageData.total;
           _loadingMore = false;
         });
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -343,157 +353,100 @@ class _SearchPageState extends State<SearchPage> {
         elevation: 0,
         showBackButton: true,
       ),
-      body: Padding(
-        padding: const EdgeInsets.only(top: topBarHeight),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: TextField(
-                controller: _controller,
-                // 进入搜索页自动聚焦，可直接输入。
-                autofocus: true,
-                onChanged: _scheduleSearch,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: '搜索',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: _query.isEmpty
-                      ? null
-                      : IconButton(
-                          icon: const Icon(Icons.clear),
-                          onPressed: () {
-                            _controller.clear();
-                            _scheduleSearch('');
-                          },
+      body: Builder(
+        builder: (context) {
+          final hyper = SettingsScope.of(context) != null;
+          return Padding(
+            padding: EdgeInsets.only(top: hyper ? 8 : topBarHeight),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (hyper) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Theme(
+                      data: theme.copyWith(
+                        inputDecorationTheme: const InputDecorationThemeData(
+                          filled: false,
                         ),
-                  filled: true,
-                  fillColor: theme.appPanelColor,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  border: const OutlineInputBorder(
-                    borderRadius: BorderRadius.all(Radius.circular(20)),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: const BorderRadius.all(Radius.circular(20)),
-                    borderSide: BorderSide(
-                      color: theme.colorScheme.outlineVariant.withValues(
-                        alpha: 0.6,
                       ),
-                      width: 1,
+                      child: mx.MiuixInputField(
+                        query: _query,
+                        label: '搜索歌曲、专辑或歌手',
+                        expanded: _expanded,
+                        focusNode: _focus,
+                        onExpandedChange: (v) => setState(() => _expanded = v),
+                        onQueryChange: _scheduleSearch,
+                        onSearch: (_) => _runSearch(),
+                      ),
                     ),
                   ),
-                ),
-                onSubmitted: (_) => _runSearch(),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              child: Row(
-                children: [
-                  _buildCategoryChip(
-                    SearchCategory.all,
-                    '全部',
-                    Icons.apps_rounded,
-                  ),
-                  const SizedBox(width: 8),
-                  _buildCategoryChip(
-                    SearchCategory.song,
-                    '歌曲',
-                    Icons.music_note_rounded,
-                  ),
-                  const SizedBox(width: 8),
-                  _buildCategoryChip(
-                    SearchCategory.album,
-                    '专辑',
-                    Icons.album_rounded,
-                  ),
-                  const SizedBox(width: 8),
-                  _buildCategoryChip(
-                    SearchCategory.artist,
-                    '歌手',
-                    Icons.person_rounded,
+                ] else ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 4,
+                    ),
+                    child: TextField(
+                      controller: _controller,
+                      // 进入搜索页自动聚焦，可直接输入。
+                      autofocus: true,
+                      onChanged: _scheduleSearch,
+                      textInputAction: TextInputAction.search,
+                      decoration: InputDecoration(
+                        hintText: '搜索',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: _query.isEmpty
+                            ? null
+                            : IconButton(
+                                icon: const Icon(Icons.clear),
+                                onPressed: () {
+                                  _controller.clear();
+                                  _scheduleSearch('');
+                                },
+                              ),
+                        filled: true,
+                        fillColor: theme.appPanelColor,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        border: const OutlineInputBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(20)),
+                          borderSide: BorderSide.none,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: const BorderRadius.all(
+                            Radius.circular(20),
+                          ),
+                          borderSide: BorderSide(
+                            color: theme.colorScheme.outlineVariant.withValues(
+                              alpha: 0.6,
+                            ),
+                            width: 1,
+                          ),
+                        ),
+                      ),
+                      onSubmitted: (_) => _runSearch(),
+                    ),
                   ),
                 ],
-              ),
-            ),
-            const SizedBox(height: 4),
-            Expanded(child: _buildResults(theme, isDark)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCategoryChip(
-    SearchCategory category,
-    String label,
-    IconData icon,
-  ) {
-    final selected = _category == category;
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final foreground = selected
-        ? colors.onPrimaryContainer
-        : colors.onSurfaceVariant;
-
-    return TvFocusable(
-      enabled: AppLayoutSettings.tvMode.value,
-      borderRadius: BorderRadius.circular(16),
-      onActivate: () => _openCategory(category),
-      child: Padding(
-        padding: EdgeInsets.zero,
-        child: Material(
-          color: selected
-              ? colors.primaryContainer
-              : theme.appPanelColor.withValues(alpha: 0.72),
-          borderRadius: BorderRadius.circular(16),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () => _openCategory(category),
-            child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOut,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: selected
-                    ? colors.primary.withValues(alpha: 0.28)
-                    : colors.outlineVariant.withValues(alpha: 0.45),
-                width: 1,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  icon,
-                  size: 16,
-                  color: selected ? colors.primary : foreground,
+                AppSettingDropdown<SearchCategory>(
+                  title: '搜索范围',
+                  items: const {
+                    SearchCategory.all: '全部',
+                    SearchCategory.song: '歌曲',
+                    SearchCategory.album: '专辑',
+                    SearchCategory.artist: '歌手',
+                  },
+                  value: _category,
+                  onChanged: _openCategory,
                 ),
-                const SizedBox(width: 4),
-                Text(
-                  label,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    fontSize: 13,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: foreground,
-                  ),
-                ),
-                if (selected) ...[
-                  const SizedBox(width: 3),
-                  Icon(Icons.check_rounded, size: 14, color: colors.primary),
-                ],
+                Expanded(child: _buildResults(theme, isDark)),
               ],
             ),
-            ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
@@ -551,55 +504,56 @@ class _SearchPageState extends State<SearchPage> {
             child: Column(
               children: [
                 ...(_category == SearchCategory.all
-                      ? _songs.take(5).toList()
-                      : _songs)
-                  .asMap()
-                  .entries
-                  .map((entry) {
-                final i = entry.key;
-                final song = entry.value;
-                void showSongDetail() {
-                  showModalBottomSheet<void>(
-                    context: context,
-                    backgroundColor: Colors.transparent,
-                    isScrollControlled: true,
-                    builder: (_) => SongDetailSheet(
-                      song: song,
-                      onUpdated: (_) => _runSearch(),
-                    ),
-                  );
-                }
+                        ? _songs.take(5).toList()
+                        : _songs)
+                    .asMap()
+                    .entries
+                    .map((entry) {
+                      final i = entry.key;
+                      final song = entry.value;
+                      void showSongDetail() {
+                        showModalBottomSheet<void>(
+                          context: context,
+                          backgroundColor: Colors.transparent,
+                          isScrollControlled: true,
+                          builder: (_) => SongDetailSheet(
+                            song: song,
+                            onUpdated: (_) => _runSearch(),
+                          ),
+                        );
+                      }
 
-                return TvContextMenuAction(
-                  onInvoke: showSongDetail,
-                  child: ListTile(
-                    leading: ArtworkWidget(
-                      song: song,
-                      size: 48,
-                      borderRadius: 6,
-                    ),
-                    title: Text(
-                      song.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      _artistNames(song.artist),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    onTap: () => _playSong(i),
-                    onLongPress: showSongDetail,
+                      return TvContextMenuAction(
+                        onInvoke: showSongDetail,
+                        child: ListTile(
+                          leading: ArtworkWidget(
+                            song: song,
+                            size: 48,
+                            borderRadius: 6,
+                          ),
+                          title: Text(
+                            song.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            _artistNames(song.artist),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: () => _playSong(i),
+                          onLongPress: showSongDetail,
+                        ),
+                      );
+                    })
+                    .toList(),
+                if (_category == SearchCategory.all && _songTotal > 5)
+                  _viewMoreButton('查看更多歌曲', SearchCategory.song),
+                if (_category == SearchCategory.song && _loadingMore)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Center(child: CircularProgressIndicator()),
                   ),
-                );
-              }).toList(),
-              if (_category == SearchCategory.all && _songTotal > 5)
-                _viewMoreButton('查看更多歌曲', SearchCategory.song),
-              if (_category == SearchCategory.song && _loadingMore)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
               ],
             ),
           ),
@@ -612,62 +566,65 @@ class _SearchPageState extends State<SearchPage> {
             title: '专辑',
             child: Column(
               children: [
-                ...(_category == SearchCategory.all
-                      ? _albums.take(5)
-                      : _albums)
-                  .map((album) {
-                final coverUrl =
-                    album.coverId != null && album.coverId!.isNotEmpty
-                    ? _api.coverUrl(
-                        album.coverId!,
-                        size: FeiNiuApiClient.coverRequestSize,
-                        updatedAt: album.updatedAt,
-                      )
-                    : null;
-                return ListTile(
-                  leading: coverUrl != null
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: CachedNetworkImage(
-                            imageUrl: coverUrl,
-                            httpHeaders: FeiNiuApiClient.imageAuthHeaders(),
-                            width: 48,
-                            height: 48,
-                            memCacheWidth: listCoverCacheSize,
-                            memCacheHeight: listCoverCacheSize,
-                            fit: BoxFit.cover,
-                            fadeInDuration: Duration.zero,
-                            fadeOutDuration: Duration.zero,
-                            useOldImageOnUrlChange: true,
-                            errorWidget: (_, _, _) => _albumPlaceholder(theme),
+                ...(_category == SearchCategory.all ? _albums.take(5) : _albums)
+                    .map((album) {
+                      final coverUrl =
+                          album.coverId != null && album.coverId!.isNotEmpty
+                          ? _api.coverUrl(
+                              album.coverId!,
+                              size: FeiNiuApiClient.coverRequestSize,
+                              updatedAt: album.updatedAt,
+                            )
+                          : null;
+                      return ListTile(
+                        leading: coverUrl != null
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: CachedNetworkImage(
+                                  imageUrl: coverUrl,
+                                  httpHeaders:
+                                      FeiNiuApiClient.imageAuthHeaders(),
+                                  width: 48,
+                                  height: 48,
+                                  memCacheWidth: listCoverCacheSize,
+                                  memCacheHeight: listCoverCacheSize,
+                                  fit: BoxFit.cover,
+                                  fadeInDuration: Duration.zero,
+                                  fadeOutDuration: Duration.zero,
+                                  useOldImageOnUrlChange: true,
+                                  errorWidget: (_, _, _) =>
+                                      _albumPlaceholder(theme),
+                                ),
+                              )
+                            : _albumPlaceholder(theme),
+                        title: Text(
+                          album.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: album.trackCount != null
+                            ? Text('${album.trackCount} 首')
+                            : null,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => AlbumDetailPage(
+                              albumName: album.name,
+                              albumGuid: album.guid.isNotEmpty
+                                  ? album.guid
+                                  : null,
+                            ),
                           ),
-                        )
-                      : _albumPlaceholder(theme),
-                  title: Text(
-                    album.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                    })
+                    .toList(),
+                if (_category == SearchCategory.all && _albumTotal > 5)
+                  _viewMoreButton('查看更多专辑', SearchCategory.album),
+                if (_category == SearchCategory.album && _loadingMore)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Center(child: CircularProgressIndicator()),
                   ),
-                  subtitle: album.trackCount != null
-                      ? Text('${album.trackCount} 首')
-                      : null,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => AlbumDetailPage(
-                        albumName: album.name,
-                        albumGuid: album.guid.isNotEmpty ? album.guid : null,
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-              if (_category == SearchCategory.all && _albumTotal > 5)
-                _viewMoreButton('查看更多专辑', SearchCategory.album),
-              if (_category == SearchCategory.album && _loadingMore)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
               ],
             ),
           ),
@@ -681,61 +638,84 @@ class _SearchPageState extends State<SearchPage> {
             child: Column(
               children: [
                 ...(_category == SearchCategory.all
-                      ? _artists.take(5)
-                      : _artists)
-                  .map((artist) {
-                final coverUrl =
-                    artist.coverId != null && artist.coverId!.isNotEmpty
-                    ? _api.coverUrl(
-                        artist.coverId!,
-                        size: FeiNiuApiClient.coverRequestSize,
-                        updatedAt: artist.updatedAt,
-                      )
-                    : null;
-                return ListTile(
-                  leading: coverUrl != null
-                      ? ClipOval(
-                          child: CachedNetworkImage(
-                            imageUrl: coverUrl,
-                            httpHeaders: FeiNiuApiClient.imageAuthHeaders(),
-                            width: 48,
-                            height: 48,
-                            memCacheWidth: listCoverCacheSize,
-                            memCacheHeight: listCoverCacheSize,
-                            fit: BoxFit.cover,
-                            fadeInDuration: Duration.zero,
-                            fadeOutDuration: Duration.zero,
-                            useOldImageOnUrlChange: true,
-                            placeholder: (_, _) => CircleAvatar(radius: 24, child: Text(artist.name.isNotEmpty ? artist.name.characters.first : '?')),
-                            errorWidget: (_, _, _) => CircleAvatar(radius: 24, child: Text(artist.name.isNotEmpty ? artist.name.characters.first : '?')),
+                        ? _artists.take(5)
+                        : _artists)
+                    .map((artist) {
+                      final coverUrl =
+                          artist.coverId != null && artist.coverId!.isNotEmpty
+                          ? _api.coverUrl(
+                              artist.coverId!,
+                              size: FeiNiuApiClient.coverRequestSize,
+                              updatedAt: artist.updatedAt,
+                            )
+                          : null;
+                      return ListTile(
+                        leading: coverUrl != null
+                            ? ClipOval(
+                                child: CachedNetworkImage(
+                                  imageUrl: coverUrl,
+                                  httpHeaders:
+                                      FeiNiuApiClient.imageAuthHeaders(),
+                                  width: 48,
+                                  height: 48,
+                                  memCacheWidth: listCoverCacheSize,
+                                  memCacheHeight: listCoverCacheSize,
+                                  fit: BoxFit.cover,
+                                  fadeInDuration: Duration.zero,
+                                  fadeOutDuration: Duration.zero,
+                                  useOldImageOnUrlChange: true,
+                                  placeholder: (_, _) => CircleAvatar(
+                                    radius: 24,
+                                    child: Text(
+                                      artist.name.isNotEmpty
+                                          ? artist.name.characters.first
+                                          : '?',
+                                    ),
+                                  ),
+                                  errorWidget: (_, _, _) => CircleAvatar(
+                                    radius: 24,
+                                    child: Text(
+                                      artist.name.isNotEmpty
+                                          ? artist.name.characters.first
+                                          : '?',
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : CircleAvatar(
+                                radius: 24,
+                                child: Text(
+                                  artist.name.isNotEmpty
+                                      ? artist.name.characters.first
+                                      : '?',
+                                ),
+                              ),
+                        title: Text(
+                          artist.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: artist.trackCount != null
+                            ? Text('${artist.trackCount} 首')
+                            : null,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => ArtistDetailPage(
+                              artistName: artist.name,
+                              artistGuid: artist.guid,
+                            ),
                           ),
-                        )
-                      : CircleAvatar(radius: 24, child: Text(artist.name.isNotEmpty ? artist.name.characters.first : '?')),
-                  title: Text(
-                    artist.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                        ),
+                      );
+                    })
+                    .toList(),
+                if (_category == SearchCategory.all && _artistTotal > 5)
+                  _viewMoreButton('查看更多歌手', SearchCategory.artist),
+                if (_category == SearchCategory.artist && _loadingMore)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Center(child: CircularProgressIndicator()),
                   ),
-                  subtitle: artist.trackCount != null
-                      ? Text('${artist.trackCount} 首')
-                      : null,
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => ArtistDetailPage(
-                        artistName: artist.name,
-                        artistGuid: artist.guid,
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-              if (_category == SearchCategory.all && _artistTotal > 5)
-                _viewMoreButton('查看更多歌手', SearchCategory.artist),
-              if (_category == SearchCategory.artist && _loadingMore)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
               ],
             ),
           ),

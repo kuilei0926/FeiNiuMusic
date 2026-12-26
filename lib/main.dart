@@ -39,6 +39,7 @@ import 'app/state/settings_island_lyric.dart';
 import 'app/state/settings_lyric_companion.dart';
 import 'app/state/settings_match.dart';
 import 'app/state/settings_state.dart';
+import 'app/state/settings_style.dart';
 import 'pages/player/desktop_lyrics_window.dart';
 import 'tv_lite/tv_lite_app.dart';
 
@@ -202,6 +203,7 @@ Future<void> main(List<String> args) async {
   // AppThemeSettings 需先 ensureLoaded：TrackChangeOverlayService 在切歌时
   // 用主题设置计算悬浮窗卡片配色（computeCardColors），若未加载会读到默认值。
   await AppThemeSettings.ensureLoaded();
+  await SettingsStyle.ensureLoaded();
   // 切歌悬浮窗/灵动岛歌词均为 Android 系统级通知（SYSTEM_ALERT_WINDOW /
   // HyperOS 焦点通知），桌面端无对应实现，跳过启动避免无谓构造 PlayerService。
   if (Platform.isAndroid && !kTvLite) {

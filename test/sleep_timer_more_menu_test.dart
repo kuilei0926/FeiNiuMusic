@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:feiniu_music/app/state/settings_style.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -27,44 +28,49 @@ void main() {
     PlayerStyleSettings.stylePreset.value = PlayerStylePreset.classic;
   });
 
-  testWidgets('海报歌词页「更多」面板可打开定时关闭', (tester) async {
-    tester.view.physicalSize = const Size(390, 844);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  for (final glass in [false, true]) {
+    testWidgets('${glass ? 'MIUIX' : '原风格'} 海报歌词页「更多」面板可打开定时关闭', (
+      tester,
+    ) async {
+      await SettingsStyle.update(StyleOption.miuix, glass);
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
 
-    final player = PlayerService.instance;
-    player.currentSong.value = _song;
+      final player = PlayerService.instance;
+      player.currentSong.value = _song;
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(body: PosterControls(player: player)),
-      ),
-    );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: PosterControls(player: player)),
+        ),
+      );
 
-    // 海报歌词页「更多」按钮（PosterControls 内与封面侧同一个入口）。
-    await tester.tap(find.byIcon(Icons.more_vert_rounded));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+      // 海报歌词页「更多」按钮（PosterControls 内与封面侧同一个入口）。
+      await tester.tap(find.byIcon(Icons.more_vert_rounded));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
 
-    expect(find.text('定时关闭'), findsOneWidget);
+      expect(find.text('定时关闭'), findsOneWidget);
 
-    await tester.tap(find.text('定时关闭'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('定时关闭'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
 
-    // 「更多」面板让位给定时面板，两者不叠加。
-    expect(find.text('下一首播放'), findsNothing);
-    expect(find.text('定时'), findsOneWidget);
-    expect(find.text('定时时长'), findsOneWidget);
-    expect(find.text('播完整首歌后关闭'), findsOneWidget);
+      // 「更多」面板让位给定时面板，两者不叠加。
+      expect(find.text('下一首播放'), findsNothing);
+      expect(find.text('定时'), findsOneWidget);
+      expect(find.text('定时时长'), findsOneWidget);
+      expect(find.text('播完整首歌后关闭'), findsOneWidget);
 
-    await tester.tap(find.text('开始定时'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(player.isSleepTimerActive, isTrue);
+      await tester.tap(find.text('开始定时'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(player.isSleepTimerActive, isTrue);
 
-    // 定时器是 1 秒心跳，测试结束前先取消，避免残留 pending timer。
-    player.cancelSleepTimer();
-    await tester.pump();
-  });
+      // 定时器是 1 秒心跳，测试结束前先取消，避免残留 pending timer。
+      player.cancelSleepTimer();
+      await tester.pump();
+    });
+  }
 }

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart';
 
 import '../../app/state/settings_state.dart';
+import '../../app/state/settings_style.dart';
+import '../dialog/adaptive_surfaces.dart';
 
 class AppListTile extends StatelessWidget {
   final Widget? leading;
@@ -39,9 +42,46 @@ class AppListTile extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final defaultTitleColor = theme.colorScheme.onSurface;
-    final defaultSubtitleColor =
-        isDark ? Colors.white70 : const Color.fromARGB(255, 100, 100, 100);
+    final defaultSubtitleColor = isDark
+        ? Colors.white70
+        : const Color.fromARGB(255, 100, 100, 100);
     final isTv = AppLayoutSettings.tvMode.value;
+    if (useGlassOverlays &&
+        MiuixTheme.maybeOf(context) != null &&
+        titleWidget == null &&
+        title != null &&
+        onLongPress == null &&
+        backgroundColor == null) {
+      MiuixBasicComponentColors? tint(Color? color) => color == null
+          ? null
+          : MiuixBasicComponentColors(
+              color: color,
+              disabledColor: color.withValues(alpha: .5),
+            );
+      return MiuixBasicComponent(
+        title: title,
+        summary: subtitle,
+        titleColor: tint(titleColor),
+        summaryColor: tint(subtitleColor),
+        startAction: leading == null
+            ? null
+            : Padding(
+                padding: const EdgeInsetsDirectional.only(end: 14),
+                child: leading,
+              ),
+        endActions: trailing == null ? null : [trailing!],
+        insideMargin:
+            contentPadding ??
+            EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical:
+                  SettingsStyle.options.value.contains(StyleOption.compact)
+                  ? 10
+                  : 14,
+            ),
+        onClick: onTap,
+      );
+    }
 
     return Material(
       color: backgroundColor ?? Colors.transparent,
@@ -52,10 +92,11 @@ class AppListTile extends StatelessWidget {
         minVerticalPadding: isTv ? 16 : null,
         contentPadding: isTv
             ? (contentPadding ??
-                const EdgeInsets.symmetric(horizontal: 20, vertical: 4))
+                  const EdgeInsets.symmetric(horizontal: 20, vertical: 4))
             : contentPadding,
         leading: leading,
-        title: titleWidget ??
+        title:
+            titleWidget ??
             (title != null
                 ? Text(
                     title!,

@@ -17,6 +17,7 @@ import '../../../components/focus/tv_focusable.dart';
 import '../widgets/player_bottom_panel.dart';
 import 'widgets/lyrics_actions_bar.dart';
 import 'widgets/lyrics_drag_to_seek.dart';
+import '../../../components/dialog/adaptive_surfaces.dart';
 
 class PlayerLyricsView extends StatefulWidget {
   /// 是否在歌词页底部显示播放控件与操作栏（播放页内歌词页开启，
@@ -247,6 +248,7 @@ class _PlayerLyricsViewState extends State<PlayerLyricsView> with SignalsMixin {
                               ),
                             ),
                             LabeledSlider(
+                              inOverlay: true,
                               title: '字号',
                               value: fontSize,
                               min: 14.0,
@@ -264,6 +266,7 @@ class _PlayerLyricsViewState extends State<PlayerLyricsView> with SignalsMixin {
                               ),
                             ),
                             LabeledSlider(
+                              inOverlay: true,
                               title: '播放字号',
                               value: activeFontSize,
                               min: 16.0,
@@ -281,6 +284,7 @@ class _PlayerLyricsViewState extends State<PlayerLyricsView> with SignalsMixin {
                               ),
                             ),
                             LabeledSlider(
+                              inOverlay: true,
                               title: '行距',
                               value: lineGap,
                               min: 8.0,
@@ -297,37 +301,18 @@ class _PlayerLyricsViewState extends State<PlayerLyricsView> with SignalsMixin {
                                 12,
                               ),
                             ),
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                              child: SizedBox(
-                                width: double.infinity,
-                                child: SegmentedButton<String>(
-                                  segments: const [
-                                    ButtonSegment(
-                                      value: 'left',
-                                      label: Text('居左'),
-                                      icon: Icon(Icons.format_align_left),
-                                    ),
-                                    ButtonSegment(
-                                      value: 'center',
-                                      label: Text('居中'),
-                                      icon: Icon(Icons.format_align_center),
-                                    ),
-                                    ButtonSegment(
-                                      value: 'right',
-                                      label: Text('居右'),
-                                      icon: Icon(Icons.format_align_right),
-                                    ),
-                                  ],
-                                  selected: {alignment},
-                                  onSelectionChanged: (selection) {
-                                    final v = selection.first;
-                                    _alignment.value = v;
-                                    _setPrefString(_prefsAlignment, v);
-                                  },
-                                  showSelectedIcon: false,
-                                ),
-                              ),
+                            AppSettingDropdown<String>(
+                              title: '歌词对齐方式',
+                              items: const {
+                                'left': '居左',
+                                'center': '居中',
+                                'right': '居右',
+                              },
+                              value: alignment,
+                              onChanged: (v) {
+                                _alignment.value = v;
+                                _setPrefString(_prefsAlignment, v);
+                              },
                             ),
                             _LyricsColorSettingTile(
                               title: '普通歌词颜色',
@@ -709,7 +694,8 @@ class _PlayerLyricsViewState extends State<PlayerLyricsView> with SignalsMixin {
                                                   index >= m.lines.length) {
                                                 return;
                                               }
-                                              final start = m.lines[index].start;
+                                              final start =
+                                                  m.lines[index].start;
                                               lyrics.controller.stopSelection();
                                               player.seek(start);
                                             }
@@ -723,9 +709,14 @@ class _PlayerLyricsViewState extends State<PlayerLyricsView> with SignalsMixin {
                                                 color: activeColor,
                                               ),
                                             );
-                                            return AppLayoutSettings.tvMode.value
+                                            return AppLayoutSettings
+                                                    .tvMode
+                                                    .value
                                                 ? TvFocusable(
-                                                    borderRadius: BorderRadius.circular(8),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          8,
+                                                        ),
                                                     onActivate: seekToLine,
                                                     child: button,
                                                   )
@@ -883,7 +874,7 @@ class _LyricsColorPickerDialogState extends State<_LyricsColorPickerDialog> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final preview = _hsv.toColor();
-    return Dialog(
+    return AppModalDialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ConstrainedBox(
@@ -967,8 +958,8 @@ class _LyricsColorPickerDialogState extends State<_LyricsColorPickerDialog> {
                                       (key == LogicalKeyboardKey.arrowRight
                                           ? 0.02
                                           : key == LogicalKeyboardKey.arrowLeft
-                                              ? -0.02
-                                              : 0))
+                                          ? -0.02
+                                          : 0))
                                   .clamp(0.0, 1.0)
                                   .toDouble(),
                             )
@@ -977,8 +968,8 @@ class _LyricsColorPickerDialogState extends State<_LyricsColorPickerDialog> {
                                       (key == LogicalKeyboardKey.arrowUp
                                           ? 0.02
                                           : key == LogicalKeyboardKey.arrowDown
-                                              ? -0.02
-                                              : 0))
+                                          ? -0.02
+                                          : 0))
                                   .clamp(0.0, 1.0)
                                   .toDouble(),
                             );
@@ -1141,8 +1132,8 @@ class _LyricsHueSliderState extends State<_LyricsHueSlider> {
             final delta = key == LogicalKeyboardKey.arrowRight
                 ? 3.0
                 : key == LogicalKeyboardKey.arrowLeft
-                    ? -3.0
-                    : 0.0;
+                ? -3.0
+                : 0.0;
             if (delta == 0) return false;
             _updateValue((displayValue + delta) / 360 * width, width);
             return true;

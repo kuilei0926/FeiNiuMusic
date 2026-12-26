@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'adaptive_surfaces.dart';
 
 /// 「加载更多」数量输入对话框
 ///
@@ -92,7 +93,7 @@ class _LoadMoreCountDialogState extends State<LoadMoreCountDialog> {
     final backgroundColor =
         theme.dialogTheme.backgroundColor ?? theme.colorScheme.surface;
 
-    return AlertDialog(
+    return AppAlertDialog(
       backgroundColor: backgroundColor,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),

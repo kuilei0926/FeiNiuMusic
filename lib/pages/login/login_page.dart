@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart' as mx;
+
+import '../../app/state/settings_style.dart';
+import '../../components/layout/base/miuix_settings_layout.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/services/feiniu/access_code_service.dart';
@@ -20,6 +24,8 @@ import '../../components/focus/tv_text_field_focus_node.dart';
 import '../../components/focus/tv_focusable.dart';
 import '../../components/feedback/app_toast.dart';
 import 'widgets/login_qr_card.dart';
+import '../../components/dialog/adaptive_surfaces.dart';
+import '../../components/dialog/settings_choice_sheet.dart';
 
 class LoginPage extends StatefulWidget {
   /// 是否为「添加新账号」模式：从账号切换页进入，登录成功后返回上一页
@@ -609,7 +615,15 @@ class _LoginPageState extends State<LoginPage> {
       overlayBox.size.width - topLeft.dx - box.size.width,
       overlayBox.size.height - topLeft.dy,
     );
-    final picked = await showMenu<String>(
+    final picked = useGlassOverlays
+        ? await SettingsChoiceSheet.show<String>(
+            context,
+            title: '已保存账号',
+            items: {for (final account in accounts) account.id: account.displayName},
+            summaries: {for (final account in accounts) account.id: '${account.username} · ${account.serverLabel}'},
+            selected: _selectedAccountId,
+          )
+        : await showMenu<String>(
       context: context,
       position: position,
       color: Theme.of(context).colorScheme.surfaceContainerHigh,
@@ -643,11 +657,19 @@ class _LoginPageState extends State<LoginPage> {
 
     // TV 模式：登录页是门控根页面，返回键需「按两次才退出」，与主界面一致。
     // 手机端不经此拦截，行为不变。
+    final hyper =
+        !isTv &&
+        SettingsStyle.enabled &&
+        SettingsStyle.options.value.contains(StyleOption.pages);
+    final data = settingsTheme(context);
     final Widget page = Scaffold(
+      backgroundColor: hyper ? data.colors.background : null,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 32),
+            padding: hyper
+                ? const EdgeInsets.symmetric(horizontal: 18, vertical: 28)
+                : const EdgeInsets.symmetric(horizontal: 32),
             child: Form(
               key: _formKey,
               child: Column(
@@ -701,151 +723,183 @@ class _LoginPageState extends State<LoginPage> {
                   if (!widget.isAddMode && widget.editAccount == null)
                     _buildSavedAccounts(context),
 
-                  // 服务器地址 / FNID
-                  TextFormField(
-                    controller: _serverUrlController,
-                    focusNode: _serverUrlFocus,
-                    // TV 模式自动聚焦首个输入框，遥控器可直接输入。
-                    autofocus: AppLayoutSettings.tvMode.value,
-                    decoration: InputDecoration(
-                      labelText: '服务器地址或 FNID',
-                      hintText: 'https://ip:port 或输入 FNID',
-                      prefixIcon: const Icon(Icons.dns_outlined),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    keyboardType: TextInputType.text,
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return '请输入服务器地址或 FNID';
-                      }
-                      final trimmed = value.trim();
-                      // 以 http/https 开头的是普通地址
-                      if (trimmed.startsWith('http://') ||
-                          trimmed.startsWith('https://')) {
-                        return null;
-                      }
-                      // 否则当作 FNID，必须 >= 6 字符
-                      if (trimmed.length >= 6) {
-                        return null;
-                      }
-                      return 'FNID 至少需要 6 个字符';
-                    },
-                    onChanged: (_) {
-                      // 输入变化时清除错误信息
-                      if (_errorMessage != null) {
-                        setState(() => _errorMessage = null);
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 16),
-
-                  // 用户名
-                  TextFormField(
-                    controller: _usernameController,
-                    focusNode: _usernameFocus,
-                    decoration: InputDecoration(
-                      labelText: '用户名',
-                      prefixIcon: const Icon(Icons.person_outline),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return '请输入用户名';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 16),
-
-                  // 密码
-                  TextFormField(
-                    controller: _passwordController,
-                    focusNode: _passwordFocus,
-                    obscureText: _obscurePassword,
-                    decoration: InputDecoration(
-                      labelText: '密码',
-                      prefixIcon: const Icon(Icons.lock_outline),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _obscurePassword
-                              ? Icons.visibility_off_outlined
-                              : Icons.visibility_outlined,
-                        ),
-                        onPressed: () {
-                          setState(() => _obscurePassword = !_obscurePassword);
-                        },
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return '请输入密码';
-                      }
-                      return null;
-                    },
-                    onFieldSubmitted: (_) => _canLogin() ? _login() : null,
-                  ),
-                  const SizedBox(height: 16),
-
-                  // 备注名称（可选，仅用于已保存账号列表的展示）
-                  TextFormField(
-                    controller: _nameController,
-                    focusNode: _nameFocus,
-                    decoration: InputDecoration(
-                      labelText: '备注名称（可选）',
-                      hintText: '如：客厅 NAS、公司服务器',
-                      prefixIcon: const Icon(Icons.badge_outlined),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    onFieldSubmitted: (_) => _canLogin() ? _login() : null,
-                  ),
-                  const SizedBox(height: 8),
-
-                  // 错误信息
-                  if (_errorMessage != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(
-                        _errorMessage!,
-                        style: TextStyle(
-                          color: theme.colorScheme.error,
-                          fontSize: 13,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-
-                  const SizedBox(height: 16),
-
-                  // 登录按钮（仅登录进行中时禁用，静默探测不影响）
-                  ValueListenableBuilder<bool>(
-                    valueListenable: AuthService.instance.isLoggingIn,
-                    builder: (context, isLoggingIn, _) {
-                      return SizedBox(
-                        width: double.infinity,
-                        height: 48,
-                        child: FilledButton(
-                          onPressed: isLoggingIn ? null : _login,
-                          style: FilledButton.styleFrom(
-                            shape: RoundedRectangleBorder(
+                  Container(
+                    constraints: hyper
+                        ? const BoxConstraints(maxWidth: 520)
+                        : null,
+                    decoration: hyper
+                        ? BoxDecoration(
+                            color: data.colors.surfaceContainer,
+                            borderRadius: BorderRadius.circular(26),
+                          )
+                        : null,
+                    padding: hyper ? const EdgeInsets.all(18) : null,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // 服务器地址 / FNID
+                        TextFormField(
+                          controller: _serverUrlController,
+                          focusNode: _serverUrlFocus,
+                          // TV 模式自动聚焦首个输入框，遥控器可直接输入。
+                          autofocus: AppLayoutSettings.tvMode.value,
+                          decoration: InputDecoration(
+                            labelText: '服务器地址或 FNID',
+                            hintText: 'https://ip:port 或输入 FNID',
+                            prefixIcon: const Icon(Icons.dns_outlined),
+                            border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          child: const Text(
-                            '登录',
-                            style: TextStyle(fontSize: 16),
-                          ),
+                          keyboardType: TextInputType.text,
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return '请输入服务器地址或 FNID';
+                            }
+                            final trimmed = value.trim();
+                            // 以 http/https 开头的是普通地址
+                            if (trimmed.startsWith('http://') ||
+                                trimmed.startsWith('https://')) {
+                              return null;
+                            }
+                            // 否则当作 FNID，必须 >= 6 字符
+                            if (trimmed.length >= 6) {
+                              return null;
+                            }
+                            return 'FNID 至少需要 6 个字符';
+                          },
+                          onChanged: (_) {
+                            // 输入变化时清除错误信息
+                            if (_errorMessage != null) {
+                              setState(() => _errorMessage = null);
+                            }
+                          },
                         ),
-                      );
-                    },
+                        const SizedBox(height: 16),
+
+                        // 用户名
+                        TextFormField(
+                          controller: _usernameController,
+                          focusNode: _usernameFocus,
+                          decoration: InputDecoration(
+                            labelText: '用户名',
+                            prefixIcon: const Icon(Icons.person_outline),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return '请输入用户名';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 16),
+
+                        // 密码
+                        TextFormField(
+                          controller: _passwordController,
+                          focusNode: _passwordFocus,
+                          obscureText: _obscurePassword,
+                          decoration: InputDecoration(
+                            labelText: '密码',
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.visibility_outlined,
+                              ),
+                              onPressed: () {
+                                setState(
+                                  () => _obscurePassword = !_obscurePassword,
+                                );
+                              },
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          validator: (value) {
+                            if (value == null || value.isEmpty) {
+                              return '请输入密码';
+                            }
+                            return null;
+                          },
+                          onFieldSubmitted: (_) =>
+                              _canLogin() ? _login() : null,
+                        ),
+                        const SizedBox(height: 16),
+
+                        // 备注名称（可选，仅用于已保存账号列表的展示）
+                        TextFormField(
+                          controller: _nameController,
+                          focusNode: _nameFocus,
+                          decoration: InputDecoration(
+                            labelText: '备注名称（可选）',
+                            hintText: '如：客厅 NAS、公司服务器',
+                            prefixIcon: const Icon(Icons.badge_outlined),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onFieldSubmitted: (_) =>
+                              _canLogin() ? _login() : null,
+                        ),
+                        const SizedBox(height: 8),
+
+                        // 错误信息
+                        if (_errorMessage != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Text(
+                              _errorMessage!,
+                              style: TextStyle(
+                                color: theme.colorScheme.error,
+                                fontSize: 13,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+
+                        const SizedBox(height: 16),
+
+                        // 登录按钮（仅登录进行中时禁用，静默探测不影响）
+                        ValueListenableBuilder<bool>(
+                          valueListenable: AuthService.instance.isLoggingIn,
+                          builder: (context, isLoggingIn, _) {
+                            return SizedBox(
+                              width: double.infinity,
+                              height: 48,
+                              child: hyper
+                                  ? mx.MiuixGlassDialogButton(
+                                      role:
+                                          mx.MiuixGlassDialogButtonRole.primary,
+                                      onPressed: isLoggingIn ? null : _login,
+                                      child: mx.MiuixText(
+                                        isLoggingIn ? '正在登录' : '登录',
+                                      ),
+                                    )
+                                  : FilledButton(
+                                      onPressed: isLoggingIn ? null : _login,
+                                      style: FilledButton.styleFrom(
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                        ),
+                                      ),
+                                      child: const Text(
+                                        '登录',
+                                        style: TextStyle(fontSize: 16),
+                                      ),
+                                    ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -855,6 +909,7 @@ class _LoginPageState extends State<LoginPage> {
       ),
     );
 
+    if (hyper) return mx.MiuixTheme(data: data, child: page);
     if (!isTv) return page;
     // TV 模式：左码右表单双栏（扫码配对 + 原登录表单），拦截返回键
     // 「再按一次退出」逻辑保持不变。page 本身是带 Center+滚动 的 Scaffold，

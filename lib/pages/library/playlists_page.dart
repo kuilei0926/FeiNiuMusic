@@ -31,6 +31,7 @@ import '../../components/index.dart';
 import '../../components/focus/tv_focusable.dart';
 import '../library/library_detail_pages.dart';
 import '../songs/song_detail_sheet.dart';
+import '../../components/dialog/adaptive_surfaces.dart';
 
 class PlaylistsPage extends StatefulWidget {
   const PlaylistsPage({super.key});
@@ -410,7 +411,6 @@ class _PlaylistsPageState extends State<PlaylistsPage>
     await _load();
   }
 
-
   Future<void> _refreshMissingTracks(FeiNiuPlaylist playlist) async {
     if (!BackendMatchClient.instance.available) {
       AppToast.show(context, '服务端增强不可达，无法刷新失效歌曲', type: ToastType.error);
@@ -571,63 +571,16 @@ class _PlaylistsPageState extends State<PlaylistsPage>
                   !AppLayoutSettings.tvMode.value) {
                 return const SizedBox.shrink();
               }
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SheetSectionTitle('列数'),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: SegmentedButton<int>(
-                        // TV 大屏给更多列选项（4/5/6），手机/平板保持 2/3/4。
-                        segments: AppLayoutSettings.tvMode.value
-                            ? const [
-                                ButtonSegment(
-                                  value: 4,
-                                  label: Text('四列'),
-                                  icon: Icon(Icons.grid_view_rounded),
-                                ),
-                                ButtonSegment(
-                                  value: 5,
-                                  label: Text('五列'),
-                                  icon: Icon(Icons.grid_view_rounded),
-                                ),
-                                ButtonSegment(
-                                  value: 6,
-                                  label: Text('六列'),
-                                  icon: Icon(Icons.grid_view_rounded),
-                                ),
-                              ]
-                            : const [
-                                ButtonSegment(
-                                  value: 2,
-                                  label: Text('二列'),
-                                  icon: Icon(Icons.grid_view_rounded),
-                                ),
-                                ButtonSegment(
-                                  value: 3,
-                                  label: Text('三列'),
-                                  icon: Icon(Icons.grid_view_rounded),
-                                ),
-                                ButtonSegment(
-                                  value: 4,
-                                  label: Text('四列'),
-                                  icon: Icon(Icons.grid_view_rounded),
-                                ),
-                              ],
-                        selected: {_gridColumns.value},
-                        onSelectionChanged: (selection) {
-                          final v = selection.first;
-                          _gridColumns.value = v;
-                          _savePrefs();
-                        },
-                        showSelectedIcon: false,
-                      ),
-                    ),
-                  ),
-                ],
+              return AppSettingDropdown<int>(
+                title: '列数',
+                items: AppLayoutSettings.tvMode.value
+                    ? const {4: '四列', 5: '五列', 6: '六列'}
+                    : const {2: '二列', 3: '三列', 4: '四列'},
+                value: _gridColumns.value,
+                onChanged: (v) {
+                  _gridColumns.value = v;
+                  _savePrefs();
+                },
               );
             },
           ),
@@ -724,8 +677,7 @@ class _PlaylistsPageState extends State<PlaylistsPage>
                               sliver: SliverGrid(
                                 delegate: SliverChildBuilderDelegate(
                                   (context, index) {
-                                    if (index >=
-                                        _playlists.value.length) {
+                                    if (index >= _playlists.value.length) {
                                       return const Center(
                                         child: Padding(
                                           padding: EdgeInsets.all(8),
@@ -867,10 +819,7 @@ class _PlaylistCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CoverStroke(
-      borderRadius: borderRadius,
-      child: _buildCover(context),
-    );
+    return CoverStroke(borderRadius: borderRadius, child: _buildCover(context));
   }
 
   Widget _buildCover(BuildContext context) {
@@ -1273,8 +1222,7 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage>
                     child: Row(
                       children: [
                         LoadMoreCountText(
-                          text:
-                              '已加载 ${_songs.value.length} 首 · 点击加载更多',
+                          text: '已加载 ${_songs.value.length} 首 · 点击加载更多',
                           style: TextStyle(
                             color: Theme.of(
                               context,
@@ -1322,8 +1270,9 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage>
                                           child: Icon(
                                             Icons.queue_music_rounded,
                                             size: 42,
-                                            color: Theme.of(context)
-                                                .colorScheme.primary,
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.primary,
                                           ),
                                         ),
                                       ),
@@ -1343,20 +1292,25 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage>
                                         await player.playQueue(queue, 0);
                                       },
                                     ),
-                                  const Divider(
-                                    height: 1,
-                                    thickness: 0.5,
-                                  ),
+                                  const Divider(height: 1, thickness: 0.5),
                                   Padding(
-                                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                                    padding: const EdgeInsets.fromLTRB(
+                                      16,
+                                      10,
+                                      16,
+                                      4,
+                                    ),
                                     child: Row(
                                       children: [
                                         Expanded(
                                           child: Text(
                                             '歌曲',
-                                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                              fontWeight: FontWeight.bold,
-                                            ),
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleMedium
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.bold,
+                                                ),
                                           ),
                                         ),
                                         MediaListHeader(
@@ -1367,7 +1321,8 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage>
                                           totalCount: totalCount,
                                           onToggleSelectAll: _toggleSelectAll,
                                           onSort: _showSortSheet,
-                                          onToggleMultiSelect: _toggleMultiSelect,
+                                          onToggleMultiSelect:
+                                              _toggleMultiSelect,
                                         ),
                                       ],
                                     ),
@@ -1477,7 +1432,7 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage>
                                       final confirmed = await showDialog<bool>(
                                         context: context,
                                         builder: (ctx) {
-                                          return AlertDialog(
+                                          return AppAlertDialog(
                                             title: const Text('移出选中歌曲'),
                                             content: Text(
                                               '确定要从歌单中移出这 ${_selectedIds.value.length} 首歌曲吗？',
@@ -1637,7 +1592,7 @@ class _PlaylistDetailPageState extends State<PlaylistDetailPage>
             final confirmed = await showDialog<bool>(
               context: context,
               builder: (context) {
-                return AlertDialog(
+                return AppAlertDialog(
                   title: const Text('移除歌曲'),
                   content: const Text('确定要从歌单中移除这首歌曲吗？'),
                   actions: <Widget>[
@@ -2193,7 +2148,7 @@ class _PlaylistImportDialogState extends State<_PlaylistImportDialog> {
     final url = _controller.text.trim();
     final detected = _detectPlatform(url);
 
-    return Dialog(
+    return AppModalDialog(
       backgroundColor: backgroundColor,
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
@@ -2283,38 +2238,50 @@ class _PlaylistImportDialogState extends State<_PlaylistImportDialog> {
                       Expanded(
                         child: SizedBox(
                           height: 44,
-                          child: TextButton(
-                            style: TextButton.styleFrom(
-                              backgroundColor: isDark
-                                  ? Colors.white.withValues(alpha: 0.08)
-                                  : Colors.grey.withValues(alpha: 0.1),
-                              foregroundColor: isDark
-                                  ? Colors.white70
-                                  : Colors.black87,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(22),
-                              ),
-                            ),
-                            onPressed: () => Navigator.of(context).pop(),
-                            child: const Text('取消'),
-                          ),
+                          child: useGlassOverlays
+                              ? AppOverlayButton(
+                                  primary: false,
+                                  onPressed: () => Navigator.of(context).pop(),
+                                  child: const Text('取消'),
+                                )
+                              : TextButton(
+                                  style: TextButton.styleFrom(
+                                    backgroundColor: isDark
+                                        ? Colors.white.withValues(alpha: 0.08)
+                                        : Colors.grey.withValues(alpha: 0.1),
+                                    foregroundColor: isDark
+                                        ? Colors.white70
+                                        : Colors.black87,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(22),
+                                    ),
+                                  ),
+                                  onPressed: () => Navigator.of(context).pop(),
+                                  child: const Text('取消'),
+                                ),
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: SizedBox(
                           height: 44,
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: theme.primaryColor,
-                              foregroundColor: theme.colorScheme.onPrimary,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(22),
-                              ),
-                            ),
-                            onPressed: url.isEmpty ? null : _submit,
-                            child: const Text('导入'),
-                          ),
+                          child: useGlassOverlays
+                              ? AppOverlayButton(
+                                  onPressed: url.isEmpty ? null : _submit,
+                                  child: const Text('导入'),
+                                )
+                              : ElevatedButton(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: theme.primaryColor,
+                                    foregroundColor:
+                                        theme.colorScheme.onPrimary,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(22),
+                                    ),
+                                  ),
+                                  onPressed: url.isEmpty ? null : _submit,
+                                  child: const Text('导入'),
+                                ),
                         ),
                       ),
                     ],
@@ -2477,49 +2444,49 @@ class _PlaylistNameDialogState extends State<_PlaylistNameDialog> {
               child: GestureDetector(
                 onTap: _pickCover,
                 child: Container(
-                width: 96,
-                height: 96,
-                decoration: BoxDecoration(
-                  color: theme.appPanelColor,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: theme.colorScheme.outlineVariant,
-                    width: 1,
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    color: theme.appPanelColor,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: theme.colorScheme.outlineVariant,
+                      width: 1,
+                    ),
                   ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: _coverId != null && _coverId!.isNotEmpty
-                    ? Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          CachedNetworkImage(
-                            imageUrl: FeiNiuApiClient.instance.coverUrl(
-                              _coverId!,
-                              size: FeiNiuApiClient.coverRequestSize,
+                  clipBehavior: Clip.antiAlias,
+                  child: _coverId != null && _coverId!.isNotEmpty
+                      ? Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            CachedNetworkImage(
+                              imageUrl: FeiNiuApiClient.instance.coverUrl(
+                                _coverId!,
+                                size: FeiNiuApiClient.coverRequestSize,
+                              ),
+                              httpHeaders: FeiNiuApiClient.imageAuthHeaders(),
+                              fit: BoxFit.cover,
+                              fadeInDuration: Duration.zero,
+                              fadeOutDuration: Duration.zero,
+                              useOldImageOnUrlChange: true,
+                              errorWidget: (_, _, _) => _coverPlaceholder(),
                             ),
-                            httpHeaders: FeiNiuApiClient.imageAuthHeaders(),
-                            fit: BoxFit.cover,
-                            fadeInDuration: Duration.zero,
-                            fadeOutDuration: Duration.zero,
-                            useOldImageOnUrlChange: true,
-                            errorWidget: (_, _, _) => _coverPlaceholder(),
-                          ),
-                          const Positioned(
-                            right: 6,
-                            bottom: 6,
-                            child: CircleAvatar(
-                              radius: 14,
-                              backgroundColor: Colors.black54,
-                              child: Icon(
-                                Icons.edit_rounded,
-                                size: 16,
-                                color: Colors.white,
+                            const Positioned(
+                              right: 6,
+                              bottom: 6,
+                              child: CircleAvatar(
+                                radius: 14,
+                                backgroundColor: Colors.black54,
+                                child: Icon(
+                                  Icons.edit_rounded,
+                                  size: 16,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                      )
-                    : _coverPlaceholder(),
+                          ],
+                        )
+                      : _coverPlaceholder(),
                 ),
               ),
             ),
@@ -2541,50 +2508,65 @@ class _PlaylistNameDialogState extends State<_PlaylistNameDialog> {
               Expanded(
                 child: SizedBox(
                   height: 44,
-                  child: TextButton(
-                    style: TextButton.styleFrom(
-                      backgroundColor: isDark
-                          ? Colors.white.withAlpha(20)
-                          : Colors.grey.withAlpha(26),
-                      foregroundColor: isDark ? Colors.white70 : Colors.black87,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(22),
-                      ),
-                      elevation: 0,
-                    ),
-                    onPressed: () => Navigator.of(context).pop(false),
-                    child: const Text(
-                      '取消',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
+                  child: useGlassOverlays
+                      ? AppOverlayButton(
+                          primary: false,
+                          onPressed: () => Navigator.of(context).pop(false),
+                          child: const Text('取消'),
+                        )
+                      : TextButton(
+                          style: TextButton.styleFrom(
+                            backgroundColor: isDark
+                                ? Colors.white.withAlpha(20)
+                                : Colors.grey.withAlpha(26),
+                            foregroundColor: isDark
+                                ? Colors.white70
+                                : Colors.black87,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(22),
+                            ),
+                            elevation: 0,
+                          ),
+                          onPressed: () => Navigator.of(context).pop(false),
+                          child: const Text(
+                            '取消',
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: SizedBox(
                   height: 44,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Theme.of(context).primaryColor,
-                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(22),
-                      ),
-                      elevation: 0,
-                    ),
-                    onPressed: _submitAndClose,
-                    child: Text(
-                      widget.confirmText,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
+                  child: useGlassOverlays
+                      ? AppOverlayButton(
+                          onPressed: _submitAndClose,
+                          child: Text(widget.confirmText),
+                        )
+                      : ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Theme.of(context).primaryColor,
+                            foregroundColor: Theme.of(
+                              context,
+                            ).colorScheme.onPrimary,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(22),
+                            ),
+                            elevation: 0,
+                          ),
+                          onPressed: _submitAndClose,
+                          child: Text(
+                            widget.confirmText,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
                 ),
               ),
             ],

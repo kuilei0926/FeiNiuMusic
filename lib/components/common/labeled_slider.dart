@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../dialog/adaptive_surfaces.dart';
 
 class LabeledSlider extends StatelessWidget {
   const LabeledSlider({
@@ -9,6 +10,7 @@ class LabeledSlider extends StatelessWidget {
     required this.max,
     required this.onChanged,
     this.onChangeEnd,
+    this.inOverlay = false,
     this.divisions,
     this.label,
     this.tickCount,
@@ -19,6 +21,7 @@ class LabeledSlider extends StatelessWidget {
   });
 
   final String title;
+  final bool inOverlay;
   final double value;
   final double min;
   final double max;
@@ -82,18 +85,32 @@ class LabeledSlider extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          SliderTheme(
-            data: theme,
-            child: Slider(
-              value: value,
+          if (inOverlay &&
+              useGlassOverlays &&
+              divisions != null &&
+              divisions! > 1)
+            AppOverlaySlider(
               min: min,
               max: max,
-              divisions: divisions,
-              label: label,
+              divisions: divisions!,
+              value: value,
+              label: label ?? valueText ?? value.toString(),
               onChanged: onChanged,
               onChangeEnd: onChangeEnd,
+            )
+          else
+            SliderTheme(
+              data: theme,
+              child: Slider(
+                value: value,
+                min: min,
+                max: max,
+                divisions: divisions,
+                label: label,
+                onChanged: onChanged,
+                onChangeEnd: onChangeEnd,
+              ),
             ),
-          ),
           if (detail != null) ...[
             const SizedBox(height: 6),
             Text(

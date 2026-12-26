@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart' as mx;
+
+import '../../app/state/settings_style.dart';
+import '../../components/layout/base/miuix_settings_layout.dart';
 
 import '../../app/state/settings_state.dart';
 import '../../app/theme/app_tokens.dart';
@@ -44,6 +48,9 @@ class MediaListTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final isTv = AppLayoutSettings.tvMode.value;
+    final scope = SettingsScope.of(context);
+    final compact = scope?.has(StyleOption.compact) ?? false;
+    final colors = scope == null ? null : mx.MiuixTheme.of(context).colors;
     final subtitleText = subtitle;
 
     final leadingWidget = multiSelect
@@ -76,58 +83,76 @@ class MediaListTile extends StatelessWidget {
         child: Focus(
           canRequestFocus: false,
           child: Material(
-            type: MaterialType.transparency,
+            color: colors == null
+                ? Colors.transparent
+                : isHighlighted
+                ? colors.primary.withValues(alpha: .09)
+                : colors.surfaceContainer,
+            borderRadius: colors == null ? null : BorderRadius.circular(16),
+            clipBehavior: colors == null ? Clip.none : Clip.antiAlias,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onTap,
               onLongPress: onLongPress,
               child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: isTv ? tvHeight : height),
-            child: Padding(
-              padding:
-                  padding ?? const EdgeInsets.symmetric(horizontal: AppSpace.md),
-              child: Row(
-                children: [
-                  if (leadingWidget != null) ...[
-                    leadingWidget,
-                    const SizedBox(width: AppSpace.sm),
-                  ],
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppType.body.copyWith(
-                            color: isHighlighted
-                                ? tokens.accent
-                                : tokens.textPrimary,
-                          ),
-                        ),
-                        if (subtitleText != null && subtitleText.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitleText,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppType.footnote.copyWith(
-                              color: tokens.textSecondary,
-                            ),
-                          ),
-                        ],
+                constraints: BoxConstraints(
+                  minHeight: isTv
+                      ? tvHeight
+                      : colors == null
+                      ? height
+                      : compact
+                      ? 56
+                      : 68,
+                ),
+                child: Padding(
+                  padding:
+                      padding ??
+                      const EdgeInsets.symmetric(horizontal: AppSpace.md),
+                  child: Row(
+                    children: [
+                      if (leadingWidget != null) ...[
+                        leadingWidget,
+                        const SizedBox(width: AppSpace.sm),
                       ],
-                    ),
+                      Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppType.body.copyWith(
+                                color: isHighlighted
+                                    ? colors?.primary ?? tokens.accent
+                                    : colors?.onSurface ?? tokens.textPrimary,
+                              ),
+                            ),
+                            if (subtitleText != null &&
+                                subtitleText.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                subtitleText,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppType.footnote.copyWith(
+                                  color:
+                                      colors?.onSurfaceVariantSummary ??
+                                      tokens.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      if (trailingWidget != null) ...[
+                        const SizedBox(width: AppSpace.xs),
+                        trailingWidget,
+                      ],
+                    ],
                   ),
-                  if (trailingWidget != null) ...[
-                    const SizedBox(width: AppSpace.xs),
-                    trailingWidget,
-                  ],
-                ],
-              ),
-            ),
+                ),
               ),
             ),
           ),

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../components/common/app_primary_button.dart';
 import '../../app/router/app_page_route.dart';
 import '../../app/services/backup/backup_service.dart';
 import '../../app/state/settings_layout_state.dart';
 import '../../components/index.dart';
+import '../../components/dialog/settings_choice_sheet.dart';
 import 'webdav_folder_picker_page.dart';
+import '../../components/dialog/adaptive_surfaces.dart';
 
 /// 数据备份 / 还原：备份本地账号 / 听歌统计 / 应用设置，支持导出到本地
 /// JSON 文件或上传到 WebDAV（可选择性还原其中的某个分块）。
@@ -200,7 +203,16 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
   }
 
   Future<void> _changeKeepCount() async {
-    final picked = await showModalBottomSheet<int>(
+    final picked = AppDialog.useGlass
+        ? await SettingsChoiceSheet.show<int>(
+            context,
+            title: '保留备份份数',
+            selected: _keepCount,
+            items: {
+              for (final n in BackupService.keepCountOptions) n: '保留最近 $n 份',
+            },
+          )
+        : await showModalBottomSheet<int>(
       context: context,
       backgroundColor: Theme.of(context).colorScheme.surface,
       builder: (context) => SafeArea(
@@ -244,7 +256,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
       context: context,
       backgroundColor: Theme.of(context).colorScheme.surface,
       builder: (context) {
-        return SafeArea(
+        return AppSheetSafeArea(scrollable: true,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -299,7 +311,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
       backgroundColor: Theme.of(context).colorScheme.surface,
       isScrollControlled: true,
       builder: (context) {
-        return SafeArea(
+        return AppSheetSafeArea(
           child: ConstrainedBox(
             constraints: BoxConstraints(
               maxHeight: MediaQuery.sizeOf(context).height * 0.6,
@@ -355,6 +367,14 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
   }
 
   Future<bool?> _confirmImport() {
+    if (AppDialog.useGlass) {
+      return AppDialog.showConfirm(
+        context,
+        title: '导入备份',
+        content: '将以「智能合并」方式导入：账号按身份合并、听歌统计累加、设置按需覆盖。是否继续？',
+        confirmText: '导入',
+      );
+    }
     return showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -380,6 +400,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
     final bottomPadding =
         AppPageScaffold.scrollableBottomPadding(context, showMiniPlayer: false);
     return AppPageScaffold(
+      settingsLayout: true,
       extendBodyBehindAppBar: true,
       appBar: const AppTopBar(
         title: '数据备份',
@@ -675,6 +696,7 @@ class _BackupTargetEditPageState extends State<BackupTargetEditPage> {
     final bottomPadding =
         AppPageScaffold.scrollableBottomPadding(context, showMiniPlayer: false);
     return AppPageScaffold(
+      settingsLayout: true,
       extendBodyBehindAppBar: true,
       appBar: AppTopBar(
         title: widget.target == null ? '添加备份目标' : '编辑备份目标',
@@ -742,7 +764,7 @@ class _BackupTargetEditPageState extends State<BackupTargetEditPage> {
               ),
             ),
             const SizedBox(height: 24),
-            FilledButton.icon(
+            AppPrimaryButton.icon(
               onPressed: _save,
               icon: const Icon(Icons.check_rounded),
               label: const Text('保存'),

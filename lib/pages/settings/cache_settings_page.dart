@@ -226,6 +226,7 @@ class _CacheSettingsPageState extends State<CacheSettingsPage>
       showMiniPlayer: false,
     );
     return AppPageScaffold(
+      settingsLayout: true,
       extendBodyBehindAppBar: true,
       appBar: const AppTopBar(
         title: '缓存设置',

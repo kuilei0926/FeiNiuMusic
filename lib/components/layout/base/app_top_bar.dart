@@ -46,6 +46,12 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.showConnectionType = false,
   });
 
+  List<Widget> get pageActions => [
+    if (showConnectionType && !hideConnectionFailedAction)
+      const _ConnectionTypeAction(),
+    ...?actions,
+  ];
+
   @override
   Size get preferredSize => Size.fromHeight(
     (height ??
@@ -71,16 +77,12 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
       statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
       statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
     );
-    final resolvedActions = <Widget>[...(actions ?? const [])];
-    if (showConnectionType && !hideConnectionFailedAction) {
-      resolvedActions.insert(0, const _ConnectionTypeAction());
-    }
     return AppBar(
       title:
           titleWidget ??
           (title != null ? Text(title!, style: titleStyle) : null),
       leading: leading,
-      actions: resolvedActions,
+      actions: pageActions,
       centerTitle: centerTitle ?? !miuix,
       automaticallyImplyLeading: showBackButton,
       backgroundColor: backgroundColor,
@@ -175,143 +177,152 @@ class _ConnectionTypeActionState extends State<_ConnectionTypeAction>
             return ValueListenableBuilder<bool>(
               valueListenable: FnConnectionProbeService.instance.isProbing,
               builder: (context, probing, _) {
-            // FNID 连接尚未确认成功时，即使当前探测阶段已结束、正在等待
-            // 自动重试，也继续显示连接中，不能提前显示未连接或旧线路。
-            final connecting = !probing && !connected && isFnId;
-            final group = _currentConnectionGroup();
-            final revision = AppFnConnectionSettings.connectionStateRevision.value;
-            final currentUrl = AppFnConnectionSettings.currentConnectionUrl.value;
-            final currentMethod = AppFnConnectionSettings.currentConnectionMethod.value;
-            final diagnosticState = '$connected|$probing|$connecting|$isFnId|$revision|'
-                '${group.name}|$currentUrl|$currentMethod|'
-                '${AppFnConnectionSettings.lastIsP2p}|'
-                '${AppFnConnectionSettings.lastIsRelay}';
-            if (_lastLoggedConnectionState != diagnosticState) {
-              _lastLoggedConnectionState = diagnosticState;
-              final diagnostic = '[ConnectionUI][${DateTime.now().toIso8601String()}] '
-                  'connected=$connected probing=$probing connecting=$connecting '
-                  'fnId=$isFnId revision=$revision group=${group.name} '
-                  'url=$currentUrl method=$currentMethod '
-                  'lastP2p=${AppFnConnectionSettings.lastIsP2p} '
-                  'lastRelay=${AppFnConnectionSettings.lastIsRelay}';
-              debugPrint(diagnostic);
-              DebugLogService.instance.add(diagnostic);
-            }
+                // FNID 连接尚未确认成功时，即使当前探测阶段已结束、正在等待
+                // 自动重试，也继续显示连接中，不能提前显示未连接或旧线路。
+                final connecting = !probing && !connected && isFnId;
+                final group = _currentConnectionGroup();
+                final revision =
+                    AppFnConnectionSettings.connectionStateRevision.value;
+                final currentUrl =
+                    AppFnConnectionSettings.currentConnectionUrl.value;
+                final currentMethod =
+                    AppFnConnectionSettings.currentConnectionMethod.value;
+                final diagnosticState =
+                    '$connected|$probing|$connecting|$isFnId|$revision|'
+                    '${group.name}|$currentUrl|$currentMethod|'
+                    '${AppFnConnectionSettings.lastIsP2p}|'
+                    '${AppFnConnectionSettings.lastIsRelay}';
+                if (_lastLoggedConnectionState != diagnosticState) {
+                  _lastLoggedConnectionState = diagnosticState;
+                  final diagnostic =
+                      '[ConnectionUI][${DateTime.now().toIso8601String()}] '
+                      'connected=$connected probing=$probing connecting=$connecting '
+                      'fnId=$isFnId revision=$revision group=${group.name} '
+                      'url=$currentUrl method=$currentMethod '
+                      'lastP2p=${AppFnConnectionSettings.lastIsP2p} '
+                      'lastRelay=${AppFnConnectionSettings.lastIsRelay}';
+                  debugPrint(diagnostic);
+                  DebugLogService.instance.add(diagnostic);
+                }
 
-            final Color statusColor;
-            final String label;
-            final String tooltip;
-            final IconData statusIcon;
-            if (probing) {
-              // 多条线路并发探测，不展示单一线路名称。
-              statusColor = colors.tertiary;
-              label = '探测中';
-              tooltip = '正在并发探测可用线路';
-              statusIcon = Icons.radar_rounded;
-            } else if (connecting) {
-              statusColor = colors.primary;
-              label = switch (group) {
-                ProbeCandidateGroup.relay => '正在连接中继',
-                ProbeCandidateGroup.p2p => '正在连接P2P',
-                ProbeCandidateGroup.publicIPv6 => '正在连接IPv6',
-                ProbeCandidateGroup.publicIPv4 => '正在连接公网',
-                ProbeCandidateGroup.internal => '正在连接局域网',
-              };
-              tooltip = label;
-              statusIcon = Icons.wifi_tethering_rounded;
-            } else if (!connected) {
-              statusColor = colors.error;
-              label = '未连接';
-              tooltip = '服务器连接失败，点击处理';
-              statusIcon = Icons.wifi_off_rounded;
-            } else {
-              switch (group) {
-                case ProbeCandidateGroup.relay:
-                  statusColor = const Color(0xFFE59A36);
-                  label = '中继';
-                  tooltip = '通过飞牛中继转发';
-                  statusIcon = Icons.hub_rounded;
-                case ProbeCandidateGroup.p2p:
-                  statusColor = const Color(0xFF20A878);
-                  label = 'P2P';
-                  tooltip = 'P2P UDP 打洞直连';
-                  statusIcon = Icons.device_hub_rounded;
-                case ProbeCandidateGroup.publicIPv6:
-                  statusColor = const Color(0xFF3989D8);
-                  label = 'IPv6';
-                  tooltip = 'IPv6 地址直连';
-                  statusIcon = Icons.public_rounded;
-                case ProbeCandidateGroup.publicIPv4:
-                  statusColor = const Color(0xFF3989D8);
-                  label = '公网';
-                  tooltip = '公网 IPv4 地址直连';
-                  statusIcon = Icons.public_rounded;
-                case ProbeCandidateGroup.internal:
+                final Color statusColor;
+                final String label;
+                final String tooltip;
+                final IconData statusIcon;
+                if (probing) {
+                  // 多条线路并发探测，不展示单一线路名称。
+                  statusColor = colors.tertiary;
+                  label = '探测中';
+                  tooltip = '正在并发探测可用线路';
+                  statusIcon = Icons.radar_rounded;
+                } else if (connecting) {
                   statusColor = colors.primary;
-                  label = '局域网';
-                  tooltip = '局域网 IPv4 地址直连';
-                  statusIcon = Icons.router_rounded;
-              }
-            }
+                  label = switch (group) {
+                    ProbeCandidateGroup.relay => '正在连接中继',
+                    ProbeCandidateGroup.p2p => '正在连接P2P',
+                    ProbeCandidateGroup.publicIPv6 => '正在连接IPv6',
+                    ProbeCandidateGroup.publicIPv4 => '正在连接公网',
+                    ProbeCandidateGroup.internal => '正在连接局域网',
+                  };
+                  tooltip = label;
+                  statusIcon = Icons.wifi_tethering_rounded;
+                } else if (!connected) {
+                  statusColor = colors.error;
+                  label = '未连接';
+                  tooltip = '服务器连接失败，点击处理';
+                  statusIcon = Icons.wifi_off_rounded;
+                } else {
+                  switch (group) {
+                    case ProbeCandidateGroup.relay:
+                      statusColor = const Color(0xFFE59A36);
+                      label = '中继';
+                      tooltip = '通过飞牛中继转发';
+                      statusIcon = Icons.hub_rounded;
+                    case ProbeCandidateGroup.p2p:
+                      statusColor = const Color(0xFF20A878);
+                      label = 'P2P';
+                      tooltip = 'P2P UDP 打洞直连';
+                      statusIcon = Icons.device_hub_rounded;
+                    case ProbeCandidateGroup.publicIPv6:
+                      statusColor = const Color(0xFF3989D8);
+                      label = 'IPv6';
+                      tooltip = 'IPv6 地址直连';
+                      statusIcon = Icons.public_rounded;
+                    case ProbeCandidateGroup.publicIPv4:
+                      statusColor = const Color(0xFF3989D8);
+                      label = '公网';
+                      tooltip = '公网 IPv4 地址直连';
+                      statusIcon = Icons.public_rounded;
+                    case ProbeCandidateGroup.internal:
+                      statusColor = colors.primary;
+                      label = '局域网';
+                      tooltip = '局域网 IPv4 地址直连';
+                      statusIcon = Icons.router_rounded;
+                  }
+                }
 
-            final icon = (probing || connecting)
-                ? AnimatedBuilder(
-                    animation: _wifiController,
-                    builder: (context, _) => Transform.rotate(
-                      angle: _wifiController.value * 6.28318,
-                      child: Icon(statusIcon, size: 14, color: statusColor),
-                    ),
-                  )
-                : Icon(statusIcon, size: 14, color: statusColor);
-
-            return Padding(
-              padding: const EdgeInsetsDirectional.only(end: 6),
-              child: Center(
-                child: Tooltip(
-                  message: tooltip,
-                  child: Material(
-                    color: colors.surfaceContainerHighest.withValues(
-                      alpha: theme.brightness == Brightness.dark ? 0.72 : 0.82,
-                    ),
-                    shape: StadiumBorder(
-                      side: BorderSide(
-                        color: statusColor.withValues(alpha: 0.28),
-                        width: 1,
-                      ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () => Navigator.pushNamed(
-                        context,
-                        isFnId ? AppRoutes.fnConnectSettings : AppRoutes.settings,
-                      ),
-                      customBorder: const StadiumBorder(),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
+                final icon = (probing || connecting)
+                    ? AnimatedBuilder(
+                        animation: _wifiController,
+                        builder: (context, _) => Transform.rotate(
+                          angle: _wifiController.value * 6.28318,
+                          child: Icon(statusIcon, size: 14, color: statusColor),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            icon,
-                            const SizedBox(width: 5),
-                            Text(
-                              label,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: statusColor,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.1,
-                              ),
+                      )
+                    : Icon(statusIcon, size: 14, color: statusColor);
+
+                return Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 6),
+                  child: Center(
+                    child: Tooltip(
+                      message: tooltip,
+                      child: Material(
+                        color: colors.surfaceContainerHighest.withValues(
+                          alpha: theme.brightness == Brightness.dark
+                              ? 0.72
+                              : 0.82,
+                        ),
+                        shape: StadiumBorder(
+                          side: BorderSide(
+                            color: statusColor.withValues(alpha: 0.28),
+                            width: 1,
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => Navigator.pushNamed(
+                            context,
+                            isFnId
+                                ? AppRoutes.fnConnectSettings
+                                : AppRoutes.settings,
+                          ),
+                          customBorder: const StadiumBorder(),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
                             ),
-                          ],
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                icon,
+                                const SizedBox(width: 5),
+                                Text(
+                                  label,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: statusColor,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.1,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
-            );
+                );
               },
             );
           },

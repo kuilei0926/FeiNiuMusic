@@ -16,6 +16,9 @@ import '../../../components/feedback/app_toast.dart';
 import '../../../app/state/song_state.dart';
 import 'player_typography.dart';
 import '../../../components/player/player_style_preview.dart';
+import '../../../components/dialog/adaptive_surfaces.dart';
+import '../../../components/common/setting_widgets.dart';
+import '../../../components/dialog/overlay_choices.dart';
 
 /// 经典竖屏播放页顶栏：下拉指示条 + 投屏按钮。
 ///
@@ -61,9 +64,8 @@ class PlayerPortraitTopBar extends StatelessWidget {
           ),
           ValueListenableBuilder<bool>(
             valueListenable: PlayerStyleSettings.topSpectrum,
-            builder: (context, enabled, _) => enabled
-                ? const PlayerSpectrum()
-                : const SizedBox.shrink(),
+            builder: (context, enabled, _) =>
+                enabled ? const PlayerSpectrum() : const SizedBox.shrink(),
           ),
           Expanded(
             child: Row(
@@ -78,7 +80,9 @@ class PlayerPortraitTopBar extends StatelessWidget {
                             child: IconButton(
                               tooltip: '收起播放器',
                               onPressed: onClose,
-                              icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                              icon: const Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                              ),
                             ),
                           ),
                   ),
@@ -183,7 +187,9 @@ class _CompactTitle extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
-                  style: PlayerTypography.subtitle(scheme).copyWith(fontSize: 12),
+                  style: PlayerTypography.subtitle(
+                    scheme,
+                  ).copyWith(fontSize: 12),
                 ),
               ],
             ),
@@ -205,141 +211,214 @@ Future<void> showPlayerStylePicker(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    showDragHandle: true,
-    builder: (sheetContext) => FractionallySizedBox(
-      heightFactor: .9,
-      child: DefaultTabController(
-        length: 2,
-        child: Column(
-          children: [
-            const TabBar(
-              tabs: [
-                Tab(text: '主题'),
-                Tab(text: '自定义'),
-              ],
-            ),
-            Expanded(
-              child: TabBarView(
-                children: [
-                  ValueListenableBuilder<PlayerStylePreset>(
-                    valueListenable: PlayerStyleSettings.stylePreset,
-                    builder: (context, selected, _) => SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final columns = (constraints.maxWidth / PlayerArt.gridWidth)
-                              .round()
-                              .clamp(1, 5);
-                          const spacing = 14.0;
-                          final itemWidth = (constraints.maxWidth -
-                                  spacing * (columns - 1)) /
-                              columns;
-                          return Watch.builder(
-                            builder: (context) {
-                              final song = songSignal.value;
-                              return Wrap(
-                                spacing: spacing,
-                                runSpacing: spacing,
-                                children: [
-                                  for (final preset in PlayerStylePreset.values)
-                                    SizedBox(
-                                      width: itemWidth,
-                                      child: TvFocusable(
-                                        enabled: AppLayoutSettings.tvMode.value,
-                                        borderRadius: BorderRadius.circular(14),
-                                        onActivate: () => PlayerStyleSettings.setStylePreset(preset),
-                                        child: GestureDetector(
-                                          behavior: HitTestBehavior.opaque,
-                                          onTap: () => PlayerStyleSettings.setStylePreset(preset),
-                                          child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Stack(
-                                              children: [
-                                                Container(
-                                                  clipBehavior: Clip.antiAlias,
-                                                  decoration: BoxDecoration(
-                                                    borderRadius: BorderRadius.circular(14),
-                                                    boxShadow: [
-                                                      BoxShadow(
-                                                        color: Colors.black.withValues(
-                                                          alpha: preset == selected ? .22 : .12,
-                                                        ),
-                                                        blurRadius: preset == selected ? 16 : 10,
-                                                        offset: const Offset(0, 4),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                  child: PlayerStylePreview(
-                                                    preset: preset,
-                                                    selected: preset == selected,
-                                                    song: song,
-                                                  ),
+    showDragHandle: !useGlassOverlays,
+    backgroundColor: useGlassOverlays ? Colors.transparent : null,
+    builder: (sheetContext) {
+      final picker = FractionallySizedBox(
+        heightFactor: .9,
+        child: DefaultTabController(
+          length: 2,
+          child: Column(
+            children: [
+              Builder(
+                builder: (context) {
+                  final controller = DefaultTabController.of(context);
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+                    child: ListenableBuilder(
+                      listenable: controller,
+                      builder: (context, _) => AppSettingDropdown<int>(
+                        title: '样式选择',
+                        items: const {0: '主题', 1: '自定义'},
+                        value: controller.index,
+                        onChanged: controller.animateTo,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    ValueListenableBuilder<PlayerStylePreset>(
+                      valueListenable: PlayerStyleSettings.stylePreset,
+                      builder: (context, selected, _) => SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final columns =
+                                (constraints.maxWidth / PlayerArt.gridWidth)
+                                    .round()
+                                    .clamp(1, 5);
+                            const spacing = 14.0;
+                            final itemWidth =
+                                (constraints.maxWidth -
+                                    spacing * (columns - 1)) /
+                                columns;
+                            return Watch.builder(
+                              builder: (context) {
+                                final song = songSignal.value;
+                                return Wrap(
+                                  spacing: spacing,
+                                  runSpacing: spacing,
+                                  children: [
+                                    for (final preset
+                                        in PlayerStylePreset.values)
+                                      SizedBox(
+                                        width: itemWidth,
+                                        child: TvFocusable(
+                                          enabled:
+                                              AppLayoutSettings.tvMode.value,
+                                          borderRadius: BorderRadius.circular(
+                                            14,
+                                          ),
+                                          onActivate: () =>
+                                              PlayerStyleSettings.setStylePreset(
+                                                preset,
+                                              ),
+                                          child: GestureDetector(
+                                            behavior: HitTestBehavior.opaque,
+                                            onTap: () =>
+                                                PlayerStyleSettings.setStylePreset(
+                                                  preset,
                                                 ),
-                                                if (preset == selected)
-                                                  Positioned(
-                                                    right: 8,
-                                                    top: 8,
-                                                    child: Container(
-                                                      padding: const EdgeInsets.all(2),
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Stack(
+                                                  children: [
+                                                    Container(
+                                                      clipBehavior:
+                                                          Clip.antiAlias,
                                                       decoration: BoxDecoration(
-                                                        color: Theme.of(context).colorScheme.primary,
-                                                        shape: BoxShape.circle,
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              14,
+                                                            ),
+                                                        boxShadow: [
+                                                          BoxShadow(
+                                                            color: Colors.black
+                                                                .withValues(
+                                                                  alpha:
+                                                                      preset ==
+                                                                          selected
+                                                                      ? .22
+                                                                      : .12,
+                                                                ),
+                                                            blurRadius:
+                                                                preset ==
+                                                                    selected
+                                                                ? 16
+                                                                : 10,
+                                                            offset:
+                                                                const Offset(
+                                                                  0,
+                                                                  4,
+                                                                ),
+                                                          ),
+                                                        ],
                                                       ),
-                                                      child: Icon(
-                                                        Icons.check_rounded,
-                                                        size: 17,
-                                                        color: Theme.of(context).colorScheme.onPrimary,
+                                                      child: PlayerStylePreview(
+                                                        preset: preset,
+                                                        selected:
+                                                            preset == selected,
+                                                        song: song,
                                                       ),
                                                     ),
+                                                    if (preset == selected)
+                                                      Positioned(
+                                                        right: 8,
+                                                        top: 8,
+                                                        child: Container(
+                                                          padding:
+                                                              const EdgeInsets.all(
+                                                                2,
+                                                              ),
+                                                          decoration: BoxDecoration(
+                                                            color:
+                                                                Theme.of(
+                                                                      context,
+                                                                    )
+                                                                    .colorScheme
+                                                                    .primary,
+                                                            shape:
+                                                                BoxShape.circle,
+                                                          ),
+                                                          child: Icon(
+                                                            Icons.check_rounded,
+                                                            size: 17,
+                                                            color:
+                                                                Theme.of(
+                                                                      context,
+                                                                    )
+                                                                    .colorScheme
+                                                                    .onPrimary,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                  ],
+                                                ),
+                                                const SizedBox(height: 6),
+                                                Text(
+                                                  preset.label,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: preset == selected
+                                                        ? Theme.of(
+                                                            context,
+                                                          ).colorScheme.primary
+                                                        : Theme.of(context)
+                                                              .colorScheme
+                                                              .onSurface,
                                                   ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  preset.description,
+                                                  maxLines: 2,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 10,
+                                                    height: 1.2,
+                                                    color: Theme.of(context)
+                                                        .colorScheme
+                                                        .onSurfaceVariant
+                                                        .withValues(alpha: .78),
+                                                  ),
+                                                ),
                                               ],
                                             ),
-                                            const SizedBox(height: 6),
-                                            Text(
-                                              preset.label,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w600,
-                                                color: preset == selected
-                                                    ? Theme.of(context).colorScheme.primary
-                                                    : Theme.of(context).colorScheme.onSurface,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              preset.description,
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 10,
-                                                height: 1.2,
-                                                color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: .78),
-                                              ),
-                                            ),
-                                          ],
                                           ),
                                         ),
                                       ),
-                                    ),
-                                ],
-                              );
-                            },
-                          );
-                        },
+                                  ],
+                                );
+                              },
+                            );
+                          },
+                        ),
                       ),
                     ),
-                  ),
-                  const _PlayerCustomSettings(),
-                ],
+                    const _PlayerCustomSettings(),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
-    ),
+      );
+      if (!useGlassOverlays) return picker;
+      return AppSheetSurface(
+        color: Theme.of(sheetContext).colorScheme.surface,
+        child: picker,
+      );
+    },
   );
 }
 
@@ -368,7 +447,8 @@ class _PlayerCustomSettings extends StatelessWidget {
                 ),
               ],
             ),
-            Slider(
+            AppOverlaySlider(
+              label: '${(position * 100).round()}%',
               min: 0,
               max: 1,
               divisions: 100,
@@ -390,41 +470,11 @@ class _PlayerCustomSettings extends StatelessWidget {
   Widget _artistAlignmentTile(BuildContext context) {
     return ValueListenableBuilder<String>(
       valueListenable: PlayerStyleSettings.artistAlignment,
-      builder: (context, alignment, _) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('歌手文字对齐方式'),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(
-                    value: 'left',
-                    label: Text('左对齐'),
-                    icon: Icon(Icons.format_align_left_rounded),
-                  ),
-                  ButtonSegment(
-                    value: 'center',
-                    label: Text('居中'),
-                    icon: Icon(Icons.format_align_center_rounded),
-                  ),
-                  ButtonSegment(
-                    value: 'right',
-                    label: Text('右对齐'),
-                    icon: Icon(Icons.format_align_right_rounded),
-                  ),
-                ],
-                selected: {alignment},
-                showSelectedIcon: false,
-                onSelectionChanged: (values) =>
-                    PlayerStyleSettings.setArtistAlignment(values.first),
-              ),
-            ),
-          ],
-        ),
+      builder: (context, alignment, _) => AppSettingDropdown<String>(
+        title: '歌手文字对齐方式',
+        items: const {'left': '左对齐', 'center': '居中', 'right': '右对齐'},
+        value: alignment,
+        onChanged: PlayerStyleSettings.setArtistAlignment,
       ),
     );
   }
@@ -432,41 +482,11 @@ class _PlayerCustomSettings extends StatelessWidget {
   Widget _lyricAlignmentTile(BuildContext context) {
     return ValueListenableBuilder<String>(
       valueListenable: PlayerStyleSettings.lyricAlignment,
-      builder: (context, alignment, _) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('歌词位置'),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(
-                    value: 'left',
-                    label: Text('左对齐'),
-                    icon: Icon(Icons.format_align_left_rounded),
-                  ),
-                  ButtonSegment(
-                    value: 'center',
-                    label: Text('居中'),
-                    icon: Icon(Icons.format_align_center_rounded),
-                  ),
-                  ButtonSegment(
-                    value: 'right',
-                    label: Text('右对齐'),
-                    icon: Icon(Icons.format_align_right_rounded),
-                  ),
-                ],
-                selected: {alignment},
-                showSelectedIcon: false,
-                onSelectionChanged: (values) =>
-                    PlayerStyleSettings.setLyricAlignment(values.first),
-              ),
-            ),
-          ],
-        ),
+      builder: (context, alignment, _) => AppSettingDropdown<String>(
+        title: '歌词位置',
+        items: const {'left': '左对齐', 'center': '居中', 'right': '右对齐'},
+        value: alignment,
+        onChanged: PlayerStyleSettings.setLyricAlignment,
       ),
     );
   }
@@ -480,7 +500,7 @@ class _PlayerCustomSettings extends StatelessWidget {
   }) {
     return ValueListenableBuilder<bool>(
       valueListenable: value,
-      builder: (context, enabled, _) => SwitchListTile(
+      builder: (context, enabled, _) => OverlaySwitch(
         dense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16),
         title: Text(title),
@@ -533,15 +553,45 @@ class _PlayerCustomSettings extends StatelessWidget {
                   onChanged: PlayerBackgroundSettings.setRoundCover,
                 ),
               if (preset == PlayerStylePreset.vinyl)
-                _switch(context, title: '黑胶唱机动效', subtitle: '控制唱片旋转与唱臂动画', value: PlayerStyleSettings.vinylMotion, onChanged: PlayerStyleSettings.setVinylMotion),
+                _switch(
+                  context,
+                  title: '黑胶唱机动效',
+                  subtitle: '控制唱片旋转与唱臂动画',
+                  value: PlayerStyleSettings.vinylMotion,
+                  onChanged: PlayerStyleSettings.setVinylMotion,
+                ),
               if (preset == PlayerStylePreset.cassette)
-                _switch(context, title: '卡带动效', subtitle: '控制卡带盘芯与播放动画', value: PlayerStyleSettings.cassetteMotion, onChanged: PlayerStyleSettings.setCassetteMotion),
+                _switch(
+                  context,
+                  title: '卡带动效',
+                  subtitle: '控制卡带盘芯与播放动画',
+                  value: PlayerStyleSettings.cassetteMotion,
+                  onChanged: PlayerStyleSettings.setCassetteMotion,
+                ),
               if (preset == PlayerStylePreset.silk)
-                _switch(context, title: '丝绸封面动效', subtitle: '控制封面织纹起伏与光泽动画', value: PlayerStyleSettings.silkMotion, onChanged: PlayerStyleSettings.setSilkMotion),
+                _switch(
+                  context,
+                  title: '丝绸封面动效',
+                  subtitle: '控制封面织纹起伏与光泽动画',
+                  value: PlayerStyleSettings.silkMotion,
+                  onChanged: PlayerStyleSettings.setSilkMotion,
+                ),
               if (preset == PlayerStylePreset.planet)
-                _switch(context, title: '粒子星球动效', subtitle: '控制粒子环绕与流动效果', value: PlayerStyleSettings.planetMotion, onChanged: PlayerStyleSettings.setPlanetMotion),
+                _switch(
+                  context,
+                  title: '粒子星球动效',
+                  subtitle: '控制粒子环绕与流动效果',
+                  value: PlayerStyleSettings.planetMotion,
+                  onChanged: PlayerStyleSettings.setPlanetMotion,
+                ),
               if (preset == PlayerStylePreset.pendolo)
-                _switch(context, title: '时钟动效', subtitle: '控制齿轮、指针与刻度动画', value: PlayerStyleSettings.clockMotion, onChanged: PlayerStyleSettings.setClockMotion),
+                _switch(
+                  context,
+                  title: '时钟动效',
+                  subtitle: '控制齿轮、指针与刻度动画',
+                  value: PlayerStyleSettings.clockMotion,
+                  onChanged: PlayerStyleSettings.setClockMotion,
+                ),
               if (preset == PlayerStylePreset.rotating) ...[
                 _switch(
                   context,
@@ -562,31 +612,36 @@ class _PlayerCustomSettings extends StatelessWidget {
             ],
             if (defaultTargetPlatform == TargetPlatform.android)
               _switch(
-              context,
-              title: '顶部频谱',
-              subtitle: '显示实时音频频谱，需要麦克风权限',
-              value: PlayerStyleSettings.topSpectrum,
-              onChanged: (enabled) async {
-                if (enabled) {
-                  final permission = await Permission.microphone.request();
-                  if (!permission.isGranted) {
-                    if (context.mounted) {
-                      AppToast.show(
-                        context,
-                        permission.isPermanentlyDenied
-                            ? '请在系统应用权限中允许麦克风以显示频谱'
-                            : '未授权，频谱已关闭',
-                      );
+                context,
+                title: '顶部频谱',
+                subtitle: '显示实时音频频谱，需要麦克风权限',
+                value: PlayerStyleSettings.topSpectrum,
+                onChanged: (enabled) async {
+                  if (enabled) {
+                    final permission = await Permission.microphone.request();
+                    if (!permission.isGranted) {
+                      if (context.mounted) {
+                        AppToast.show(
+                          context,
+                          permission.isPermanentlyDenied
+                              ? '请在系统应用权限中允许麦克风以显示频谱'
+                              : '未授权，频谱已关闭',
+                        );
+                      }
+                      return;
                     }
-                    return;
                   }
-                }
-                await PlayerStyleSettings.setTopSpectrum(enabled);
-              },
-            ),
+                  await PlayerStyleSettings.setTopSpectrum(enabled);
+                },
+              ),
             const Divider(height: 24),
             Text('文字位置', style: Theme.of(context).textTheme.titleSmall),
-            _positionTile(context, title: '歌名 / 歌手', value: PlayerStyleSettings.titlePosition, onChanged: PlayerStyleSettings.setTitlePosition),
+            _positionTile(
+              context,
+              title: '歌名 / 歌手',
+              value: PlayerStyleSettings.titlePosition,
+              onChanged: PlayerStyleSettings.setTitlePosition,
+            ),
             _artistAlignmentTile(context),
             _switch(
               context,
@@ -599,32 +654,31 @@ class _PlayerCustomSettings extends StatelessWidget {
             const Divider(height: 24),
             Text('播放页外观', style: Theme.of(context).textTheme.titleSmall),
             const PlayerBackgroundImageSettings(),
-            _switch(context, title: '动态流光', subtitle: '背景随专辑封面颜色流动变化', value: PlayerBackgroundSettings.dynamicGradientEnabled, onChanged: PlayerBackgroundSettings.setDynamicGradientEnabled),
+            _switch(
+              context,
+              title: '动态流光',
+              subtitle: '背景随专辑封面颜色流动变化',
+              value: PlayerBackgroundSettings.dynamicGradientEnabled,
+              onChanged: PlayerBackgroundSettings.setDynamicGradientEnabled,
+            ),
             if (PlayerBackgroundSettings.dynamicGradientEnabled.value)
               ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                 title: const Text('流光设置'),
                 subtitle: const Text('调整封面流光与渐变参数'),
                 trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => Navigator.pushNamed(context, AppRoutes.gradientSettings),
+                onTap: () =>
+                    Navigator.pushNamed(context, AppRoutes.gradientSettings),
               ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Row(
-                children: [
-                  const Expanded(child: Text('播放器配色')),
-                  SegmentedButton<ThemeMode>(
-                    segments: const [
-                      ButtonSegment(value: ThemeMode.system, label: Text('系统')),
-                      ButtonSegment(value: ThemeMode.light, label: Text('浅色')),
-                      ButtonSegment(value: ThemeMode.dark, label: Text('深色')),
-                    ],
-                    selected: {PlayerBackgroundSettings.playbackThemeMode.value},
-                    showSelectedIcon: false,
-                    onSelectionChanged: (values) => PlayerBackgroundSettings.setPlaybackThemeMode(values.first),
-                  ),
-                ],
-              ),
+            AppSettingDropdown<ThemeMode>(
+              title: '播放器配色',
+              items: const {
+                ThemeMode.system: '系统',
+                ThemeMode.light: '浅色',
+                ThemeMode.dark: '深色',
+              },
+              value: PlayerBackgroundSettings.playbackThemeMode.value,
+              onChanged: PlayerBackgroundSettings.setPlaybackThemeMode,
             ),
           ],
         );

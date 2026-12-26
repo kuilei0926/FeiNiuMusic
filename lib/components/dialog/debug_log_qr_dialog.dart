@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../app/services/debug_log_share_server.dart';
+import 'adaptive_surfaces.dart';
 
 /// 局域网日志二维码：弹窗打开期间运行 [DebugLogShareServer]，关闭即停止。
 class DebugLogQrDialog extends StatefulWidget {
@@ -25,7 +26,7 @@ class _DebugLogQrDialogState extends State<DebugLogQrDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return AlertDialog(
+    return AppAlertDialog(
       title: const Text('手机扫码查看日志'),
       content: SizedBox(
         width: 320,

@@ -17,6 +17,7 @@ import '../../components/index.dart';
 import '../../pages/search/search_page.dart';
 import 'library_detail_pages.dart';
 import 'library_metadata.dart';
+import '../../components/dialog/overlay_choices.dart';
 
 class ArtistsPage extends StatefulWidget {
   const ArtistsPage({super.key});
@@ -329,7 +330,7 @@ class _ArtistsPageState extends State<ArtistsPage>
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  SwitchListTile(
+                  OverlaySwitch(
                     title: const Text('过滤未知歌手'),
                     value: _filterUnknown.value,
                     onChanged: (v) {

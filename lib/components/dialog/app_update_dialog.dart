@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../../app/services/app_update_service.dart';
 import '../../app/services/external_url_service.dart';
 import '../feedback/app_toast.dart';
+import 'adaptive_surfaces.dart';
 
 Future<void> _openUrl(BuildContext context, String url) {
   return ExternalUrlService.open(context, url);
@@ -32,7 +33,7 @@ Future<void> showLatestVersionDialog(
   final scheme = Theme.of(context).colorScheme;
   return showDialog<void>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => AppAlertDialog(
       icon: Icon(Icons.verified_rounded, color: scheme.primary, size: 32),
       title: const Text('已是最新版本'),
       content: Text('当前版本 $currentVersion 已是最新版本。'),
@@ -51,7 +52,7 @@ Future<void> showUpdateFailedDialog(BuildContext context) {
   final scheme = Theme.of(context).colorScheme;
   return showDialog<void>(
     context: context,
-    builder: (context) => AlertDialog(
+    builder: (context) => AppAlertDialog(
       icon: Icon(Icons.cloud_off_rounded, color: scheme.error, size: 30),
       title: const Text('检查更新失败'),
       content: const Text('无法连接更新服务，请检查网络后重试，或手动打开发布页面。'),
@@ -96,7 +97,7 @@ class _UpdateAvailableDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final notes = (info.releaseNotes ?? '').trim();
-    return Dialog(
+    return AppModalDialog(
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: ConstrainedBox(

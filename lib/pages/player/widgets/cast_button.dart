@@ -11,6 +11,7 @@ import '../../../app/services/player_service.dart';
 import '../../../app/state/settings_cast_state.dart';
 import '../../../app/state/song_state.dart';
 import '../../../components/feedback/app_toast.dart';
+import '../../../components/dialog/adaptive_surfaces.dart';
 
 /// 播放页右上角 DLNA 投屏按钮。
 ///
@@ -138,13 +139,9 @@ class _CastDeviceSheetState extends State<_CastDeviceSheet> {
     final discovering = _cast.isDiscovering;
 
     return SafeArea(
-      child: Container(
-        decoration: BoxDecoration(
-          // 用主题的 surfaceContainerHigh（M3 底部面板标准表面色），
-          // 深色模式下自动适配，不硬编码白色。
-          color: scheme.surfaceContainerHigh,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        ),
+      child: AppSheetSurface(
+        color: scheme.surfaceContainerHigh,
+        radius: 20,
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(context).height * 0.6,

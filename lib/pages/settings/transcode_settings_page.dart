@@ -25,6 +25,7 @@ class _TranscodeSettingsPageState extends State<TranscodeSettingsPage> {
       showMiniPlayer: false,
     );
     return AppPageScaffold(
+      settingsLayout: true,
       extendBodyBehindAppBar: true,
       appBar: const AppTopBar(
         title: '转码设置',
@@ -92,8 +93,8 @@ class _TranscodeSettingsPageState extends State<TranscodeSettingsPage> {
                                     max: AppTranscodeSettings.maxThresholdMb
                                         .toDouble(),
                                     // 每格 5MB
-                                    divisions: (AppTranscodeSettings
-                                                .maxThresholdMb -
+                                    divisions:
+                                        (AppTranscodeSettings.maxThresholdMb -
                                             AppTranscodeSettings
                                                 .minThresholdMb) ~/
                                         5,
@@ -140,46 +141,14 @@ class _TranscodeSettingsPageState extends State<TranscodeSettingsPage> {
   }
 
   Widget _buildFormatTile(BuildContext context, TranscodeFormat format) {
-    const labels = {
-      TranscodeFormat.mp3: 'MP3',
-      TranscodeFormat.opus: 'OPUS',
-    };
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '转码格式',
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<TranscodeFormat>(
-              segments: [
-                for (final f in AppTranscodeSettings.availableFormats)
-                  ButtonSegment(
-                    value: f,
-                    label: Text(labels[f] ?? f.name),
-                  ),
-              ],
-              selected: {format},
-              showSelectedIcon: false,
-              onSelectionChanged: (selection) {
-                AppTranscodeSettings.setFormat(selection.first);
-              },
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '默认使用 OPUS；MP3 作为兼容性备选。无损源文件不转为 FLAC。',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-          ),
-        ],
-      ),
+    const labels = {TranscodeFormat.mp3: 'MP3', TranscodeFormat.opus: 'OPUS'};
+    const formats = AppTranscodeSettings.availableFormats;
+    return AppSettingDropdown<TranscodeFormat>(
+      title: '转码格式',
+      subtitle: '默认使用 OPUS，兼容性不足时可选 MP3。无损源文件不转为 FLAC。',
+      items: {for (final item in formats) item: labels[item] ?? item.name},
+      value: format,
+      onChanged: AppTranscodeSettings.setFormat,
     );
   }
 }

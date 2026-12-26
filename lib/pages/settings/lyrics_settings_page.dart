@@ -20,7 +20,8 @@ class _LyricsSettingsPageState extends State<LyricsSettingsPage>
     with SignalsMixin {
   static const String _prefsMeizuLyrics = 'lyrics_meizu_enabled';
   static const String _prefsLyriconEnabled = 'lyrics_lyricon_enabled';
-  static const String _prefsLyriconForceKaraoke = 'lyrics_lyricon_force_karaoke';
+  static const String _prefsLyriconForceKaraoke =
+      'lyrics_lyricon_force_karaoke';
   static const String _prefsLyriconHideTranslation =
       'lyrics_lyricon_hide_translation';
 
@@ -35,8 +36,9 @@ class _LyricsSettingsPageState extends State<LyricsSettingsPage>
   late final _isHyperOs = createSignal(false);
 
   /// 灵动岛 / 焦点通知能力（探测结果决定显示哪些通知类型开关）。
-  late final _capabilities =
-      createSignal<IslandCapabilities>(IslandCapabilities.none);
+  late final _capabilities = createSignal<IslandCapabilities>(
+    IslandCapabilities.none,
+  );
 
   @override
   void initState() {
@@ -136,11 +138,7 @@ class _LyricsSettingsPageState extends State<LyricsSettingsPage>
       final granted = await IslandLyricService.checkShizukuGranted();
       if (!mounted) return;
       if (!granted) {
-        AppToast.show(
-          context,
-          'Shizuku 未授权或未运行，无法开启绕过',
-          type: ToastType.error,
-        );
+        AppToast.show(context, 'Shizuku 未授权或未运行，无法开启绕过', type: ToastType.error);
         return;
       }
     }
@@ -158,6 +156,7 @@ class _LyricsSettingsPageState extends State<LyricsSettingsPage>
         }
 
         return AppPageScaffold(
+          settingsLayout: true,
           extendBodyBehindAppBar: true,
           appBar: const AppTopBar(
             title: '歌词设置',
@@ -220,12 +219,16 @@ class _LyricsSettingsPageState extends State<LyricsSettingsPage>
                       subtitle: '在其他应用上层显示当前歌词，需授予悬浮窗权限',
                       value: enabled,
                       onChanged: (value) async {
-                        if (value && !await FloatingLyricsService.hasOverlayPermission()) {
-                          final opened = await FloatingLyricsService.openOverlaySettings();
+                        if (value &&
+                            !await FloatingLyricsService.hasOverlayPermission()) {
+                          final opened =
+                              await FloatingLyricsService.openOverlaySettings();
                           if (!context.mounted) return;
                           AppToast.show(
                             context,
-                            opened ? '请在系统设置中允许飞牛音乐显示在其他应用上层，然后返回开启' : '无法打开悬浮窗权限设置',
+                            opened
+                                ? '请在系统设置中允许飞牛音乐显示在其他应用上层，然后返回开启'
+                                : '无法打开悬浮窗权限设置',
                             type: opened ? ToastType.info : ToastType.error,
                           );
                           return;
@@ -269,7 +272,8 @@ class _LyricsSettingsPageState extends State<LyricsSettingsPage>
         builder: (context, enabled, _) {
           return AppSettingSwitchTile(
             title: '灵动岛歌词',
-            subtitle: '播放有歌词的歌曲时，在系统灵动岛显示当前歌词行'
+            subtitle:
+                '播放有歌词的歌曲时，在系统灵动岛显示当前歌词行'
                 '（实时通知需 Android 16+，HyperOS 需 3.0.300+，'
                 'ColorOS/OneUI/AOSP 社区支持；焦点通知需 HyperOS 2/OS2+）',
             value: enabled,
@@ -290,68 +294,23 @@ class _LyricsSettingsPageState extends State<LyricsSettingsPage>
               ValueListenableBuilder<int>(
                 valueListenable: IslandLyricSettings.notificationType,
                 builder: (context, type, _) {
-                  return Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '通知类型',
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        const SizedBox(height: 10),
-                        SizedBox(
-                          width: double.infinity,
-                          child: SegmentedButton<int>(
-                            segments: [
-                              if (liveAvailable)
-                                const ButtonSegment(
-                                  value: IslandLyricSettings.typeLive,
-                                  icon: Icon(
-                                    Icons.notifications_active_outlined,
-                                  ),
-                                  label: Text('实时通知'),
-                                ),
-                              if (focusAvailable)
-                                const ButtonSegment(
-                                  value: IslandLyricSettings.typeFocus,
-                                  icon: Icon(
-                                    Icons.notification_important_outlined,
-                                  ),
-                                  label: Text('焦点通知'),
-                                ),
-                            ],
-                            selected: {type},
-                            showSelectedIcon: false,
-                            onSelectionChanged: (selection) {
-                              IslandLyricSettings.setNotificationType(
-                                selection.first,
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          type == IslandLyricSettings.typeLive
-                              ? '实时通知（实况通知）：无 root/Shizuku，'
-                                  '走系统实时通知接口上岛。支持小米 '
-                                  'HyperOS（3.0.300+，已验证）、ColorOS、'
-                                  'OneUI、AOSP（社区支持），需 Android 16+'
-                              : '焦点通知：走 MIUI 焦点通知上岛。HyperOS '
-                                  '2/OS2 起支持（OS2 与 OS3 模板不同，OS3 '
-                                  '为超级岛），需将本应用加入系统焦点通知白名单'
-                                  '（或开启下方 Shizuku 绕过）',
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
-                              ),
-                        ),
-                      ],
-                    ),
+                  return AppSettingDropdown<int>(
+                    title: '通知类型',
+                    items: {
+                      if (liveAvailable) IslandLyricSettings.typeLive: '实时通知',
+                      if (focusAvailable) IslandLyricSettings.typeFocus: '焦点通知',
+                    },
+                    value: type,
+                    onChanged: IslandLyricSettings.setNotificationType,
+                    subtitle: type == IslandLyricSettings.typeLive
+                        ? '实时通知（实况通知）：无 root/Shizuku，'
+                              '走系统实时通知接口上岛。支持小米 '
+                              'HyperOS（3.0.300+，已验证）、ColorOS、'
+                              'OneUI、AOSP（社区支持），需 Android 16+'
+                        : '焦点通知：走 MIUI 焦点通知上岛。HyperOS '
+                              '2/OS2 起支持（OS2 与 OS3 模板不同，OS3 '
+                              '为超级岛），需将本应用加入系统焦点通知白名单'
+                              '（或开启下方 Shizuku 绕过）',
                   );
                 },
               ),
@@ -368,7 +327,8 @@ class _LyricsSettingsPageState extends State<LyricsSettingsPage>
                     builder: (context, bypass, _) {
                       return AppSettingSwitchTile(
                         title: 'Shizuku 绕过白名单',
-                        subtitle: '通过 Shizuku 在发送时短暂拦截 XMSF 网络'
+                        subtitle:
+                            '通过 Shizuku 在发送时短暂拦截 XMSF 网络'
                             '以绕过焦点通知白名单（需已授予 Shizuku 权限）'
                             '。注意：可能导致耗电增加或消息延迟',
                         value: bypass,
@@ -411,7 +371,7 @@ class _LyricsSettingsPageState extends State<LyricsSettingsPage>
                             subtitle: isLive
                                 ? '实时通知不支持，保持关闭'
                                 : '开启后息屏显示歌曲名；关闭则息屏显示当前歌词'
-                                    '（封面+歌词）',
+                                      '（封面+歌词）',
                             value: isLive ? false : aodLyrics,
                             onChanged: isLive
                                 ? null
@@ -424,7 +384,8 @@ class _LyricsSettingsPageState extends State<LyricsSettingsPage>
                       if (_isHyperOs.value)
                         AppSettingTile(
                           title: '息屏通知设置',
-                          subtitle: '跳转到系统息屏通知设置页，'
+                          subtitle:
+                              '跳转到系统息屏通知设置页，'
                               '关闭息屏通知以配合息屏歌词使用避免被系统息屏重复亮屏',
                           onTap: _openAodSettings,
                         ),
@@ -437,7 +398,8 @@ class _LyricsSettingsPageState extends State<LyricsSettingsPage>
                 builder: (context, testMode, _) {
                   return AppSettingSwitchTile(
                     title: '测试模式',
-                    subtitle: '不播放音乐时也持续模拟发送通知，'
+                    subtitle:
+                        '不播放音乐时也持续模拟发送通知，'
                         '验证暂停/无播放时灵动岛是否仍能显示',
                     value: testMode,
                     onChanged: (value) {

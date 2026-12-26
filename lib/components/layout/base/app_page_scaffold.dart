@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/state/settings_state.dart';
+import '../../../app/state/settings_style.dart';
+import 'app_top_bar.dart';
+import 'miuix_settings_layout.dart';
 import '../../../app/utils/primary_shell_scope.dart';
 import 'app_background.dart';
 import '../../player/mini_player/mini_player_bar.dart';
@@ -9,7 +12,6 @@ import '../bottom_island/bottom_island_host.dart';
 import '../bottom_island/bottom_chrome_scope.dart';
 
 class AppPageScaffold extends StatefulWidget {
-
   static double scrollableBottomPadding(
     BuildContext context, {
     bool hasBottomNav = false,
@@ -39,6 +41,7 @@ class AppPageScaffold extends StatefulWidget {
 
   final PreferredSizeWidget? appBar;
   final Widget body;
+  final bool settingsLayout;
   final bool extendBodyBehindAppBar;
   final bool useSafeArea;
   final bool resizeToAvoidBottomInset;
@@ -62,6 +65,7 @@ class AppPageScaffold extends StatefulWidget {
     super.key,
     this.appBar,
     required this.body,
+    this.settingsLayout = false,
     this.extendBodyBehindAppBar = false,
     this.useSafeArea = true,
     this.resizeToAvoidBottomInset = false,
@@ -170,8 +174,37 @@ class AppPageScaffoldState extends State<AppPageScaffold>
 
   @override
   Widget build(BuildContext context) {
+    final bar = widget.appBar;
+    if (bar is AppTopBar &&
+        bar.titleWidget == null &&
+        (bar.title?.isNotEmpty ?? false)) {
+      return ValueListenableBuilder(
+        valueListenable: SettingsStyle.options,
+        builder: (context, options, _) {
+          if (!SettingsStyle.enabled || AppLayoutSettings.tvMode.value) {
+            return _buildStandard(context);
+          }
+          if (!widget.settingsLayout) {
+            if (!options.contains(StyleOption.pages) ||
+                AppLayoutSettings.effectiveTabletMode) {
+              return _buildStandard(context);
+            }
+            return _buildStandard(context, miuixBar: bar);
+          }
+          return MiuixPageLayout(
+            bar: bar,
+            options: options,
+            child: widget.body,
+          );
+        },
+      );
+    }
+    return _buildStandard(context);
+  }
+
+  Widget _buildStandard(BuildContext context, {AppTopBar? miuixBar}) {
     Widget content = widget.body;
-    if (widget.useSafeArea) {
+    if (widget.useSafeArea && miuixBar == null) {
       content = SafeArea(child: content);
     }
     if (widget.ignoreKeyboardInsets) {
@@ -182,6 +215,14 @@ class AppPageScaffoldState extends State<AppPageScaffold>
       );
     }
 
+    if (miuixBar != null) {
+      content = MiuixPageLayout(
+        bar: miuixBar,
+        options: SettingsStyle.options.value,
+        constrained: false,
+        child: content,
+      );
+    }
     final hasBottomNav =
         !widget.hideBottomNav &&
         widget.bottomNavIndex != null &&
@@ -269,7 +310,7 @@ class AppPageScaffoldState extends State<AppPageScaffold>
           resizeToAvoidBottomInset: widget.resizeToAvoidBottomInset,
           extendBodyBehindAppBar: widget.extendBodyBehindAppBar,
           backgroundColor: Colors.transparent,
-          appBar: widget.appBar,
+          appBar: miuixBar == null ? widget.appBar : null,
           body: buildBody(includeMiniPlayer: !tabletMode),
         );
 
@@ -284,7 +325,7 @@ class AppPageScaffoldState extends State<AppPageScaffold>
               resizeToAvoidBottomInset: widget.resizeToAvoidBottomInset,
               extendBodyBehindAppBar: widget.extendBodyBehindAppBar,
               backgroundColor: Colors.transparent,
-              appBar: widget.appBar,
+              appBar: miuixBar == null ? widget.appBar : null,
               body: buildBody(includeMiniPlayer: false),
             );
           }

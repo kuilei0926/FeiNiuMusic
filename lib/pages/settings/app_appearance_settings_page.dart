@@ -6,8 +6,11 @@ import '../../app/state/settings_state.dart';
 import '../../app/tv/tv_layout.dart';
 import '../../app/utils/background_image_picker.dart';
 import '../../components/index.dart';
+import '../../components/dialog/settings_choice_sheet.dart';
 import '../../components/focus/tv_focusable.dart';
 import '../../components/player/mini_player/desktop_mini_player_style_picker.dart';
+import 'settings_style_page.dart';
+import '../../components/dialog/adaptive_surfaces.dart';
 
 class AppAppearanceSettingsPage extends StatefulWidget {
   const AppAppearanceSettingsPage({super.key});
@@ -25,104 +28,6 @@ class _AppAppearanceSettingsPageState extends State<AppAppearanceSettingsPage> {
     AppThemeSettings.ensureLoaded();
     AppBackgroundSettings.ensureLoaded();
     DesktopMiniPlayerSettings.ensureLoaded();
-  }
-
-  String _themeLabel(ThemeMode mode) {
-    switch (mode) {
-      case ThemeMode.light:
-        return '浅色';
-      case ThemeMode.dark:
-        return '深色';
-      case ThemeMode.system:
-        return '跟随系统';
-    }
-  }
-
-  Widget _modeTile(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    required bool selected,
-    VoidCallback? onTap,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final borderColor = selected
-        ? scheme.primary
-        : (isDark ? Colors.white12 : Colors.black12);
-    final iconColor = selected
-        ? scheme.primary
-        : (isDark ? Colors.white70 : Colors.black54);
-    final textColor = selected
-        ? scheme.primary
-        : (isDark ? Colors.white70 : Colors.black87);
-    final background = selected
-        ? scheme.primary.withAlpha(31)
-        : Colors.transparent;
-    return Expanded(
-      child: TvFocusable(
-        enabled: AppLayoutSettings.tvMode.value,
-        borderRadius: BorderRadius.circular(14),
-        onActivate: onTap,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: onTap,
-          child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            color: background,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: borderColor),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, color: iconColor, size: 22),
-              const SizedBox(height: 6),
-              Text(label, style: TextStyle(fontSize: 12, color: textColor)),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-  }
-
-  Widget _modeRow(
-    BuildContext context, {
-    required ThemeMode selected,
-    required ValueChanged<ThemeMode> onChanged,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      child: Row(
-        children: [
-          _modeTile(
-            context,
-            icon: Icons.phone_android,
-            label: _themeLabel(ThemeMode.system),
-            selected: selected == ThemeMode.system,
-            onTap: () => onChanged(ThemeMode.system),
-          ),
-          const SizedBox(width: 8),
-          _modeTile(
-            context,
-            icon: Icons.light_mode_outlined,
-            label: _themeLabel(ThemeMode.light),
-            selected: selected == ThemeMode.light,
-            onTap: () => onChanged(ThemeMode.light),
-          ),
-          const SizedBox(width: 8),
-          _modeTile(
-            context,
-            icon: Icons.dark_mode_outlined,
-            label: _themeLabel(ThemeMode.dark),
-            selected: selected == ThemeMode.dark,
-            onTap: () => onChanged(ThemeMode.dark),
-          ),
-        ],
-      ),
-    );
   }
 
   Future<void> _showThemeColorPickerDialog(BuildContext context) async {
@@ -157,22 +62,36 @@ class _AppAppearanceSettingsPageState extends State<AppAppearanceSettingsPage> {
         borderRadius: BorderRadius.circular(14),
         child: Container(
           width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          color: scheme.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: selected ? scheme.primary : scheme.outlineVariant,
-            width: selected ? 2 : 1,
+          height: 44,
+          decoration: BoxDecoration(
+            color: scheme.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? scheme.primary : scheme.outlineVariant,
+              width: selected ? 2 : 1,
+            ),
           ),
-        ),
-        child: Center(child: child),
+          child: Center(child: child),
         ),
       ),
     );
   }
 
   Future<void> _showBackgroundImageSheet(BuildContext context) async {
+    if (AppDialog.useGlass) {
+      final pick = await SettingsChoiceSheet.show<bool>(
+        context,
+        title: '自定义背景',
+        items: const {true: '选择图片', false: '清除背景'},
+      );
+      if (!context.mounted || pick == null) return;
+      if (pick) {
+        await _pickAndCropBackground(context);
+      } else {
+        await AppBackgroundSettings.setBackgroundImagePath(null);
+      }
+      return;
+    }
     await showModalBottomSheet(
       context: context,
       builder: (sheetContext) {
@@ -228,6 +147,7 @@ class _AppAppearanceSettingsPageState extends State<AppAppearanceSettingsPage> {
       showMiniPlayer: false,
     );
     return AppPageScaffold(
+      settingsLayout: true,
       extendBodyBehindAppBar: true,
       appBar: const AppTopBar(
         title: '应用外观',
@@ -238,6 +158,10 @@ class _AppAppearanceSettingsPageState extends State<AppAppearanceSettingsPage> {
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 12, 16, bottomPadding),
         children: [
+          if (!AppLayoutSettings.tvMode.value) ...[
+            const SettingsStyleSection(),
+            const SizedBox(height: 16),
+          ],
           // 平板/TV/Windows 恒用侧边栏大屏布局，不提供底栏模式切换，隐藏整块。
           ValueListenableBuilder<bool>(
             valueListenable: AppLayoutSettings.effectiveTabletModeNotifier,
@@ -249,54 +173,17 @@ class _AppAppearanceSettingsPageState extends State<AppAppearanceSettingsPage> {
                   ValueListenableBuilder<AppNavigationStyle>(
                     valueListenable: AppLayoutSettings.navigationStyle,
                     builder: (context, style, _) {
-                      return Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 14, 12, 16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '导航方式',
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
-                            const SizedBox(height: 10),
-                            SizedBox(
-                              width: double.infinity,
-                              child: SegmentedButton<AppNavigationStyle>(
-                                segments: const [
-                                  ButtonSegment(
-                                    value: AppNavigationStyle.drawer,
-                                    icon: Icon(Icons.menu_open_rounded),
-                                    label: Text('侧边栏'),
-                                  ),
-                                  ButtonSegment(
-                                    value: AppNavigationStyle.bottomBar,
-                                    icon: Icon(Icons.space_dashboard_outlined),
-                                    label: Text('底部导航'),
-                                  ),
-                                ],
-                                selected: {style},
-                                showSelectedIcon: false,
-                                onSelectionChanged: (selection) {
-                                  AppLayoutSettings.setNavigationStyle(
-                                    selection.first,
-                                  );
-                                },
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              style == AppNavigationStyle.bottomBar
-                                  ? '常用入口固定在底部，正在播放的歌曲悬浮在入口上方'
-                                  : '保留当前从左侧菜单访问各页面的方式',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onSurfaceVariant,
-                                  ),
-                            ),
-                          ],
-                        ),
+                      return AppSettingDropdown<AppNavigationStyle>(
+                        title: '导航方式',
+                        subtitle: style == AppNavigationStyle.bottomBar
+                            ? '常用入口固定在底部，正在播放的歌曲悬浮在入口上方'
+                            : '保留当前从左侧菜单访问各页面的方式',
+                        items: const {
+                          AppNavigationStyle.drawer: '侧边栏',
+                          AppNavigationStyle.bottomBar: '底部导航',
+                        },
+                        value: style,
+                        onChanged: AppLayoutSettings.setNavigationStyle,
                       );
                     },
                   ),
@@ -525,12 +412,15 @@ class _AppAppearanceSettingsPageState extends State<AppAppearanceSettingsPage> {
               ValueListenableBuilder<ThemeMode>(
                 valueListenable: AppThemeSettings.themeMode,
                 builder: (context, mode, _) {
-                  return _modeRow(
-                    context,
-                    selected: mode,
-                    onChanged: (value) {
-                      AppThemeSettings.setThemeMode(value);
+                  return AppSettingDropdown<ThemeMode>(
+                    title: '主题模式',
+                    items: const {
+                      ThemeMode.system: '跟随系统',
+                      ThemeMode.light: '浅色',
+                      ThemeMode.dark: '深色',
                     },
+                    value: mode,
+                    onChanged: AppThemeSettings.setThemeMode,
                   );
                 },
               ),
@@ -690,7 +580,7 @@ class _ThemeColorPickerDialogState extends State<_ThemeColorPickerDialog> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final preview = _hsv.toColor();
-    return Dialog(
+    return AppModalDialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: ConstrainedBox(
@@ -769,8 +659,8 @@ class _ThemeColorPickerDialogState extends State<_ThemeColorPickerDialog> {
                                       (key == LogicalKeyboardKey.arrowRight
                                           ? 0.02
                                           : key == LogicalKeyboardKey.arrowLeft
-                                              ? -0.02
-                                              : 0))
+                                          ? -0.02
+                                          : 0))
                                   .clamp(0.0, 1.0)
                                   .toDouble(),
                             )
@@ -779,8 +669,8 @@ class _ThemeColorPickerDialogState extends State<_ThemeColorPickerDialog> {
                                       (key == LogicalKeyboardKey.arrowUp
                                           ? 0.02
                                           : key == LogicalKeyboardKey.arrowDown
-                                              ? -0.02
-                                              : 0))
+                                          ? -0.02
+                                          : 0))
                                   .clamp(0.0, 1.0)
                                   .toDouble(),
                             );
@@ -932,8 +822,8 @@ class _RainbowHueSliderState extends State<_RainbowHueSlider> {
             final delta = key == LogicalKeyboardKey.arrowRight
                 ? 3.0
                 : key == LogicalKeyboardKey.arrowLeft
-                    ? -3.0
-                    : 0.0;
+                ? -3.0
+                : 0.0;
             if (delta == 0) return false;
             _updateValue((displayValue + delta) / 360 * width, width);
             return true;

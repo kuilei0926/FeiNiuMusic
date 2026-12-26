@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/services/feiniu/access_code_service.dart';
 import '../../app/state/settings_fn_state.dart';
+import 'adaptive_surfaces.dart';
 
 /// 安全码输入对话框
 ///
@@ -89,7 +90,7 @@ class _AccessCodeDialogState extends State<AccessCodeDialog> {
     final backgroundColor =
         theme.dialogTheme.backgroundColor ?? theme.colorScheme.surface;
 
-    return AlertDialog(
+    return AppAlertDialog(
       backgroundColor: backgroundColor,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),

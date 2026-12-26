@@ -24,6 +24,7 @@ import '../library/playlists_page.dart';
 import '../player/widgets/player_bottom_panel.dart';
 import '../player/widgets/player_transcode_tag.dart';
 import 'song_edit_page.dart';
+import '../../components/dialog/adaptive_surfaces.dart';
 
 class SongDetailSheet extends StatefulWidget {
   final SongEntity song;
@@ -141,14 +142,8 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
         backgroundColor: Colors.transparent,
         builder: (context) {
           final theme = Theme.of(context);
-          return Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: theme.scaffoldBackgroundColor,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(24),
-              ),
-            ),
+          return AppSheetSurface(
+            color: theme.scaffoldBackgroundColor,
             child: SafeArea(
               top: false,
               child: Padding(
@@ -172,7 +167,8 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
                       final coverId = widget.song.artistCoverIdForName(name);
                       final fallback = CircleAvatar(
                         radius: 22,
-                        backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                        backgroundColor:
+                            theme.colorScheme.surfaceContainerHighest,
                         child: Icon(
                           Icons.person_outline_rounded,
                           color: theme.colorScheme.onSurfaceVariant,
@@ -188,7 +184,8 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
                                   imageUrl: FeiNiuApiClient.instance.coverUrl(
                                     coverId,
                                     size: FeiNiuApiClient.coverRequestSize,
-                                    updatedAt: widget.song.artistUpdatedAtForName(name),
+                                    updatedAt: widget.song
+                                        .artistUpdatedAtForName(name),
                                   ),
                                   httpHeaders:
                                       FeiNiuApiClient.imageAuthHeaders(),
@@ -202,14 +199,13 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
                               ),
                             );
                       return ListTile(
-                        autofocus: AppLayoutSettings.tvMode.value &&
+                        autofocus:
+                            AppLayoutSettings.tvMode.value &&
                             name == names.first,
                         leading: avatar,
                         title: Text(
                           name,
-                          style: TextStyle(
-                            color: theme.colorScheme.onSurface,
-                          ),
+                          style: TextStyle(color: theme.colorScheme.onSurface),
                         ),
                         onTap: () => Navigator.of(context).pop(name),
                       );
@@ -236,10 +232,8 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
     if (guid != null) {
       nav.push(
         MaterialPageRoute(
-          builder: (_) => ArtistDetailPage(
-            artistName: selectedName!,
-            artistGuid: guid,
-          ),
+          builder: (_) =>
+              ArtistDetailPage(artistName: selectedName!, artistGuid: guid),
         ),
       );
     }
@@ -267,9 +261,7 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
       final navigator = Navigator.of(context);
       navigator.pop();
       await navigator.push(
-        MaterialPageRoute(
-          builder: (_) => FoldersPage(initialPath: folderPath),
-        ),
+        MaterialPageRoute(builder: (_) => FoldersPage(initialPath: folderPath)),
       );
     } catch (error) {
       if (!mounted) return;
@@ -307,17 +299,17 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
 
     setState(() => _deleting = true);
     try {
-      final deleteFiles =
-          operation == _SongDeleteOperation.removeAndDeleteFile;
-      await FeiNiuTrackService.instance.deleteTracks(
-        [widget.song.id],
-        deleteFiles: deleteFiles,
-      );
+      final deleteFiles = operation == _SongDeleteOperation.removeAndDeleteFile;
+      await FeiNiuTrackService.instance.deleteTracks([
+        widget.song.id,
+      ], deleteFiles: deleteFiles);
       try {
         await PlayerService.instance.removeSongsById([widget.song.id]);
       } catch (error) {
         if (kDebugMode) {
-          debugPrint('[SongDetailSheet] remove deleted song from queue: $error');
+          debugPrint(
+            '[SongDetailSheet] remove deleted song from queue: $error',
+          );
         }
       }
       if (!mounted) return;
@@ -328,10 +320,7 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
         widget.onUpdated?.call(widget.song);
       }
       if (!mounted) return;
-      AppToast.show(
-        context,
-        deleteFiles ? '已删除音乐和文件' : '已从音乐库移除',
-      );
+      AppToast.show(context, deleteFiles ? '已删除音乐和文件' : '已从音乐库移除');
       Navigator.of(context).pop();
     } catch (error) {
       if (!mounted) return;
@@ -358,12 +347,8 @@ class _SongDetailSheetState extends State<SongDetailSheet> {
     final primaryArtist = song.artistDisplayName;
     final canOpenAlbum = song.albumGuid != null;
 
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+    return AppSheetSurface(
+      color: cardColor,
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
@@ -672,7 +657,7 @@ class _AppVolumeControl extends StatelessWidget {
                       ),
                     ),
                     Expanded(
-                      child: Slider(
+                      child: AppOverlaySlider(
                         value: volume,
                         min: 0,
                         max: 1,
@@ -764,7 +749,7 @@ class _PlaybackSpeedControl extends StatelessWidget {
                       ),
                     ),
                     Expanded(
-                      child: Slider(
+                      child: AppOverlaySlider(
                         value: persisted,
                         min: AppPlaybackSpeedSettings.minSpeed,
                         max: AppPlaybackSpeedSettings.maxSpeed,
@@ -893,12 +878,8 @@ class _DecoderPickerSheet extends StatelessWidget {
       );
     }
 
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+    return AppSheetSurface(
+      color: cardColor,
       child: SafeArea(
         top: false,
         child: Column(
@@ -1006,12 +987,8 @@ class _TranscodeFormatPickerSheet extends StatelessWidget {
       );
     }
 
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+    return AppSheetSurface(
+      color: cardColor,
       child: SafeArea(
         top: false,
         child: Column(
@@ -1079,12 +1056,8 @@ class _SongDeleteSheet extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final cardColor = theme.scaffoldBackgroundColor;
 
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+    return AppSheetSurface(
+      color: cardColor,
       child: SafeArea(
         top: false,
         child: Column(
@@ -1133,9 +1106,8 @@ class _SongDeleteSheet extends StatelessWidget {
               leading: const Icon(Icons.library_music_outlined),
               title: '仅从音乐库移除',
               subtitle: '保留 NAS 上的音频文件',
-              onTap: () => Navigator.of(
-                context,
-              ).pop(_SongDeleteOperation.removeOnly),
+              onTap: () =>
+                  Navigator.of(context).pop(_SongDeleteOperation.removeOnly),
             ),
             AppListTile(
               leading: Icon(

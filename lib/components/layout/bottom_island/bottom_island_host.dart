@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart' as mx;
+
+import '../../../app/state/settings_style.dart';
+import '../../../components/layout/base/miuix_settings_layout.dart';
 
 import '../../../app/router/app_router.dart';
 import '../../../app/services/player_service.dart';
@@ -21,6 +25,7 @@ BottomIslandLayout resolveBottomIslandLayout(
   bool visible = true,
   bool keepVisibleWithKeyboard = false,
 }) => BottomIslandLayout.resolve(
+  glassNavigation: SettingsStyle.enabled && SettingsStyle.options.value.contains(StyleOption.navigation) && !AppLayoutSettings.tvMode.value,
   width: MediaQuery.sizeOf(context).width,
   textScale: MediaQuery.textScalerOf(context).scale(14) / 14,
   bottomInset: MediaQuery.paddingOf(context).bottom,
@@ -118,6 +123,7 @@ class _BottomIslandHostState extends State<BottomIslandHost> {
     listenable: Listenable.merge([
       AppLayoutSettings.effectiveTabletModeNotifier,
       primaryNavigationIndex,
+      SettingsStyle.options,
     ]),
     builder: (context, _) {
       final player = PlayerService.instance;
@@ -271,20 +277,55 @@ class BottomIslandView extends StatelessWidget {
                   if (hasNav)
                     SizedBox(
                       height: layout.navigationHeight,
-                      child: Row(
-                        children: [
-                          for (final index in layout.navigationIndices)
-                            Expanded(
-                              child: _Tab(
-                                index: index,
-                                selected: index == selectedIndex,
-                                onTap: onSelected == null
-                                    ? null
-                                    : () => onSelected!(index),
+                      child:
+                          SettingsStyle.enabled &&
+                              SettingsStyle.options.value.contains(
+                                StyleOption.navigation,
+                              ) &&
+                              !AppLayoutSettings.tvMode.value &&
+                              layout.navigationIndices.contains(selectedIndex)
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
                               ),
+                              child: mx.MiuixTheme(
+                                data: settingsTheme(context),
+                                child: mx.MiuixGlassNavigationBar(
+                                  height: layout.navigationHeight,
+                                  items: [
+                                    for (final index
+                                        in layout.navigationIndices)
+                                      mx.MiuixGlassNavigationItem(
+                                        label: primaryNavigationLabels[index],
+                                        icon: Icon(
+                                          index == selectedIndex
+                                              ? primaryNavigationIcons[index]
+                                              : _outlinedNavigationIcons[index],
+                                        ),
+                                      ),
+                                  ],
+                                  selectedIndex: layout.navigationIndices
+                                      .indexOf(selectedIndex),
+                                  onSelect: (i) => onSelected?.call(
+                                    layout.navigationIndices[i],
+                                  ),
+                                ),
+                              ),
+                            )
+                          : Row(
+                              children: [
+                                for (final index in layout.navigationIndices)
+                                  Expanded(
+                                    child: _Tab(
+                                      index: index,
+                                      selected: index == selectedIndex,
+                                      onTap: onSelected == null
+                                          ? null
+                                          : () => onSelected!(index),
+                                    ),
+                                  ),
+                              ],
                             ),
-                        ],
-                      ),
                     ),
                 ],
               ),
@@ -375,58 +416,58 @@ class _MiniPlayer extends StatelessWidget {
         children: [
           Semantics(
             onLongPressHint: '播放队列',
-          child: InkWell(
-            key: const ValueKey('island-open-player'),
-            splashFactory: NoSplash.splashFactory,
-            highlightColor: tokens.textPrimary.withValues(alpha: 0.05),
-            onTap: null,
-            onLongPress: enabled ? onQueue : null,
-            child: Padding(
-              padding: const EdgeInsets.only(left: AppSpace.page, right: 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: MiniPlayerInfo(
-                      song: song,
-                      enableSwipe: true,
-                      player: player ?? PlayerService.instance,
-                      onOpenPlayer: enabled ? (onOpen ?? () {}) : () {},
-                      titleOverride: song == null
-                          ? '未在播放'
-                          : song.artistDisplayName.trim().isEmpty
-                          ? song.title
-                          : '${song.title} - ${song.artistDisplayName.trim()}',
-                      artworkGap: AppSpace.sm,
-                      artwork: _PlayingBuilder(
-                        player: player,
-                        fixed: playing,
-                        builder: (context, isPlaying, _) => SleeveArtwork(
-                          size: size,
-                          playing: enabled && isPlaying,
-                          borderRadius: radius,
-                          tint: coverColor,
-                          cover: cover,
+            child: InkWell(
+              key: const ValueKey('island-open-player'),
+              splashFactory: NoSplash.splashFactory,
+              highlightColor: tokens.textPrimary.withValues(alpha: 0.05),
+              onTap: null,
+              onLongPress: enabled ? onQueue : null,
+              child: Padding(
+                padding: const EdgeInsets.only(left: AppSpace.page, right: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: MiniPlayerInfo(
+                        song: song,
+                        enableSwipe: true,
+                        player: player ?? PlayerService.instance,
+                        onOpenPlayer: enabled ? (onOpen ?? () {}) : () {},
+                        titleOverride: song == null
+                            ? '未在播放'
+                            : song.artistDisplayName.trim().isEmpty
+                            ? song.title
+                            : '${song.title} - ${song.artistDisplayName.trim()}',
+                        artworkGap: AppSpace.sm,
+                        artwork: _PlayingBuilder(
+                          player: player,
+                          fixed: playing,
+                          builder: (context, isPlaying, _) => SleeveArtwork(
+                            size: size,
+                            playing: enabled && isPlaying,
+                            borderRadius: radius,
+                            tint: coverColor,
+                            cover: cover,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  _PlayPauseButton(
-                    player: player,
-                    fixed: playing,
-                    onPressed: enabled ? onPlay : null,
-                  ),
-                  _ControlButton(
-                    key: const ValueKey('island-next'),
-                    tooltip: '下一首',
-                    onPressed: enabled ? onNext : null,
-                    child: const Icon(Icons.fast_forward_rounded, size: 26),
-                  ),
-                ],
+                    _PlayPauseButton(
+                      player: player,
+                      fixed: playing,
+                      onPressed: enabled ? onPlay : null,
+                    ),
+                    _ControlButton(
+                      key: const ValueKey('island-next'),
+                      tooltip: '下一首',
+                      onPressed: enabled ? onNext : null,
+                      child: const Icon(Icons.fast_forward_rounded, size: 26),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        // 时间线：内容与底栏的分界，同时是进度，两端对齐页面边距。
+          // 时间线：内容与底栏的分界，同时是进度，两端对齐页面边距。
           if (enabled)
             Positioned(
               left: AppSpace.page,

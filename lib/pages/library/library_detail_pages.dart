@@ -21,6 +21,8 @@ import '../../components/player/sleeve_artwork.dart';
 import '../songs/song_detail_sheet.dart';
 import 'artist_album_edit_page.dart';
 import 'library_metadata.dart';
+import '../../components/dialog/adaptive_surfaces.dart';
+import '../../components/dialog/overlay_choices.dart';
 
 List<String> splitArtists(String raw) {
   final text = raw.trim();
@@ -819,7 +821,7 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
-                Slider(
+                AppOverlaySlider(
                   value: value.toDouble(),
                   min: 0,
                   max: AlbumPlaybackSkipSettings.maxSeconds.toDouble(),
@@ -831,7 +833,7 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
             );
           }
 
-          return SafeArea(
+          return AppSheetSafeArea(scrollable: true,
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 20,
@@ -840,7 +842,7 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
                 16 + MediaQuery.viewInsetsOf(context).bottom,
               ),
               child: Material(
-                color: Theme.of(context).colorScheme.surface,
+                color: useGlassOverlays ? Colors.transparent : Theme.of(context).colorScheme.surface,
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
                 child: Padding(
                   padding: const EdgeInsets.all(20),
@@ -873,7 +875,7 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
                       const SizedBox(height: 18),
                       SizedBox(
                         width: double.infinity,
-                        child: FilledButton(
+                        child: AppOverlayButton(
                           onPressed: () async {
                             await AlbumPlaybackSkipSettings.set(
                               albumGuid,
@@ -935,7 +937,7 @@ class _AlbumDetailPageState extends State<AlbumDetailPage>
           },
           extra: Watch.builder(
             builder: (context) {
-              return SwitchListTile(
+              return OverlaySwitch(
                 title: const Text('显示专辑封面'),
                 subtitle: const Text('关闭时显示歌曲序号'),
                 secondary: const Icon(Icons.image_outlined),

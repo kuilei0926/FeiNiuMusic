@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../app/state/settings_state.dart';
 import '../../components/index.dart';
+import '../../components/dialog/adaptive_surfaces.dart';
+import '../../components/dialog/overlay_choices.dart';
 
 class VolumeSettingsPage extends StatefulWidget {
   const VolumeSettingsPage({super.key});
@@ -23,6 +25,7 @@ class _VolumeSettingsPageState extends State<VolumeSettingsPage> {
     final bottomPadding =
         AppPageScaffold.scrollableBottomPadding(context, showMiniPlayer: false);
     return AppPageScaffold(
+      settingsLayout: true,
       extendBodyBehindAppBar: true,
       appBar: const AppTopBar(
         title: '音量设置',
@@ -161,7 +164,7 @@ class _VolumeSettingsPageState extends State<VolumeSettingsPage> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (ctx, setSheetState) {
-            return SafeArea(
+            return AppSheetSafeArea(scrollable: true,
               child: Padding(
                 padding: EdgeInsets.fromLTRB(
                   16,
@@ -217,14 +220,14 @@ class _VolumeSettingsPageState extends State<VolumeSettingsPage> {
                     Row(
                       children: [
                         Expanded(
-                          child: OutlinedButton(
+                          child: AppOverlayButton(primary: false,
                             onPressed: () => Navigator.pop(ctx),
                             child: const Text('取消'),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: FilledButton(
+                          child: AppOverlayButton(
                             onPressed: () async {
                               if (startMin == endMin) {
                                 AppToast.show(context, '开始与结束时间不能相同');
@@ -277,10 +280,7 @@ class _VolumeSettingsPageState extends State<VolumeSettingsPage> {
         const Spacer(),
         TextButton.icon(
           onPressed: () async {
-            final picked = await showTimePicker(
-              context: context,
-              initialTime: time,
-            );
+            final picked = await showScheduleTimePicker(context, time);
             if (picked != null) onChanged(picked.hour * 60 + picked.minute);
           },
           icon: const Icon(Icons.access_time_rounded, size: 18),
@@ -294,7 +294,10 @@ class _VolumeSettingsPageState extends State<VolumeSettingsPage> {
     BuildContext context,
     VolumeSchedulePeriod p,
   ) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = AppDialog.useGlass
+        ? await AppDialog.showConfirm(context, title: '删除时间段',
+            content: '确定删除 ${_fmtRange(p)} 的时间段吗？', isDestructive: true)
+        : await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('删除时间段'),

@@ -90,6 +90,7 @@ class _WebDavFolderPickerPageState extends State<WebDavFolderPickerPage> {
         AppPageScaffold.scrollableBottomPadding(context, showMiniPlayer: false);
 
     return AppPageScaffold(
+      settingsLayout: true,
       extendBodyBehindAppBar: true,
       appBar: AppTopBar(
         title: '选择备份目录',

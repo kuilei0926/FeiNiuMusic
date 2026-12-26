@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart' as mx;
+import '../../app/state/settings_style.dart';
+import '../../components/common/app_primary_button.dart';
+import '../../components/layout/base/miuix_settings_layout.dart';
 
 import '../../app/state/settings_state.dart';
 import '../../components/common/setting_widgets.dart';
@@ -72,7 +76,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
     final isLast = _currentPage == _totalPages - 1;
     // 首次引导必须滑到末页点「开始使用」才算完成（无跳过入口）；
     // 中途按系统返回键退出 App 时不写完成标记，下次启动仍会重新弹出引导页。
-    return AppBackground(
+    final page = AppBackground(
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(
@@ -94,6 +98,17 @@ class _OnboardingPageState extends State<OnboardingPage> {
           isLast: isLast,
           onNext: isLast ? () => _finish() : _goNext,
         ),
+      ),
+    );
+    if (!SettingsStyle.enabled ||
+        !SettingsStyle.options.value.contains(StyleOption.pages) ||
+        AppLayoutSettings.tvMode.value)
+      return page;
+    return mx.MiuixTheme(
+      data: settingsTheme(context),
+      child: SettingsScope(
+        options: SettingsStyle.options.value,
+        child: MiuixActionTheme(child: page),
       ),
     );
   }
@@ -144,7 +159,7 @@ class _BottomBar extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               height: 48,
-              child: FilledButton(
+              child: AppPrimaryButton(
                 onPressed: onNext,
                 style: FilledButton.styleFrom(
                   shape: RoundedRectangleBorder(
@@ -263,90 +278,6 @@ class _WelcomePage extends StatelessWidget {
   }
 }
 
-/// 主题模式三选卡片（样式对齐设置页的 _modeTile/_modeRow）。
-class _ThemeModeSelector extends StatelessWidget {
-  final ThemeMode selected;
-  final ValueChanged<ThemeMode> onChanged;
-
-  const _ThemeModeSelector({required this.selected, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        _modeTile(
-          context,
-          icon: Icons.phone_android,
-          label: '跟随系统',
-          selected: selected == ThemeMode.system,
-          onTap: () => onChanged(ThemeMode.system),
-        ),
-        const SizedBox(width: 10),
-        _modeTile(
-          context,
-          icon: Icons.light_mode_outlined,
-          label: '浅色',
-          selected: selected == ThemeMode.light,
-          onTap: () => onChanged(ThemeMode.light),
-        ),
-        const SizedBox(width: 10),
-        _modeTile(
-          context,
-          icon: Icons.dark_mode_outlined,
-          label: '深色',
-          selected: selected == ThemeMode.dark,
-          onTap: () => onChanged(ThemeMode.dark),
-        ),
-      ],
-    );
-  }
-}
-
-Widget _modeTile(
-  BuildContext context, {
-  required IconData icon,
-  required String label,
-  required bool selected,
-  VoidCallback? onTap,
-}) {
-  final scheme = Theme.of(context).colorScheme;
-  final isDark = Theme.of(context).brightness == Brightness.dark;
-  final borderColor = selected
-      ? scheme.primary
-      : (isDark ? Colors.white12 : Colors.black12);
-  final iconColor = selected
-      ? scheme.primary
-      : (isDark ? Colors.white70 : Colors.black54);
-  final textColor = selected
-      ? scheme.primary
-      : (isDark ? Colors.white70 : Colors.black87);
-  final background = selected
-      ? scheme.primary.withAlpha(31)
-      : Colors.transparent;
-  return Expanded(
-    child: InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: borderColor),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: iconColor, size: 22),
-            const SizedBox(height: 6),
-            Text(label, style: TextStyle(fontSize: 12, color: textColor)),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
 /// 页2：应用外观 —— 主题模式 + 主题强调色 + 导航方式。
 class _AppearancePage extends StatelessWidget {
   const _AppearancePage();
@@ -363,9 +294,15 @@ class _AppearancePage extends StatelessWidget {
         ),
         ValueListenableBuilder<ThemeMode>(
           valueListenable: AppThemeSettings.themeMode,
-          builder: (context, mode, _) => _ThemeModeSelector(
-            selected: mode,
-            onChanged: (value) => AppThemeSettings.setThemeMode(value),
+          builder: (context, mode, _) => AppSettingDropdown<ThemeMode>(
+            title: '主题模式',
+            items: const {
+              ThemeMode.system: '跟随系统',
+              ThemeMode.light: '浅色',
+              ThemeMode.dark: '深色',
+            },
+            value: mode,
+            onChanged: AppThemeSettings.setThemeMode,
           ),
         ),
         const SizedBox(height: 24),
@@ -381,11 +318,16 @@ class _AppearancePage extends StatelessWidget {
             if (effectiveTabletMode) return const SizedBox.shrink();
             return ValueListenableBuilder<AppNavigationStyle>(
               valueListenable: AppLayoutSettings.navigationStyle,
-              builder: (context, style, _) => _NavigationStyleSelector(
-                selected: style,
-                onChanged: (value) =>
-                    AppLayoutSettings.setNavigationStyle(value),
-              ),
+              builder: (context, style, _) =>
+                  AppSettingDropdown<AppNavigationStyle>(
+                    title: '导航方式',
+                    items: const {
+                      AppNavigationStyle.drawer: '侧边栏',
+                      AppNavigationStyle.bottomBar: '底部导航',
+                    },
+                    value: style,
+                    onChanged: AppLayoutSettings.setNavigationStyle,
+                  ),
             );
           },
         ),
@@ -481,107 +423,6 @@ class _SeedColorPalette extends StatelessWidget {
   }
 }
 
-/// 导航方式二选卡片。
-class _NavigationStyleSelector extends StatelessWidget {
-  final AppNavigationStyle selected;
-  final ValueChanged<AppNavigationStyle> onChanged;
-
-  const _NavigationStyleSelector({
-    required this.selected,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Text(
-            '导航方式',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        Row(
-          children: [
-            Expanded(
-              child: _navTile(
-                context,
-                icon: Icons.menu_open_rounded,
-                label: '侧边栏',
-                selected: selected == AppNavigationStyle.drawer,
-                onTap: () => onChanged(AppNavigationStyle.drawer),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _navTile(
-                context,
-                icon: Icons.space_dashboard_outlined,
-                label: '底部导航',
-                selected: selected == AppNavigationStyle.bottomBar,
-                onTap: () => onChanged(AppNavigationStyle.bottomBar),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-Widget _navTile(
-  BuildContext context, {
-  required IconData icon,
-  required String label,
-  required bool selected,
-  VoidCallback? onTap,
-}) {
-  final scheme = Theme.of(context).colorScheme;
-  final borderColor = selected
-      ? scheme.primary
-      : (Theme.of(context).brightness == Brightness.dark
-            ? Colors.white12
-            : Colors.black12);
-  return InkWell(
-    borderRadius: BorderRadius.circular(14),
-    onTap: onTap,
-    child: Container(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      decoration: BoxDecoration(
-        color: selected ? scheme.primary.withAlpha(31) : Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: borderColor),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: 24,
-            color: selected ? scheme.primary : scheme.onSurfaceVariant,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: selected ? scheme.primary : scheme.onSurface,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
 /// 页3：播放器外观 —— 播放器样式 + 圆形封面。
 class _PlayerAppearancePage extends StatelessWidget {
   const _PlayerAppearancePage();
@@ -608,7 +449,6 @@ class _PlayerAppearancePage extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 24),
-
       ],
     );
   }

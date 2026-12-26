@@ -9,6 +9,7 @@ import '../../pages/library/playlists_page.dart' show showAddToPlaylistDialog;
 import '../../app/router/app_router.dart';
 import '../feedback/app_toast.dart';
 import 'multi_select_bottom_bar.dart';
+import '../dialog/adaptive_surfaces.dart';
 /// 全局多选活动计数：当前有多少个页面处于多选状态。
 ///
 /// 平板/TV/Windows 布局的迷你播放器由 [TabletLayoutHost] 统一渲染，不感知
@@ -203,7 +204,7 @@ mixin SongMultiSelectMixin<T extends StatefulWidget>
     // 进入前弹窗确认，避免误操作大规模改动曲库。
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => AppAlertDialog(
         icon: const Icon(Icons.warning_amber_rounded),
         title: const Text('批量匹配警告'),
         content: const Text(

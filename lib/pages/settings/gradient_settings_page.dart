@@ -61,6 +61,7 @@ class _GradientSettingsPageState extends State<GradientSettingsPage>
 
     final coverColor = _coverColor;
     return AppPageScaffold(
+      settingsLayout: true,
       extendBodyBehindAppBar: true,
       appBar: const AppTopBar(
         title: '流光设置',

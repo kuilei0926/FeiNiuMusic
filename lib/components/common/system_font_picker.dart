@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/services/system_font_service.dart';
+import '../dialog/adaptive_surfaces.dart';
 
 /// Searchable system-font selector with a manual family-name fallback.
 class SystemFontPicker extends StatefulWidget {
@@ -165,7 +166,7 @@ class _SystemFontDialogState extends State<_SystemFontDialog> {
         : widget.families
               .where((family) => family.toLowerCase().contains(query))
               .toList();
-    return AlertDialog(
+    return AppAlertDialog(
       title: const Text('选择字体'),
       content: SizedBox(
         width: 460,

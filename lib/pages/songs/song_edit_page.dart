@@ -8,9 +8,11 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
+import 'package:flutter_miuix/miuix.dart' as mx;
 import 'package:image_cropper/image_cropper.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../components/common/app_primary_button.dart';
 import '../../app/utils/image_crop_helper.dart';
 import '../../app/services/feiniu/api_client.dart';
 import '../../app/services/feiniu/api_models.dart';
@@ -26,6 +28,7 @@ import '../../app/state/settings_layout_state.dart';
 import '../../app/router/app_router.dart';
 import '../../components/index.dart';
 import '../../components/focus/tv_focusable.dart';
+import '../../components/dialog/adaptive_surfaces.dart';
 
 /// 歌曲信息编辑页。
 ///
@@ -770,7 +773,7 @@ class _SongEditPageState extends State<SongEditPage> {
                       const SizedBox(height: 24),
                       SizedBox(
                         height: 48,
-                        child: FilledButton.icon(
+                        child: AppPrimaryButton.icon(
                           onPressed: _saving ? null : _save,
                           icon: _saving
                               ? const SizedBox(
@@ -1177,7 +1180,9 @@ class _SongEditPageState extends State<SongEditPage> {
               const Spacer(),
               if (_canEditLyrics)
                 TextButton.icon(
-                  onPressed: _lyricsLoading || _lyricsSaving ? null : _importLyrics,
+                  onPressed: _lyricsLoading || _lyricsSaving
+                      ? null
+                      : _importLyrics,
                   icon: const Icon(Icons.file_open_outlined, size: 18),
                   label: const Text('导入 LRC'),
                 ),
@@ -1281,7 +1286,8 @@ class _SongEditPageState extends State<SongEditPage> {
       if (result == null || result.files.isEmpty || !mounted) return;
 
       final file = result.files.single;
-      final bytes = file.bytes ??
+      final bytes =
+          file.bytes ??
           (file.path != null ? await File(file.path!).readAsBytes() : null);
       if (bytes == null || bytes.isEmpty) {
         AppToast.show(context, '无法读取所选 LRC 文件', type: ToastType.error);
@@ -1307,7 +1313,11 @@ class _SongEditPageState extends State<SongEditPage> {
       AppToast.show(context, '已导入 ' + file.name + '，点击保存后生效');
     } on FormatException {
       if (mounted) {
-        AppToast.show(context, 'LRC 文件编码不受支持，请使用 UTF-8 编码', type: ToastType.error);
+        AppToast.show(
+          context,
+          'LRC 文件编码不受支持，请使用 UTF-8 编码',
+          type: ToastType.error,
+        );
       }
     } catch (e) {
       debugPrint('[SongEditPage] import lyrics error: $e');
@@ -1501,21 +1511,21 @@ class _SongEditPageState extends State<SongEditPage> {
                 });
               },
               child: Container(
-              width: 18,
-              height: 18,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: theme.colorScheme.onSurfaceVariant.withValues(
-                    alpha: 0.4,
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: theme.colorScheme.onSurfaceVariant.withValues(
+                      alpha: 0.4,
+                    ),
                   ),
                 ),
-              ),
-              child: Icon(
-                Icons.close_rounded,
-                size: 12,
-                color: theme.colorScheme.onSurfaceVariant,
+                child: Icon(
+                  Icons.close_rounded,
+                  size: 12,
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
             ),
@@ -1653,7 +1663,7 @@ class _ArtistPickerSheetState extends State<_ArtistPickerSheet> {
     final controller = TextEditingController();
     final created = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => AppAlertDialog(
         title: const Text('新增歌手'),
         content: TextField(
           controller: controller,
@@ -1717,12 +1727,11 @@ class _ArtistPickerSheetState extends State<_ArtistPickerSheet> {
               .where((a) => a.name.toLowerCase().contains(_query.toLowerCase()))
               .toList();
 
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.7,
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+    return AppSheetSurface(
+      constraints: BoxConstraints.tightFor(
+        height: MediaQuery.sizeOf(context).height * 0.7,
       ),
+      color: theme.scaffoldBackgroundColor,
       child: Column(
         children: [
           Center(
@@ -1832,7 +1841,7 @@ class _ArtistPickerSheetState extends State<_ArtistPickerSheet> {
             child: SizedBox(
               height: 48,
               width: double.infinity,
-              child: FilledButton(
+              child: AppPrimaryButton(
                 onPressed: () {
                   final chosen = _all
                       .where((a) => _selected.contains(a.guid))
@@ -1883,8 +1892,10 @@ class _ArtistAvatarWidget extends StatelessWidget {
           fadeInDuration: Duration.zero,
           fadeOutDuration: Duration.zero,
           useOldImageOnUrlChange: true,
-          placeholder: (_, _) => CircleAvatar(radius: radius, child: Text(initial)),
-          errorWidget: (_, _, _) => CircleAvatar(radius: radius, child: Text(initial)),
+          placeholder: (_, _) =>
+              CircleAvatar(radius: radius, child: Text(initial)),
+          errorWidget: (_, _, _) =>
+              CircleAvatar(radius: radius, child: Text(initial)),
         ),
       );
     }
@@ -1939,12 +1950,11 @@ class _GenrePickerSheetState extends State<_GenrePickerSheet> {
               .where((g) => g.name.toLowerCase().contains(_query.toLowerCase()))
               .toList();
 
-    return Container(
-      height: MediaQuery.of(context).size.height * 0.6,
-      decoration: BoxDecoration(
-        color: theme.scaffoldBackgroundColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+    return AppSheetSurface(
+      constraints: BoxConstraints.tightFor(
+        height: MediaQuery.sizeOf(context).height * 0.6,
       ),
+      color: theme.scaffoldBackgroundColor,
       child: Column(
         children: [
           Center(
@@ -2042,7 +2052,7 @@ class _GenrePickerSheetState extends State<_GenrePickerSheet> {
             child: SizedBox(
               height: 48,
               width: double.infinity,
-              child: FilledButton(
+              child: AppPrimaryButton(
                 onPressed: () {
                   final chosen = _all
                       .where((g) => _selected.contains(g.guid))
@@ -2232,7 +2242,7 @@ class _MatchCandidateSheetState extends State<_MatchCandidateSheet> {
                 ),
               ),
               // 多源 tag 切换：第一项「综合」，后续每源一个
-              _buildSourceTabs(theme),
+              _buildSourcePicker(),
               const Divider(height: 1),
               Expanded(
                 child: _activeList().isEmpty
@@ -2253,46 +2263,19 @@ class _MatchCandidateSheetState extends State<_MatchCandidateSheet> {
     );
   }
 
-  /// 顶部源切换 tag 栏：综合 + 各数据源。
-  Widget _buildSourceTabs(ThemeData theme) {
-    final tabs = <Widget>[
-      Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 4, 8),
-        child: _sourceChip(theme, 0, '综合'),
-      ),
-    ];
-    for (var i = 0; i < _grouped.groups.length; i++) {
-      final group = _grouped.groups[i];
-      if (group.results.isEmpty) continue;
-      tabs.add(
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-          child: _sourceChip(theme, i + 1, group.pluginName),
-        ),
-      );
-    }
-    return SizedBox(
-      height: 40,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.only(right: 16),
-        children: tabs,
-      ),
-    );
-  }
-
-  Widget _sourceChip(ThemeData theme, int index, String label) {
-    final selected = _activeTab == index;
-    return ChoiceChip(
-      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-      selected: selected,
-      onSelected: (_) => setState(() => _activeTab = index),
-      labelStyle: theme.textTheme.bodySmall?.copyWith(
-        fontSize: 12,
-        fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-      ),
-      visualDensity: VisualDensity.compact,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+  Widget _buildSourcePicker() {
+    final groups = _grouped.groups;
+    return AppSettingDropdown<int>(
+      title: '匹配来源',
+      items: {
+        0: '综合',
+        for (var i = 0; i < groups.length; i++)
+          if (groups[i].results.isNotEmpty) i + 1: groups[i].pluginName,
+      },
+      value: _activeTab,
+      onChanged: (i) {
+        if (identical(groups, _grouped.groups)) setState(() => _activeTab = i);
+      },
     );
   }
 
@@ -2388,8 +2371,14 @@ class _MatchCandidateSheetState extends State<_MatchCandidateSheet> {
         fit: BoxFit.cover,
         fadeInDuration: Duration.zero,
         fadeOutDuration: Duration.zero,
-        placeholder: (_, _) => const CircleAvatar(radius: 22, child: Icon(Icons.music_note_rounded, size: 22)),
-        errorWidget: (_, _, _) => const CircleAvatar(radius: 22, child: Icon(Icons.music_note_rounded, size: 22)),
+        placeholder: (_, _) => const CircleAvatar(
+          radius: 22,
+          child: Icon(Icons.music_note_rounded, size: 22),
+        ),
+        errorWidget: (_, _, _) => const CircleAvatar(
+          radius: 22,
+          child: Icon(Icons.music_note_rounded, size: 22),
+        ),
       ),
     );
   }
@@ -2617,11 +2606,20 @@ class _MatchApplySheetState extends State<_MatchApplySheet> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text('全选', style: theme.textTheme.bodyMedium),
-                      Checkbox(
-                        value: _allEnabledSelected,
-                        tristate: true,
-                        onChanged: (v) => _toggleAll(v ?? false),
-                      ),
+                      if (useGlassOverlays)
+                        Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: mx.MiuixCheckbox(
+                            value: _allEnabledSelected,
+                            onChanged: (v) => _toggleAll(v ?? false),
+                          ),
+                        )
+                      else
+                        Checkbox(
+                          value: _allEnabledSelected,
+                          tristate: true,
+                          onChanged: (v) => _toggleAll(v ?? false),
+                        ),
                     ],
                   ),
                 ),
@@ -2710,7 +2708,7 @@ class _MatchApplySheetState extends State<_MatchApplySheet> {
                 child: SizedBox(
                   width: double.infinity,
                   height: 48,
-                  child: FilledButton(
+                  child: AppPrimaryButton(
                     onPressed: _selected.isEmpty
                         ? null
                         : () => Navigator.of(context).pop(_selected),
@@ -2729,6 +2727,36 @@ class _MatchApplySheetState extends State<_MatchApplySheet> {
   ///
   /// [note] 为状态说明（如「未连接到增强插件」）：显示在行尾但不参与
   /// 「变更」对比（不显示箭头、不视为待应用的新值）。
+  Widget _matchCheckboxTile({
+    required bool value,
+    required bool enabled,
+    required Widget title,
+    required Widget subtitle,
+    required ValueChanged<bool?>? onChanged,
+  }) {
+    if (!useGlassOverlays)
+      return CheckboxListTile(
+        value: value,
+        enabled: enabled,
+        title: title,
+        subtitle: subtitle,
+        onChanged: onChanged,
+      );
+    return MergeSemantics(
+      child: ListTile(
+        enabled: enabled,
+        title: title,
+        subtitle: subtitle,
+        trailing: mx.MiuixCheckbox(
+          value: value,
+          enabled: enabled,
+          onChanged: onChanged,
+        ),
+        onTap: onChanged == null ? null : () => onChanged(!value),
+      ),
+    );
+  }
+
   Widget _fieldTile(
     BuildContext context,
     MatchField field,
@@ -2743,7 +2771,7 @@ class _MatchApplySheetState extends State<_MatchApplySheet> {
         note == null &&
         oldValue.trim() != newValue.trim() &&
         newValue.isNotEmpty;
-    return CheckboxListTile(
+    return _matchCheckboxTile(
       value: _selected.contains(field),
       enabled: enabled,
       title: Text(label),
@@ -2832,7 +2860,7 @@ class _MatchApplySheetState extends State<_MatchApplySheet> {
         hasCover &&
         (oldCover == null || oldCover.isEmpty || oldCover != newCover);
 
-    return CheckboxListTile(
+    return _matchCheckboxTile(
       value: selected,
       enabled: hasCover,
       title: Text('封面', style: theme.textTheme.titleSmall),

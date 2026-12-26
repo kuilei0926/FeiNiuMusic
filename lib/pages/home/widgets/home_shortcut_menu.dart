@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart' as mx;
+
+import '../../../app/state/settings_style.dart';
+import '../../../components/layout/base/miuix_settings_layout.dart';
 
 import '../../../app/state/settings_layout_state.dart';
 import '../../../app/theme/app_tokens.dart';
@@ -50,6 +54,38 @@ class HomeShortcutMenu extends StatelessWidget {
         ],
       );
     }
+    final scope = SettingsScope.of(context);
+    if (scope != null) {
+      final colors = mx.MiuixTheme.of(context).colors;
+      return mx.MiuixCard(
+        child: Row(
+          children: [
+            for (final item in items)
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  child: InkWell(
+                    onTap: item.onTap,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (scope.has(StyleOption.icons)) ...[
+                            Icon(item.icon, color: colors.primary, size: 26),
+                            const SizedBox(height: 6),
+                          ],
+                          mx.MiuixText(item.label),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
     return Wrap(
       spacing: AppSpace.xs,
       runSpacing: AppSpace.xs,
@@ -84,28 +120,28 @@ class _ShortcutPill extends StatelessWidget {
         child: InkWell(
           onTap: item.onTap,
           child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: 14 * scale,
-            vertical: 10 * scale,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(item.icon, size: 18 * scale, color: tokens.textSecondary),
-              SizedBox(width: 6 * scale),
-              Text(
-                item.label,
-                maxLines: 1,
-                style: AppType.subhead.copyWith(
-                  fontSize: AppType.subhead.fontSize! * scale,
-                  fontWeight: FontWeight.w500,
-                  color: tokens.textPrimary,
+            padding: EdgeInsets.symmetric(
+              horizontal: 14 * scale,
+              vertical: 10 * scale,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(item.icon, size: 18 * scale, color: tokens.textSecondary),
+                SizedBox(width: 6 * scale),
+                Text(
+                  item.label,
+                  maxLines: 1,
+                  style: AppType.subhead.copyWith(
+                    fontSize: AppType.subhead.fontSize! * scale,
+                    fontWeight: FontWeight.w500,
+                    color: tokens.textPrimary,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -134,38 +170,38 @@ class _GridItem extends StatelessWidget {
         child: InkWell(
           onTap: item.onTap,
           child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 12 * scale),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: iconSize,
-                height: iconSize,
-                decoration: BoxDecoration(
-                  color: tokens.surfaceHigh,
-                  borderRadius: BorderRadius.circular(AppRadius.md * scale),
+            padding: EdgeInsets.symmetric(vertical: 12 * scale),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: iconSize,
+                  height: iconSize,
+                  decoration: BoxDecoration(
+                    color: tokens.surfaceHigh,
+                    borderRadius: BorderRadius.circular(AppRadius.md * scale),
+                  ),
+                  child: Icon(
+                    item.icon,
+                    size: iconSize * 0.5,
+                    color: tokens.textSecondary,
+                  ),
                 ),
-                child: Icon(
-                  item.icon,
-                  size: iconSize * 0.5,
-                  color: tokens.textSecondary,
+                SizedBox(height: 6 * scale),
+                Text(
+                  item.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12 * scale,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.textSecondary,
+                  ),
                 ),
-              ),
-              SizedBox(height: 6 * scale),
-              Text(
-                item.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12 * scale,
-                  fontWeight: FontWeight.w600,
-                  color: tokens.textSecondary,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }

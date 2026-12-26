@@ -1,6 +1,10 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart' as mx;
+
+import '../../../app/state/settings_style.dart';
+import '../../../components/layout/base/miuix_settings_layout.dart';
 import 'package:flutter_lyric/core/lyric_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:signals_flutter/signals_flutter.dart' hide computed;
@@ -24,6 +28,7 @@ import 'player_background.dart';
 import 'player_seek_track.dart';
 import 'player_typography.dart';
 import '../../settings/equalizer_settings_page.dart';
+import '../../../components/dialog/adaptive_surfaces.dart';
 
 class PlayerBottomPanel extends StatelessWidget {
   final PlayerService player;
@@ -100,18 +105,26 @@ class _MiniLyricsPreviewState extends State<_MiniLyricsPreview>
     super.initState();
     _loadPrefs();
     _enabled.value = PlayerStyleSettings.miniLyricsEnabled.value;
-    PlayerStyleSettings.miniLyricsEnabled.addListener(_onMiniLyricsEnabledChanged);
+    PlayerStyleSettings.miniLyricsEnabled.addListener(
+      _onMiniLyricsEnabledChanged,
+    );
     LyricsService.instance.viewSettingsTick.addListener(_onSettingsTick);
     // 播放页迷你歌词跟随当前播放器样式的独立对齐设置。
     _alignment.value = PlayerStyleSettings.lyricAlignment.value;
-    PlayerStyleSettings.lyricAlignment.addListener(_onPlayerLyricAlignmentChanged);
+    PlayerStyleSettings.lyricAlignment.addListener(
+      _onPlayerLyricAlignmentChanged,
+    );
   }
 
   @override
   void dispose() {
     LyricsService.instance.viewSettingsTick.removeListener(_onSettingsTick);
-    PlayerStyleSettings.miniLyricsEnabled.removeListener(_onMiniLyricsEnabledChanged);
-    PlayerStyleSettings.lyricAlignment.removeListener(_onPlayerLyricAlignmentChanged);
+    PlayerStyleSettings.miniLyricsEnabled.removeListener(
+      _onMiniLyricsEnabledChanged,
+    );
+    PlayerStyleSettings.lyricAlignment.removeListener(
+      _onPlayerLyricAlignmentChanged,
+    );
     super.dispose();
   }
 
@@ -171,73 +184,73 @@ class _MiniLyricsPreviewState extends State<_MiniLyricsPreview>
           behavior: HitTestBehavior.opaque,
           onTap: widget.onTap,
           child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: SizedBox(
-                  height: previewHeight,
-                  width: double.infinity,
-                  child: Align(
-                    alignment: switch (alignment) {
-                      'left' => Alignment.centerLeft,
-                      'right' => Alignment.centerRight,
-                      _ => Alignment.center,
-                    },
-                    child: () {
-                      // While loading a new song's lyrics, keep the area blank
-                      // (no skeleton) — show the real lines as soon as they
-                      // arrive. If lyrics are already present, keep showing them.
-                      if (snap.status == LyricsLoadStatus.loading &&
-                          lines.isEmpty) {
-                        return const SizedBox.shrink();
-                      }
-                      if (lines.isEmpty) {
-                        return Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: crossAlign,
-                          children: [
-                            Text(
-                              '暂无歌词',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w500,
-                                color: scheme.onSurface.withValues(alpha: 0.9),
-                              ),
-                              textAlign: textAlign,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: SizedBox(
+              height: previewHeight,
+              width: double.infinity,
+              child: Align(
+                alignment: switch (alignment) {
+                  'left' => Alignment.centerLeft,
+                  'right' => Alignment.centerRight,
+                  _ => Alignment.center,
+                },
+                child: () {
+                  // While loading a new song's lyrics, keep the area blank
+                  // (no skeleton) — show the real lines as soon as they
+                  // arrive. If lyrics are already present, keep showing them.
+                  if (snap.status == LyricsLoadStatus.loading &&
+                      lines.isEmpty) {
+                    return const SizedBox.shrink();
+                  }
+                  if (lines.isEmpty) {
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: crossAlign,
+                      children: [
+                        Text(
+                          '暂无歌词',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w500,
+                            color: scheme.onSurface.withValues(alpha: 0.9),
+                          ),
+                          textAlign: textAlign,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          '纯音乐或未匹配到歌词',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: scheme.onSurfaceVariant.withValues(
+                              alpha: 0.6,
                             ),
-                            const SizedBox(height: 8),
-                            Text(
-                              '纯音乐或未匹配到歌词',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: scheme.onSurfaceVariant.withValues(
-                                  alpha: 0.6,
-                                ),
-                              ),
-                              textAlign: textAlign,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        );
-                      }
+                          ),
+                          textAlign: textAlign,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    );
+                  }
 
-                      // 复用歌词页的 LyricView 渲染管线（AnimationController 驱动 +
-                      // CustomPainter 高亮），保证与歌词页一致的流畅逐字动画。
-                      return LyricPreview(
-                        height: previewHeight,
-                        textAlign: textAlign,
-                        contentAlignment: crossAlign,
-                        showTranslation: _showTranslation.value,
-                        fontSize: 15,
-                        activeFontSize: 18,
-                        // 上下边缘渐隐，歌词行滑出边界时淡出而非硬截断
-                        fadeEdges: true,
-                      );
-                    }(),
-                  ),
-                ),
+                  // 复用歌词页的 LyricView 渲染管线（AnimationController 驱动 +
+                  // CustomPainter 高亮），保证与歌词页一致的流畅逐字动画。
+                  return LyricPreview(
+                    height: previewHeight,
+                    textAlign: textAlign,
+                    contentAlignment: crossAlign,
+                    showTranslation: _showTranslation.value,
+                    fontSize: 15,
+                    activeFontSize: 18,
+                    // 上下边缘渐隐，歌词行滑出边界时淡出而非硬截断
+                    fadeEdges: true,
+                  );
+                }(),
               ),
+            ),
+          ),
         );
         return Column(
           children: [
@@ -434,6 +447,55 @@ class PlayerControls extends StatelessWidget {
       builder: (context) {
         final playing = player.isPlayingSignal.value;
         final loading = player.isLoadingSignal.value;
+        if (SettingsStyle.enabled &&
+            SettingsStyle.options.value.contains(StyleOption.player) &&
+            !AppLayoutSettings.tvMode.value) {
+          final data = settingsTheme(context);
+          Widget control(
+            IconData icon,
+            String label,
+            VoidCallback tap, {
+            bool main = false,
+          }) {
+            return mx.MiuixGlassIconButton(
+              key: main ? const ValueKey('player-play-pause') : null,
+              onPressed: tap,
+              tooltip: label,
+              size: main
+                  ? mainButtonSize
+                  : compact
+                  ? 44
+                  : 52,
+              child: main && loading
+                  ? const SizedBox.square(
+                      dimension: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(
+                      icon,
+                      color: data.colors.onSurface,
+                      size: main ? mainButtonSize * .62 : skipIconSize * .78,
+                    ),
+            );
+          }
+
+          return mx.MiuixTheme(
+            data: data,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                control(Icons.skip_previous_rounded, '上一首', player.previous),
+                control(
+                  playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  playing ? '暂停' : '播放',
+                  player.togglePlayPause,
+                  main: true,
+                ),
+                control(Icons.skip_next_rounded, '下一首', player.next),
+              ],
+            ),
+          );
+        }
         return Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -606,7 +668,9 @@ class BottomActions extends StatelessWidget {
                 // 车机/平板横屏会将播放页缩放为左右分栏；底栏增加均衡器后
                 // 五个 48px 操作按钮在窄列中会超出约几个像素。窄列收紧外边距，
                 // 保留每个按钮完整的 48px 触控区域。
-                final horizontalPadding = constraints.maxWidth < 300 ? 12.0 : 20.0;
+                final horizontalPadding = constraints.maxWidth < 300
+                    ? 12.0
+                    : 20.0;
                 return Padding(
                   padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
                   child: Row(
@@ -722,6 +786,29 @@ class _PlayerSheetView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (useGlassOverlays) {
+      return SizedBox(
+        height: height,
+        child: AppSheetSurface(
+          color: maskColor,
+          child: Column(
+            children: [
+              Container(
+                height: 4,
+                width: 36,
+                margin: const EdgeInsets.symmetric(vertical: 12),
+                decoration: BoxDecoration(
+                  color: dragHandleColor,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              header,
+              body,
+            ],
+          ),
+        ),
+      );
+    }
     return Container(
       height: height,
       decoration: const BoxDecoration(
@@ -803,6 +890,14 @@ class SleepTimerSheetState extends State<SleepTimerSheet> with SignalsMixin {
     return '$hours:${mins.toString().padLeft(2, '0')}';
   }
 
+  void _setSongEnd(bool enabled) {
+    if (enabled) {
+      widget.player.setSleepTimerToSongEnd();
+    } else {
+      widget.player.cancelSleepTimer();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final preferLightBackground =
@@ -836,44 +931,56 @@ class SleepTimerSheetState extends State<SleepTimerSheet> with SignalsMixin {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      LabeledSlider(
-                        title: '定时时长',
-                        value: minutes,
-                        min: 5,
-                        max: 120,
-                        divisions: 115,
-                        tickCount: 116,
-                        valueText: _formatMinutes(minutes),
-                        label: '${minutes.round()} 分钟',
-                        onChanged: (v) => _minutes.value = v,
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                      ),
+                      if (useGlassOverlays)
+                        mx.MiuixSliderPreference(
+                          title: '定时时长',
+                          value: minutes,
+                          min: 5,
+                          max: 120,
+                          steps: 114,
+                          valueText: _formatMinutes(minutes),
+                          onValueChange: (v) => _minutes.value = v,
+                        )
+                      else
+                        LabeledSlider(
+                          title: '定时时长',
+                          value: minutes,
+                          min: 5,
+                          max: 120,
+                          divisions: 115,
+                          tickCount: 116,
+                          valueText: _formatMinutes(minutes),
+                          label: '${minutes.round()} 分钟',
+                          onChanged: (v) => _minutes.value = v,
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                        ),
                       const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '播完整首歌后关闭',
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(color: textColor),
+                      if (useGlassOverlays)
+                        mx.MiuixSwitchPreference(
+                          title: '播完整首歌后关闭',
+                          value: untilSongEnd,
+                          onChanged: _setSongEnd,
+                        )
+                      else
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '播完整首歌后关闭',
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(color: textColor),
+                              ),
                             ),
-                          ),
-                          Switch.adaptive(
-                            value: untilSongEnd,
-                            onChanged: (value) {
-                              if (value) {
-                                widget.player.setSleepTimerToSongEnd();
-                              } else {
-                                widget.player.cancelSleepTimer();
-                              }
-                            },
-                          ),
-                        ],
-                      ),
+                            Switch.adaptive(
+                              value: untilSongEnd,
+                              onChanged: _setSongEnd,
+                            ),
+                          ],
+                        ),
                       const SizedBox(height: 12),
                       SizedBox(
                         width: double.infinity,
-                        child: FilledButton(
+                        child: AppOverlayButton(
                           onPressed: () {
                             Navigator.pop(context);
                             widget.player.setSleepTimer(
@@ -1139,7 +1246,7 @@ class _PlayerPlaylistSheetState extends State<PlayerPlaylistSheet> {
                                     showModalBottomSheet<void>(
                                       context: context,
                                       backgroundColor: Colors.transparent,
-                                      builder: (sheetContext) => SafeArea(
+                                      builder: (sheetContext) => AppSheetSafeArea(scrollable: true,
                                         child: Column(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
@@ -1157,7 +1264,9 @@ class _PlayerPlaylistSheetState extends State<PlayerPlaylistSheet> {
                                                       Colors.transparent,
                                                   isScrollControlled: true,
                                                   builder: (_) =>
-                                                      SongDetailSheet(song: song),
+                                                      SongDetailSheet(
+                                                        song: song,
+                                                      ),
                                                 );
                                               },
                                             ),
@@ -1517,7 +1626,7 @@ class _QueueLimitDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return AlertDialog(
+    return AppAlertDialog(
       title: const Text('播放队列上限'),
       content: ValueListenableBuilder<int>(
         valueListenable: AppPlaybackQueueSettings.maxQueueLength,
@@ -1536,7 +1645,7 @@ class _QueueLimitDialog extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Slider(
+                AppOverlaySlider(
                   value: limit.toDouble().clamp(
                     AppPlaybackQueueSettings.minQueueLimit.toDouble(),
                     AppPlaybackQueueSettings.maxQueueLimit.toDouble(),

@@ -94,6 +94,8 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: Scaffold(body: DesktopMiniPlayerStylePicker())),
     );
+    await tester.tap(find.text('播放条样式'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('黑胶'));
     await tester.pump();
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));

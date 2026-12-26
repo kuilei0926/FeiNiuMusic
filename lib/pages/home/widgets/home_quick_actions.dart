@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_miuix/miuix.dart' as mx;
+
+import '../../../components/layout/base/miuix_settings_layout.dart';
 
 import '../../../app/state/settings_state.dart';
 import '../../../app/state/song_state.dart';
@@ -41,6 +44,34 @@ class HomeQuickActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scope = SettingsScope.of(context);
+    if (scope != null) {
+      return mx.MiuixCard(
+        child: Column(
+          children: [
+            for (final action in actions)
+              mx.MiuixBasicComponent(
+                title: action.title,
+                summary: action.subtitle,
+                insideMargin: scope.inset,
+                startAction: Padding(
+                  padding: const EdgeInsets.only(right: 14),
+                  child: _PlayableStack(
+                    songs: action.songs,
+                    icon: action.icon,
+                    size: 46,
+                    onPlay: action.onPlay,
+                  ),
+                ),
+                onClick: action.onTap,
+                endActions: [
+                  mx.MiuixIcon(vector: mx.MiuixIcons.basic.arrowRight),
+                ],
+              ),
+          ],
+        ),
+      );
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -74,47 +105,47 @@ class _QuickActionTile extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: action.onTap,
           child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
-        child: Row(
-          children: [
-            _PlayableStack(
-              songs: action.songs,
-              icon: action.icon,
-              size: 56 * scale,
-              onPlay: onPlay,
-            ),
-            const SizedBox(width: AppSpace.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    action.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppType.body.copyWith(
-                      fontSize: AppType.body.fontSize! * scale,
-                      fontWeight: FontWeight.w600,
-                      color: tokens.textPrimary,
-                    ),
+            padding: const EdgeInsets.symmetric(vertical: AppSpace.xs),
+            child: Row(
+              children: [
+                _PlayableStack(
+                  songs: action.songs,
+                  icon: action.icon,
+                  size: 56 * scale,
+                  onPlay: onPlay,
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        action.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.body.copyWith(
+                          fontSize: AppType.body.fontSize! * scale,
+                          fontWeight: FontWeight.w600,
+                          color: tokens.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        action.subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppType.footnote.copyWith(
+                          fontSize: AppType.footnote.fontSize! * scale,
+                          color: tokens.textSecondary,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    action.subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppType.footnote.copyWith(
-                      fontSize: AppType.footnote.fontSize! * scale,
-                      color: tokens.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
           ),
         ),
-      ),
       ),
     );
   }

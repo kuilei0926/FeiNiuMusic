@@ -73,6 +73,7 @@ class _MetadataMatchSettingsPageState extends State<MetadataMatchSettingsPage> {
   @override
   Widget build(BuildContext context) {
     return AppPageScaffold(
+      settingsLayout: true,
       extendBodyBehindAppBar: true,
       appBar: const AppTopBar(
         title: '元数据管理',
@@ -220,7 +221,10 @@ class _MetadataMatchSettingsPageState extends State<MetadataMatchSettingsPage> {
     String message,
     Future<void> Function() action,
   ) async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = AppDialog.useGlass
+        ? await AppDialog.showConfirm(context, title: title, content: message,
+            confirmText: '继续', isDestructive: true)
+        : await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(title),

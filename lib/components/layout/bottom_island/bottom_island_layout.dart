@@ -38,6 +38,7 @@ class BottomIslandLayout {
     double bottomInset = 0,
     bool safeAreaConsumed = false,
     bool hasNavigation = true,
+    bool glassNavigation = false,
     bool showPlayer = true,
     bool isVisible = true,
     bool keyboardVisible = false,
@@ -59,7 +60,7 @@ class BottomIslandLayout {
     final player = showPlayer && !hidden;
     final scale = math.max(1.0, textScale);
     // 标签栏：24 图标 + 标签一行 + 上下留白；播放器：两行文字 + 留白。
-    final navHeight = navigation ? math.max(52.0, 36 + 16 * scale) : 0.0;
+    final navHeight = navigation ? math.max(glassNavigation ? 56.0 : 52.0, 36 + 16 * scale) : 0.0;
     final playerHeight = player ? math.max(64.0, 32 + 32 * scale) : 0.0;
     final contentHeight = navigation && player
         ? playerHeight + stackGap + navHeight

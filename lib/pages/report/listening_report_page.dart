@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
+import '../../components/common/app_primary_button.dart';
 import '../../app/services/feiniu/api_client.dart';
 import '../../app/services/feiniu/playlist_service.dart';
 import '../../app/services/report/report_snapshot_builder.dart';
@@ -465,7 +466,7 @@ class _CenteredMessage extends StatelessWidget {
           Text(text, textAlign: TextAlign.center),
           if (showRetry && onRetry != null) ...[
             const SizedBox(height: 12),
-            FilledButton.icon(
+            AppPrimaryButton.icon(
               onPressed: onRetry,
               icon: const Icon(Icons.refresh_rounded),
               label: const Text('重试'),

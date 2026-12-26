@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../components/common/app_primary_button.dart';
 import '../../app/services/feiniu/account_entry.dart';
 import '../../app/services/feiniu/account_store.dart';
 import '../../app/services/feiniu/auth_service.dart';
@@ -7,6 +8,7 @@ import '../../app/services/player_service.dart';
 import '../../app/state/settings_layout_state.dart';
 import '../../components/index.dart';
 import '../login/login_page.dart';
+import '../../components/dialog/settings_choice_sheet.dart';
 
 /// 账号切换页
 ///
@@ -84,7 +86,7 @@ class _AccountSwitchPageState extends State<AccountSwitchPage> {
                   const SizedBox(height: 20),
                   SizedBox(
                     height: 48,
-                    child: FilledButton.icon(
+                    child: AppPrimaryButton.icon(
                       onPressed: _switching ? null : _addNewAccount,
                       icon: const Icon(Icons.add_rounded),
                       label: const Text('添加新账号'),
@@ -261,7 +263,27 @@ class _AccountSwitchPageState extends State<AccountSwitchPage> {
               size: 18,
               color: scheme.onSurfaceVariant.withValues(alpha: 0.5),
             ),
-          PopupMenuButton<_AccountAction>(
+          if (AppDialog.useGlass)
+            IconButton(
+              tooltip: '账号操作',
+              icon: const Icon(Icons.more_vert_rounded),
+              onPressed: () async {
+                final action = await SettingsChoiceSheet.show<_AccountAction>(
+                  context,
+                  title: account.displayName,
+                  items: {
+                    if (!isCurrent) _AccountAction.switch_: '切换账号',
+                    _AccountAction.edit: '编辑',
+                    _AccountAction.delete: '删除',
+                  },
+                  destructive: _AccountAction.delete,
+                );
+                if (context.mounted && action != null) {
+                  await _handleAction(context, account, action);
+                }
+              },
+            )
+          else PopupMenuButton<_AccountAction>(
             tooltip: '账号操作',
             icon: Icon(
               Icons.more_vert_rounded,

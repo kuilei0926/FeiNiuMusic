@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../components/common/app_primary_button.dart';
 import '../../app/services/lyrics/lyrics_repository.dart';
 import '../../app/services/song_match/backend_match_client.dart';
 import '../../app/services/song_match/match_source_state.dart';
@@ -190,27 +191,16 @@ class _BatchMatchPageState extends State<BatchMatchPage> {
           title: '匹配字段',
           children: [
             // 全选 / 取消全选
-            Row(
-              children: [
-                const SizedBox(width: 12),
-                Text('全选', style: theme.textTheme.bodyMedium),
-                const Spacer(),
-                Checkbox(
-                  value: _fields.length == MatchField.values.length,
-                  tristate:
-                      _fields.isNotEmpty &&
-                      _fields.length != MatchField.values.length,
-                  onChanged: (v) {
-                    setState(() {
-                      if (v == true) {
-                        _fields.addAll(MatchField.values);
-                      } else {
-                        _fields.clear();
-                      }
-                    });
-                  },
-                ),
-              ],
+            AppSettingCheckboxTile(
+              title: '全选',
+              value: _fields.length == MatchField.values.length,
+              onChanged: (v) => setState(() {
+                if (v) {
+                  _fields.addAll(MatchField.values);
+                } else {
+                  _fields.clear();
+                }
+              }),
             ),
             const Divider(height: 1),
             for (final field in MatchField.values)
@@ -234,28 +224,21 @@ class _BatchMatchPageState extends State<BatchMatchPage> {
         AppSettingSection(
           title: '写入模式',
           children: [
-            RadioGroup<MatchWriteMode>(
-              groupValue: _writeMode,
-              onChanged: (v) {
-                if (v != null) setState(() => _writeMode = v);
+            AppSettingDropdown<MatchWriteMode>(
+              title: '写入方式',
+              subtitle: _writeMode.description,
+              items: {
+                for (final mode in MatchWriteMode.values) mode: mode.label,
               },
-              child: Column(
-                children: [
-                  for (final mode in MatchWriteMode.values)
-                    RadioListTile<MatchWriteMode>(
-                      title: Text(mode.label),
-                      subtitle: Text(mode.description),
-                      value: mode,
-                    ),
-                ],
-              ),
+              value: _writeMode,
+              onChanged: (v) => setState(() => _writeMode = v),
             ),
           ],
         ),
         const SizedBox(height: 24),
         SizedBox(
           height: 48,
-          child: FilledButton.icon(
+          child: AppPrimaryButton.icon(
             onPressed: _start,
             icon: const Icon(Icons.play_arrow_rounded),
             label: Text('开始匹配 ${widget.songs.length} 首'),

@@ -137,6 +137,7 @@ class _PermissionSettingsPageState extends State<PermissionSettingsPage>
     final bottomPadding =
         AppPageScaffold.scrollableBottomPadding(context, showMiniPlayer: false);
     return AppPageScaffold(
+      settingsLayout: true,
       extendBodyBehindAppBar: true,
       appBar: const AppTopBar(
         title: '权限管理',

@@ -173,20 +173,28 @@ class _GenresPageState extends State<GenresPage> with SignalsMixin {
       debugPrint('[GenresPage] covers cache read error: $e');
     }
     try {
-      final cachedJson = await ApiCacheManager.instance.getPersisted(scope, updatedAtKey);
+      final cachedJson = await ApiCacheManager.instance.getPersisted(
+        scope,
+        updatedAtKey,
+      );
       if (cachedJson != null) {
         final cached = (jsonDecode(cachedJson) as Map<String, dynamic>).map(
-          (k, v) => MapEntry(k, v is int ? v : int.tryParse(v?.toString() ?? '')),
+          (k, v) =>
+              MapEntry(k, v is int ? v : int.tryParse(v?.toString() ?? '')),
         );
         _genreCoverUpdatedAt.value = {..._genreCoverUpdatedAt.value, ...cached};
       }
     } catch (e) {
       debugPrint('[GenresPage] cover updatedAt cache read error: $e');
     }
-    final missing = genres.where((g) =>
-      !_genreCovers.value.containsKey(g.guid) ||
-      (_genreCovers.value[g.guid] != null && !_genreCoverUpdatedAt.value.containsKey(g.guid))
-    ).toList();
+    final missing = genres
+        .where(
+          (g) =>
+              !_genreCovers.value.containsKey(g.guid) ||
+              (_genreCovers.value[g.guid] != null &&
+                  !_genreCoverUpdatedAt.value.containsKey(g.guid)),
+        )
+        .toList();
     if (missing.isEmpty || !mounted) return;
     final results = await Future.wait(
       missing.map((g) async {
@@ -197,7 +205,11 @@ class _GenresPageState extends State<GenresPage> with SignalsMixin {
             size: 1,
           );
           final first = pageData.list.isNotEmpty ? pageData.list.first : null;
-          return (guid: g.guid, coverId: first?.coverId, updatedAt: first?.updatedAt);
+          return (
+            guid: g.guid,
+            coverId: first?.coverId,
+            updatedAt: first?.updatedAt,
+          );
         } catch (_) {
           return (guid: g.guid, coverId: null, updatedAt: null);
         }
@@ -213,8 +225,16 @@ class _GenresPageState extends State<GenresPage> with SignalsMixin {
     _genreCovers.value = map;
     _genreCoverUpdatedAt.value = updatedAtMap;
     try {
-      await ApiCacheManager.instance.set(scope: scope, key: key, jsonData: jsonEncode(map));
-      await ApiCacheManager.instance.set(scope: scope, key: updatedAtKey, jsonData: jsonEncode(updatedAtMap));
+      await ApiCacheManager.instance.set(
+        scope: scope,
+        key: key,
+        jsonData: jsonEncode(map),
+      );
+      await ApiCacheManager.instance.set(
+        scope: scope,
+        key: updatedAtKey,
+        jsonData: jsonEncode(updatedAtMap),
+      );
     } catch (e) {
       debugPrint('[GenresPage] covers cache write error: $e');
     }
@@ -349,56 +369,16 @@ class _GenresPageState extends State<GenresPage> with SignalsMixin {
                   !AppLayoutSettings.tvMode.value) {
                 return const SizedBox.shrink();
               }
-              return Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: SegmentedButton<int>(
-                    // TV 大屏给更多列选项（4/5/6），手机/平板保持 2/3/4。
-                    segments: AppLayoutSettings.tvMode.value
-                        ? const [
-                            ButtonSegment(
-                              value: 4,
-                              label: Text('四列'),
-                              icon: Icon(Icons.grid_view_rounded),
-                            ),
-                            ButtonSegment(
-                              value: 5,
-                              label: Text('五列'),
-                              icon: Icon(Icons.grid_view_rounded),
-                            ),
-                            ButtonSegment(
-                              value: 6,
-                              label: Text('六列'),
-                              icon: Icon(Icons.grid_view_rounded),
-                            ),
-                          ]
-                        : const [
-                            ButtonSegment(
-                              value: 2,
-                              label: Text('二列'),
-                              icon: Icon(Icons.grid_view_rounded),
-                            ),
-                            ButtonSegment(
-                              value: 3,
-                              label: Text('三列'),
-                              icon: Icon(Icons.grid_view_rounded),
-                            ),
-                            ButtonSegment(
-                              value: 4,
-                              label: Text('四列'),
-                              icon: Icon(Icons.grid_view_rounded),
-                            ),
-                          ],
-                    selected: {_gridColumns.value},
-                    onSelectionChanged: (selection) {
-                      final v = selection.first;
-                      _gridColumns.value = v;
-                      _savePrefs();
-                    },
-                    showSelectedIcon: false,
-                  ),
-                ),
+              return AppSettingDropdown<int>(
+                title: '列数',
+                items: AppLayoutSettings.tvMode.value
+                    ? const {4: '四列', 5: '五列', 6: '六列'}
+                    : const {2: '二列', 3: '三列', 4: '四列'},
+                value: _gridColumns.value,
+                onChanged: (v) {
+                  _gridColumns.value = v;
+                  _savePrefs();
+                },
               );
             },
           ),
@@ -587,7 +567,9 @@ class _GenresPageState extends State<GenresPage> with SignalsMixin {
                                                     aspectRatio: 1,
                                                     child: _GenreCover(
                                                       coverId: coverId,
-                                                      updatedAt: _genreCoverUpdatedAt.value[g.guid],
+                                                      updatedAt:
+                                                          _genreCoverUpdatedAt
+                                                              .value[g.guid],
                                                       borderRadius: 16,
                                                       genreName: g.name,
                                                       placeholder:
@@ -635,21 +617,18 @@ class _GenresPageState extends State<GenresPage> with SignalsMixin {
                                         genres.length +
                                         (_loadingMore.value ? 1 : 0),
                                   ),
-                                  gridDelegate:
-                                      TvLayout.gridDelegate(
-                                        context,
-                                        columns: _adaptiveGridColumns(
-                                          context,
+                                  gridDelegate: TvLayout.gridDelegate(
+                                    context,
+                                    columns: _adaptiveGridColumns(context),
+                                    mainAxisSpacing:
+                                        _gridMainAxisSpacingForColumns(
+                                          _adaptiveGridColumns(context),
                                         ),
-                                        mainAxisSpacing:
-                                            _gridMainAxisSpacingForColumns(
-                                              _adaptiveGridColumns(context),
-                                            ),
-                                        childAspectRatio:
-                                            _gridAspectRatioForColumns(
-                                              _adaptiveGridColumns(context),
-                                            ),
-                                      ),
+                                    childAspectRatio:
+                                        _gridAspectRatioForColumns(
+                                          _adaptiveGridColumns(context),
+                                        ),
+                                  ),
                                 ),
                               ),
                             ],
@@ -977,9 +956,7 @@ class _GenreDetailPageState extends State<GenreDetailPage>
                 ),
                 MultiSelectToggleButton(enabled: true, onTap: exitMultiSelect),
               ]
-            : [
-
-              ],
+            : [],
       ),
       body: Watch.builder(
         builder: (context) {
@@ -994,7 +971,10 @@ class _GenreDetailPageState extends State<GenreDetailPage>
             child: ListView.builder(
               controller: _scrollController,
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 160),
-              itemCount: songs.length + 2 + (songs.isEmpty ? 1 : 0) +
+              itemCount:
+                  songs.length +
+                  2 +
+                  (songs.isEmpty ? 1 : 0) +
                   (_loadingMore.value ? 1 : 0),
               itemBuilder: (context, index) {
                 if (index == 0) {
@@ -1004,7 +984,9 @@ class _GenreDetailPageState extends State<GenreDetailPage>
                       height: 160,
                       child: _GenreCover(
                         coverId: songs.isNotEmpty ? songs.first.coverId : null,
-                        updatedAt: songs.isNotEmpty ? songs.first.updatedAt : null,
+                        updatedAt: songs.isNotEmpty
+                            ? songs.first.updatedAt
+                            : null,
                         borderRadius: 16,
                         genreName: widget.genre.name,
                         placeholder: const SizedBox.shrink(),
@@ -1041,20 +1023,20 @@ class _GenreDetailPageState extends State<GenreDetailPage>
                             Expanded(
                               child: Text(
                                 '歌曲',
-                                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                ),
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.bold),
                               ),
                             ),
                             MediaListHeader(
                               compact: true,
-                        multiSelect: isMultiSelecting,
-                        isAllSelected: selectedCount == multiSelectSongs.length &&
-                            multiSelectSongs.isNotEmpty,
-                        selectedCount: selectedCount,
-                        totalCount: multiSelectSongs.length,
-                        onToggleSelectAll: toggleSelectAll,
-                        onSort: _showSortSheet,
+                              multiSelect: isMultiSelecting,
+                              isAllSelected:
+                                  selectedCount == multiSelectSongs.length &&
+                                  multiSelectSongs.isNotEmpty,
+                              selectedCount: selectedCount,
+                              totalCount: multiSelectSongs.length,
+                              onToggleSelectAll: toggleSelectAll,
+                              onSort: _showSortSheet,
                               onToggleMultiSelect: toggleMultiSelect,
                             ),
                           ],
@@ -1122,11 +1104,7 @@ class _GenreDetailPageState extends State<GenreDetailPage>
                           ),
                           const SizedBox(width: 12),
                         ],
-                        ArtworkWidget(
-                          song: song,
-                          size: 48,
-                          borderRadius: 8,
-                        ),
+                        ArtworkWidget(song: song, size: 48, borderRadius: 8),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Column(

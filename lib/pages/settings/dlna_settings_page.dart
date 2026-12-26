@@ -25,6 +25,7 @@ class _DlnaSettingsPageState extends State<DlnaSettingsPage> {
       showMiniPlayer: false,
     );
     return AppPageScaffold(
+      settingsLayout: true,
       extendBodyBehindAppBar: true,
       appBar: const AppTopBar(
         title: '投屏（DLNA）',
@@ -44,7 +45,7 @@ class _DlnaSettingsPageState extends State<DlnaSettingsPage> {
                   return AppSettingTile(
                     title: '启用 DLNA 投屏',
                     subtitle: '将音乐推送到局域网内的 DLNA 设备',
-                    trailing: Switch.adaptive(
+                    trailing: AppSettingSwitch(
                       value: enabled,
                       onChanged: (value) {
                         DlnaCastSettings.setEnabled(value);

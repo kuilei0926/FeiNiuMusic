@@ -24,6 +24,7 @@ class _LaunchSettingsPageState extends State<LaunchSettingsPage> {
     final bottomPadding =
         AppPageScaffold.scrollableBottomPadding(context, showMiniPlayer: false);
     return AppPageScaffold(
+      settingsLayout: true,
       extendBodyBehindAppBar: true,
       appBar: const AppTopBar(
         title: '启动设置',
@@ -44,7 +45,7 @@ class _LaunchSettingsPageState extends State<LaunchSettingsPage> {
                   return AppSettingTile(
                     title: '启动软件自动打开播放界面',
                     subtitle: '控制APP启动后的行为',
-                    trailing: Switch.adaptive(
+                    trailing: AppSettingSwitch(
                       value: enabled,
                       onChanged: (value) {
                         AppLaunchNavigationSettings
@@ -62,7 +63,7 @@ class _LaunchSettingsPageState extends State<LaunchSettingsPage> {
                   return AppSettingTile(
                     title: '进入应用自动播放',
                     subtitle: '打开应用后自动开始播放当前歌曲',
-                    trailing: Switch.adaptive(
+                    trailing: AppSettingSwitch(
                       value: enabled,
                       onChanged: (value) {
                         AppLaunchPlaybackSettings

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../components/common/app_primary_button.dart';
 import '../../app/services/external_url_service.dart';
 import '../../app/services/fn_auto_reconnect_service.dart';
 import '../../app/services/feiniu/api_client.dart';
@@ -476,6 +477,7 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
     );
 
     return AppPageScaffold(
+      settingsLayout: true,
       extendBodyBehindAppBar: true,
       appBar: const AppTopBar(
         title: 'FN Connect',
@@ -639,7 +641,7 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
                                   AppFnConnectionSettings.disabledGroups,
                               builder: (context, disabled, _) {
                                 final isDisabled = disabled.contains(group);
-                                return Switch.adaptive(
+                                return AppSettingSwitch(
                                   value: !isDisabled,
                                   onChanged: (value) {
                                     if (FnConnectionProbeService
@@ -682,9 +684,9 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
               ValueListenableBuilder<bool>(
                 valueListenable: AppFnConnectionSettings.ignoreSsl,
                 builder: (context, ignoreSsl, _) {
-                  return SwitchListTile(
-                    title: const Text('忽略 SSL 证书校验'),
-                    subtitle: const Text('自签名证书或 IP 直连时开启'),
+                  return AppSettingSwitchTile(
+                    title: '忽略 SSL 证书校验',
+                    subtitle: '自签名证书或 IP 直连时开启',
                     value: ignoreSsl,
                     onChanged: (value) {
                       AppFnConnectionSettings.setIgnoreSsl(value);
@@ -695,10 +697,10 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
               ValueListenableBuilder<bool>(
                 valueListenable: AppFnConnectionSettings.p2pAllowLanAccess,
                 builder: (context, allowLanAccess, _) {
-                  return SwitchListTile(
-                    secondary: const Icon(Icons.lan_rounded),
-                    title: const Text('允许局域网访问 P2P 代理'),
-                    subtitle: const Text('开启后P2P端口监听所有网卡，局域网设备可通过本机IP和端口访问；重新连接后生效。'),
+                  return AppSettingSwitchTile(
+                    leading: const Icon(Icons.lan_rounded),
+                    title: '允许局域网访问 P2P 代理',
+                    subtitle: '开启后P2P端口监听所有网卡，局域网设备可通过本机IP和端口访问；重新连接后生效。',
                     value: allowLanAccess,
                     onChanged: AppFnConnectionSettings.setP2pAllowLanAccess,
                   );
@@ -879,7 +881,7 @@ class _FnConnectSettingsPageState extends State<FnConnectSettingsPage> {
           // === 重新探测按钮 ===
           SizedBox(
             width: double.infinity,
-            child: FilledButton.icon(
+            child: AppPrimaryButton.icon(
               onPressed: _probing
                   ? () => FnConnectionProbeService.instance.cancel()
                   : _probingP2p

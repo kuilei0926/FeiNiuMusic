@@ -215,6 +215,7 @@ class _ListeningStatsPageState extends State<ListeningStatsPage> {
     final bottomPadding =
         AppPageScaffold.scrollableBottomPadding(context, showMiniPlayer: false);
     return AppPageScaffold(
+      settingsLayout: true,
       extendBodyBehindAppBar: true,
       appBar: const AppTopBar(
         title: '听歌统计',
